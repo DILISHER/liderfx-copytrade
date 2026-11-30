@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { Icon } from './Icons'
+import { Sparkline } from './Sparkline'
+import { DnaRadar } from './DnaRadar'
+import { compact, money, pct } from '../utils/format'
+import { dnaType, traderDna, whatIf, type Period } from '../utils/analytics'
+import { EXCHANGES, RISK_LABELS } from '../data/mockData'
+import type { Copy, Trader } from '../types'
+
+interface Props {
+  trader: Trader
+  copy?: Copy
+  onBack: () => void
+  onCopy: (t: Trader) => void
+  onStop: (copy: Copy) => void
+}
+
+export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
+  const exchange = EXCHANGES.find((e) => e.id === trader.exchange)!
+  const positive = trader.roi30d >= 0
+  const [period, setPeriod] = useState<Period>(30)
+  const [whatIfAmount, setWhatIfAmount] = useState(String(trader.minCopy))
+  const sim = whatIf(trader, Number(whatIfAmount) || trader.minCopy, period)
+  const dna = traderDna(trader)
+  const type = dnaType(trader)
+
+  return (
+    <div className="screen detail">
+      <div className="detail-head">
+        <button className="back-btn" onClick={onBack}><Icon name="arrow" size={18} /></button>
+        <span>Treyder profili</span>
+      </div>
+
+      <div className="detail-hero">
+        <div className="avatar lg" style={{ background: `${trader.color}22`, borderColor: `${trader.color}55` }}>
+          <span>{trader.avatar}</span>
+        </div>
+        <div className="detail-title">
+          <div className="tc-name big">
+            {trader.name}
+            {trader.verified && <span className="verified"><Icon name="check" size={11} /></span>}
+          </div>
+          <div className="tc-handle">{trader.handle}</div>
+        </div>
+        <span className="exchange-pill" style={{ color: exchange.color, borderColor: `${exchange.color}55` }}>
+          <i style={{ background: exchange.color }} /> {exchange.label}
+        </span>
+      </div>
+
+      <p className="bio">{trader.bio}</p>
+      <div className="tags">
+        {trader.specialties.map((s) => <span className="tag" key={s}>{s}</span>)}
+        <span className={`tag risk-tag risk-${trader.risk}`}>{RISK_LABELS[trader.risk]}</span>
+      </div>
+
+      <div className="chart-card">
+        <div className="chart-head">
+          <div>
+            <small>Daromad egrisi (30 kun)</small>
+            <div className={`chart-roi ${positive ? 'up' : 'down'}`}>{pct(trader.roi30d)}</div>
+          </div>
+          <Icon name="chart" size={20} />
+        </div>
+        <Sparkline values={trader.equity} positive={positive} id={`detail-${trader.id}`} height={110} />
+        <div className="chart-axis"><span>30 kun oldin</span><span>Bugun</span></div>
+      </div>
+
+      <div className="dna-card">
+        <div className="dna-head">
+          <small>Trader DNA · savdo uslubi barmoq izi</small>
+          <div className="dna-type">{type.emoji} {type.name}</div>
+          <p>{type.desc}</p>
+        </div>
+        <div className="dna-body">
+          <DnaRadar metrics={dna} color={trader.color} />
+          <div className="dna-list">
+            {dna.map((m) => (
+              <div className="dna-row" key={m.label}>
+                <div><span>{m.label}</span><strong>{m.value}</strong></div>
+                <div className="dna-track"><i style={{ width: `${m.score}%`, background: trader.color }} /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="whatif-card">
+        <div className="whatif-head"><Icon name="chart" size={16} /> What-if simulyatsiyasi <small>DEMO</small></div>
+        <div className="whatif-controls">
+          <div className="periods">
+            {([7, 30, 90] as Period[]).map((p) => (
+              <button key={p} className={period === p ? 'active' : ''} onClick={() => setPeriod(p)}>{p} kun</button>
+            ))}
+          </div>
+          <div className="whatif-amount">
+            <span>$</span>
+            <input type="number" value={whatIfAmount} min={1} onChange={(e) => setWhatIfAmount(e.target.value)} />
+          </div>
+        </div>
+        <Sparkline values={sim.values} positive={sim.pnl >= 0} id={`whatif-${trader.id}`} height={60} />
+        <div className="whatif-result">
+          <div><small>Yakuniy qiymat</small><strong>${money(sim.final, 2)}</strong></div>
+          <div><small>Foyda</small><strong className={sim.pnl >= 0 ? 'up' : 'down'}>{pct(sim.pnlPct)}</strong></div>
+        </div>
+        <p className="whatif-note">Treyderning o'tgan natijalari asosida hisoblandi — kelajak uchun kafolat emas.</p>
+      </div>
+
+      <div className="stat-grid">
+        <Stat label="Umumiy ROI" value={pct(trader.roiAllTime)} tone="up" />
+        <Stat label="G'alaba foizi" value={`${trader.winRate}%`} />
+        <Stat label="Maks. pasayish" value={`-${trader.maxDrawdown}%`} tone="down" />
+        <Stat label="Savdolar" value={money(trader.tradesCount)} />
+        <Stat label="Boshqaruvdagi aktiv" value={`$${compact(trader.aum)}`} />
+        <Stat label="Kopiyalaganlar" value={compact(trader.copiers)} />
+      </div>
+
+      <Section title="Ochiq pozitsiyalar">
+        {trader.positions.map((p) => (
+          <div className="position-row" key={p.id}>
+            <div className="pos-left">
+              <span className={`side ${p.side}`}>{p.side === 'long' ? 'LONG' : 'SHORT'}</span>
+              <div>
+                <strong>{p.symbol}</strong>
+                <small>{p.leverage}× · {p.openedAt}</small>
+              </div>
+            </div>
+            <div className="pos-right">
+              <strong className={p.pnl >= 0 ? 'up' : 'down'}>{pct(p.pnl)}</strong>
+              <small>${money(p.size)}</small>
+            </div>
+          </div>
+        ))}
+      </Section>
+
+      <Section title="So'nggi savdolar">
+        {trader.trades.map((t) => (
+          <div className="trade-row" key={t.id}>
+            <span className={`side ${t.side}`}>{t.side === 'long' ? 'LONG' : 'SHORT'}</span>
+            <div className="trade-sym"><strong>{t.symbol}</strong><small>{t.closedAt}</small></div>
+            <strong className={t.pnl >= 0 ? 'up' : 'down'}>{pct(t.pnl)}</strong>
+          </div>
+        ))}
+      </Section>
+
+      <div className="copy-info">
+        <div><small>Min. deposit</small><strong>${trader.minCopy}</strong></div>
+        <div><small>Performance fee</small><strong>{trader.fee}%</strong></div>
+        <div><small>Kopiya rejimi</small><strong>Demo</strong></div>
+      </div>
+
+      <div className="detail-cta">
+        {copy ? (
+          <button className="btn-outline" onClick={() => onStop(copy)}>
+            <Icon name="stop" size={17} /> Kopiyalashni to'xtatish
+          </button>
+        ) : (
+          <button className="btn-primary" onClick={() => onCopy(trader)}>
+            <Icon name="copy" size={17} /> Kopiyalashni boshlash
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: 'up' | 'down' }) {
+  return (
+    <div className="stat-cell">
+      <small>{label}</small>
+      <strong className={tone}>{value}</strong>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="section">
+      <h3>{title}</h3>
+      <div className="section-box">{children}</div>
+    </div>
+  )
+}

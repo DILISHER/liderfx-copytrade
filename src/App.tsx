@@ -1,0 +1,353 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BASKETS, SQUADS, TRADERS } from './data/mockData'
+import { useTelegram } from './hooks/useTelegram'
+import type {
+  AppNotification, Basket, Copy, NotificationSettings, NotificationType, Squad, SquadJoin, Tab, Trader,
+} from './types'
+import { Marketplace } from './components/Marketplace'
+import { Portfolio } from './components/Portfolio'
+import { Leaderboard } from './components/Leaderboard'
+import { Notifications } from './components/Notifications'
+import { Profile } from './components/Profile'
+import { TraderDetail } from './components/TraderDetail'
+import { AmountModal } from './components/AmountModal'
+import { BottomNav } from './components/BottomNav'
+
+const KEYS = {
+  copies: 'ct_copies_v1',
+  balance: 'ct_balance_v1',
+  joins: 'ct_joins_v1',
+  notifications: 'ct_notifs_v1',
+  settings: 'ct_settings_v1',
+}
+
+const DEFAULT_SETTINGS: NotificationSettings = { trades: true, copy: true, risk: true, digest: false }
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+const WELCOME: AppNotification[] = [
+  {
+    id: 'welcome',
+    title: 'Xush kelibsiz!',
+    body: 'Demo rejimga xush kelibsiz. Kopiyalash boshlaganda va savdolar ochilganda xabarlar shu yerga keladi.',
+    time: 'Hozir',
+    type: 'system',
+    read: false,
+  },
+]
+
+type ModalState =
+  | { kind: 'copy'; trader: Trader }
+  | { kind: 'basket'; basket: Basket }
+  | { kind: 'squad'; squad: Squad }
+  | null
+
+export default function App() {
+  const { user, isTelegram, haptic } = useTelegram()
+  const [tab, setTab] = useState<Tab>('market')
+  const [selected, setSelected] = useState<Trader | null>(null)
+  const [modal, setModal] = useState<ModalState>(null)
+  const [copies, setCopies] = useState<Copy[]>(() => load(KEYS.copies, []))
+  const [balance, setBalance] = useState<number>(() => {
+    const raw = localStorage.getItem(KEYS.balance)
+    const n = raw ? Number(raw) : NaN
+    return Number.isFinite(n) ? n : 10000
+  })
+  const [joins, setJoins] = useState<SquadJoin[]>(() => load(KEYS.joins, []))
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => load(KEYS.notifications, WELCOME))
+  const [settings, setSettings] = useState<NotificationSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...load(KEYS.settings, DEFAULT_SETTINGS),
+  }))
+  const [guardian, setGuardian] = useState({ enabled: true, stop: 10 })
+  const guardianHandled = useRef<Set<string>>(new Set())
+
+  useEffect(() => localStorage.setItem(KEYS.copies, JSON.stringify(copies)), [copies])
+  useEffect(() => localStorage.setItem(KEYS.balance, String(balance)), [balance])
+  useEffect(() => localStorage.setItem(KEYS.joins, JSON.stringify(joins)), [joins])
+  useEffect(() => localStorage.setItem(KEYS.notifications, JSON.stringify(notifications)), [notifications])
+  useEffect(() => localStorage.setItem(KEYS.settings, JSON.stringify(settings)), [settings])
+
+  const notify = (key: keyof NotificationSettings, type: NotificationType, title: string, body: string) => {
+    if (!settings[key]) return
+    setNotifications((prev) => [
+      { id: `${Date.now()}-${Math.random()}`, type, title, body, time: 'Hozir', read: false },
+      ...prev,
+    ].slice(0, 60))
+  }
+
+  // Demo simulyatsiya: kopiyalarning PnL i va "savdo" xabarlari.
+  useEffect(() => {
+    const pnlTimer = window.setInterval(() => {
+      setCopies((prev) =>
+        prev.map((c) => {
+          const drift = (Math.random() - 0.46) * 0.22
+          const pnl = +(c.pnl + drift).toFixed(2)
+          return { ...c, pnl, equity: +(c.allocated * (1 + pnl / 100)).toFixed(2) }
+        }),
+      )
+    }, 4000)
+
+    const newsTimer = window.setInterval(() => {
+      if (copies.length === 0) return
+      const trader = TRADERS[Math.floor(Math.random() * TRADERS.length)]
+      const symbol = trader.positions[Math.floor(Math.random() * trader.positions.length)]?.symbol ?? 'EUR/USD'
+      notify('trades', 'trade', `${trader.name} yangi savdo ochdi`, `${symbol} · demo kopiyalaringizga ta'sir qilishi mumkin.`)
+      if (Math.random() > 0.8) {
+        notify('risk', 'risk', 'Xavf ogohlantirishi', `${trader.name} ning kunlik pasayishi ${trader.maxDrawdown}% ga yaqinlashdi.`)
+      }
+    }, 25000)
+
+    return () => {
+      window.clearInterval(pnlTimer)
+      window.clearInterval(newsTimer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copies.length, settings])
+
+  // AI Risk Guardian: chegaraga yetgan kopiyalarni avtomatik to'xtatadi.
+  useEffect(() => {
+    const hits = copies.filter(
+      (c) =>
+        c.guardianEnabled &&
+        !c.guardianTriggered &&
+        c.guardianStop !== undefined &&
+        c.pnl <= -c.guardianStop &&
+        !guardianHandled.current.has(c.id),
+    )
+    if (hits.length === 0) return
+
+    hits.forEach((c) => guardianHandled.current.add(c.id))
+    const refund = hits.reduce((s, c) => s + c.equity, 0)
+    setBalance((b) => +(b + refund).toFixed(2))
+    setCopies((prev) => prev.filter((c) => !hits.some((h) => h.id === c.id)))
+    const names = hits.map((c) => TRADERS.find((t) => t.id === c.traderId)?.name ?? 'Treyder').join(', ')
+    notify('risk', 'risk', 'Risk Guardian ishga tushdi', `${names} · $${refund.toFixed(2)} demo balansga qaytarildi.`)
+    haptic('error')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copies, settings])
+
+  const copiedIds = useMemo(() => new Set(copies.map((c) => c.traderId)), [copies])
+  const unread = notifications.filter((n) => !n.read).length
+
+  const changeTab = (t: Tab) => {
+    haptic('light')
+    setSelected(null)
+    setTab(t)
+  }
+
+  const openTrader = (t: Trader) => {
+    haptic('light')
+    setSelected(t)
+  }
+
+  const confirmCopy = (amount: number) => {
+    if (modal?.kind !== 'copy') return
+    const t = modal.trader
+    setCopies((prev) => [{
+      id: `${Date.now()}`, traderId: t.id, allocated: amount, equity: amount, pnl: 0, startedAt: 'Bugun',
+      guardianEnabled: guardian.enabled, guardianStop: guardian.stop,
+    }, ...prev])
+    setBalance((b) => +(b - amount).toFixed(2))
+    notify('copy', 'copy', 'Kopiya boshlandi', `${t.name} ni $${amount} bilan kopiyalash boshlandi.`)
+    setModal(null)
+    setSelected(null)
+    setTab('portfolio')
+    haptic('success')
+  }
+
+  const confirmBasket = (amount: number) => {
+    if (modal?.kind !== 'basket') return
+    const b = modal.basket
+    const newCopies: Copy[] = b.members.map((m, i) => ({
+      id: `${Date.now()}-${i}`,
+      traderId: m.traderId,
+      allocated: +((amount * m.weight) / 100).toFixed(2),
+      equity: +((amount * m.weight) / 100).toFixed(2),
+      pnl: 0,
+      startedAt: 'Bugun',
+      basketId: b.id,
+      basketName: b.name,
+      guardianEnabled: guardian.enabled,
+      guardianStop: guardian.stop,
+    }))
+    setCopies((prev) => [...newCopies, ...prev])
+    setBalance((prev) => +(prev - amount).toFixed(2))
+    notify('copy', 'copy', 'Basket kopiyalanmoqda', `${b.name} · ${b.members.length} treyderga $${amount} taqsimlandi.`)
+    setModal(null)
+    setTab('portfolio')
+    haptic('success')
+  }
+
+  const confirmSquad = (amount: number) => {
+    if (modal?.kind !== 'squad') return
+    const s = modal.squad
+    setJoins((prev) => [{ id: `${Date.now()}`, squadId: s.id, amount }, ...prev])
+    setCopies((prev) => [{
+      id: `${Date.now()}-squad`, traderId: s.traderId, allocated: amount, equity: amount, pnl: 0,
+      startedAt: 'Bugun', squadId: s.id,
+      guardianEnabled: guardian.enabled, guardianStop: guardian.stop,
+    }, ...prev])
+    setBalance((prev) => +(prev - amount).toFixed(2))
+    notify('copy', 'copy', "Squadga qo'shildingiz", `${s.name} · hissangiz $${amount}.`)
+    setModal(null)
+    setTab('portfolio')
+    haptic('success')
+  }
+
+  const stopCopy = (c: Copy) => {
+    setBalance((b) => +(b + c.equity).toFixed(2))
+    setCopies((prev) => prev.filter((x) => x.id !== c.id))
+    notify('copy', 'copy', "Kopiya to'xtatildi", `$${c.equity.toFixed(2)} demo balansga qaytarildi.`)
+    setSelected(null)
+    haptic('success')
+  }
+
+  const stopBasket = (b: Basket) => {
+    const items = copies.filter((c) => c.basketId === b.id)
+    const refund = items.reduce((s, c) => s + c.equity, 0)
+    setBalance((prev) => +(prev + refund).toFixed(2))
+    setCopies((prev) => prev.filter((c) => c.basketId !== b.id))
+    notify('copy', 'copy', 'Basket tugatildi', `${b.name} · $${refund.toFixed(2)} qaytarildi.`)
+    haptic('success')
+  }
+
+  const leaveSquad = (s: Squad) => {
+    const join = joins.find((j) => j.squadId === s.id)
+    if (join) setBalance((prev) => +(prev + join.amount).toFixed(2))
+    setJoins((prev) => prev.filter((j) => j.squadId !== s.id))
+    setCopies((prev) => prev.filter((c) => !(c.squadId === s.id && c.traderId === s.traderId)))
+    notify('copy', 'copy', 'Squaddan chiqdingiz', `${s.name} guruhidagi hissangiz qaytarildi.`)
+    haptic('success')
+  }
+
+  const activeCopy = selected ? copies.find((c) => c.traderId === selected.id) : undefined
+
+  return (
+    <div className="app">
+      <div className="content">
+        {selected ? (
+          <TraderDetail
+            key={selected.id}
+            trader={selected}
+            copy={activeCopy}
+            onBack={() => setSelected(null)}
+            onCopy={(t) => setModal({ kind: 'copy', trader: t })}
+            onStop={stopCopy}
+          />
+        ) : (
+          <>
+            {tab === 'market' && (
+              <Marketplace
+                traders={TRADERS}
+                baskets={BASKETS}
+                squads={SQUADS}
+                joins={joins}
+                copiedIds={copiedIds}
+                onOpen={openTrader}
+                onCopyBasket={(basket) => setModal({ kind: 'basket', basket })}
+                onJoinSquad={(squad) => setModal({ kind: 'squad', squad })}
+                onLeaveSquad={leaveSquad}
+              />
+            )}
+            {tab === 'portfolio' && (
+              <Portfolio
+                copies={copies}
+                traders={TRADERS}
+                baskets={BASKETS}
+                squads={SQUADS}
+                joins={joins}
+                balance={balance}
+                onOpenTrader={openTrader}
+                onStop={stopCopy}
+                onStopBasket={stopBasket}
+                onLeaveSquad={leaveSquad}
+                onTopUp={() => { setBalance((b) => b + 1000); haptic('success') }}
+              />
+            )}
+            {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
+            {tab === 'notifications' && (
+              <Notifications
+                notifications={notifications}
+                settings={settings}
+                onToggle={(key) => setSettings((prev) => ({ ...prev, [key]: !prev[key] }))}
+                onMarkAll={() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))}
+                onTest={() => {
+                  setNotifications((prev) => [{
+                    id: `${Date.now()}-test`, type: 'system', title: 'Test xabar',
+                    body: 'Bu xabar Telegram bot orqali yuborilgandek ko‘rinadi.', time: 'Hozir', read: false,
+                  }, ...prev])
+                  haptic('success')
+                }}
+              />
+            )}
+            {tab === 'profile' && (
+              <Profile user={user} isTelegram={isTelegram} balance={balance} copies={copies.length} traders={TRADERS} />
+            )}
+          </>
+        )}
+      </div>
+
+      <BottomNav active={tab} onChange={changeTab} unread={unread} />
+
+      {modal?.kind === 'copy' && (
+        <AmountModal
+          title={modal.trader.name}
+          subtitle={modal.trader.handle}
+          emoji={modal.trader.avatar}
+          color={modal.trader.color}
+          min={modal.trader.minCopy}
+          balance={balance}
+          confirmLabel="Kopiyalashni boshlash"
+          guardian={guardian}
+          onGuardianChange={setGuardian}
+          meta={[{ label: 'Fee', value: `${modal.trader.fee}%` }, { label: 'Rejim', value: 'Demo' }]}
+          onClose={() => setModal(null)}
+          onConfirm={confirmCopy}
+        />
+      )}
+      {modal?.kind === 'basket' && (
+        <AmountModal
+          title={modal.basket.name}
+          subtitle={`${modal.basket.members.length} treyder · basket`}
+          emoji={modal.basket.emoji}
+          color={modal.basket.color}
+          min={25}
+          balance={balance}
+          confirmLabel="Basketni kopiyalash"
+          guardian={guardian}
+          onGuardianChange={setGuardian}
+          meta={modal.basket.members.map((m) => {
+            const t = TRADERS.find((x) => x.id === m.traderId)!
+            return { label: t.name.split(' ')[0], value: `${m.weight}%` }
+          })}
+          onClose={() => setModal(null)}
+          onConfirm={confirmBasket}
+        />
+      )}
+      {modal?.kind === 'squad' && (
+        <AmountModal
+          title={modal.squad.name}
+          subtitle={`Guruh kopiyasi · ${modal.squad.members} a'zo`}
+          emoji={modal.squad.emoji}
+          color={modal.squad.color}
+          min={25}
+          balance={balance}
+          confirmLabel="Guruhga qo'shilish"
+          guardian={guardian}
+          onGuardianChange={setGuardian}
+          meta={[{ label: 'Maqsad', value: `$${modal.squad.target}` }, { label: 'Rejim', value: 'Demo' }]}
+          onClose={() => setModal(null)}
+          onConfirm={confirmSquad}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,111 @@
+export type Exchange = 'binance' | 'bybit' | 'okx' | 'forex'
+export type RiskLevel = 'low' | 'medium' | 'high'
+
+export interface Position {
+  id: string
+  symbol: string
+  side: 'long' | 'short'
+  entry: number
+  current: number
+  pnl: number
+  leverage: number
+  size: number
+  openedAt: string
+}
+
+export interface Trade {
+  id: string
+  symbol: string
+  side: 'long' | 'short'
+  pnl: number
+  closedAt: string
+}
+
+export interface Trader {
+  id: string
+  name: string
+  handle: string
+  avatar: string
+  color: string
+  exchange: Exchange
+  verified: boolean
+  followers: number
+  copiers: number
+  roi30d: number
+  roiAllTime: number
+  winRate: number
+  maxDrawdown: number
+  risk: RiskLevel
+  tradesCount: number
+  aum: number
+  minCopy: number
+  fee: number
+  bio: string
+  specialties: string[]
+  equity: number[]
+  positions: Position[]
+  trades: Trade[]
+}
+
+export interface Copy {
+  id: string
+  traderId: string
+  allocated: number
+  equity: number
+  pnl: number
+  startedAt: string
+  basketId?: string
+  basketName?: string
+  squadId?: string
+  guardianEnabled?: boolean
+  guardianStop?: number
+  guardianTriggered?: boolean
+}
+
+export interface Basket {
+  id: string
+  name: string
+  emoji: string
+  color: string
+  description: string
+  members: { traderId: string; weight: number }[]
+}
+
+export interface Squad {
+  id: string
+  name: string
+  emoji: string
+  color: string
+  traderId: string
+  target: number
+  pooled: number
+  members: number
+  maxMembers: number
+  description: string
+}
+
+export interface SquadJoin {
+  id: string
+  squadId: string
+  amount: number
+}
+
+export type NotificationType = 'trade' | 'copy' | 'risk' | 'system'
+
+export interface AppNotification {
+  id: string
+  title: string
+  body: string
+  time: string
+  type: NotificationType
+  read: boolean
+}
+
+export interface NotificationSettings {
+  trades: boolean
+  copy: boolean
+  risk: boolean
+  digest: boolean
+}
+
+export type Tab = 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile'

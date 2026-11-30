@@ -1,0 +1,25 @@
+# Render Free: alohida backend servis. Mavjud Netlify frontendga tegmaydi.
+# Pullik reja kerak emas. Free web service uxlaganda "cold start" bo'lishi mumkin.
+services:
+  - type: web
+    name: liderfx-copytrade-backend
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: npm install
+    startCommand: npm run server
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PORT
+        value: "10000"
+      - key: CORS_ORIGIN
+        value: https://liderfx-copytrade.netlify.app
+      - key: DATABASE_PATH
+        # Free'da persistent disk yo'q; restartda reset. Production DB keyin (Postgres) ulanadi.
+        value: /tmp/copytrade.sqlite
+      # Maxfiylar Render dashboard'da secret sifatida beriladi; repo'ga yozmang.
+      - key: SESSION_SECRET
+        sync: false
+      - key: BOT_TOKEN
+        sync: false

@@ -1,0 +1,253 @@
+// CopyTrade Mini App backend.
+// Node 22+, maxfiy kalitlar faqat env. Real pul/birja API ishlatilmaydi.
+import http from 'node:http'
+import crypto from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { isValid, parse } from '@telegram-apps/init-data-node'
+
+const PORT = Number(process.env.PORT || 8787)
+const BOT_TOKEN = process.env.BOT_TOKEN
+const SESSION_SECRET = process.env.SESSION_SECRET
+const SESSION_TTL_SECONDS = Number(process.env.SESSION_TTL_SECONDS || 60 * 60 * 24 * 7)
+const INIT_DATA_TTL_SECONDS = Number(process.env.INIT_DATA_TTL_SECONDS || 60 * 60 * 24)
+const DB_PATH = process.env.DATABASE_PATH || 'server/data/copytrade.sqlite'
+const CORS_ORIGINS = (process.env.CORS_ORIGIN || 'https://liderfx-copytrade.netlify.app,http://localhost:5173,http://localhost:4173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
+// Faqat demo holat kalitlari. Haqiqiy order/sign API bu yerga qo'shilishdan oldin alohida tekshiruv kerak.
+const ALLOWED_STATE_KEYS = new Set([
+  'ct_copies_v1',
+  'ct_balance_v1',
+  'ct_joins_v1',
+  'ct_notifs_v1',
+  'ct_settings_v1',
+])
+
+mkdirSync(dirname(DB_PATH), { recursive: true })
+const db = new DatabaseSync(DB_PATH)
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT,
+    first_name TEXT,
+    last_name TEXT,
+    photo_url TEXT,
+    language_code TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS app_state (
+    user_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, key),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+`)
+
+const upsertUser = db.prepare(`
+  INSERT INTO users (id, username, first_name, last_name, photo_url, language_code, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+  ON CONFLICT(id) DO UPDATE SET
+    username=excluded.username,
+    first_name=excluded.first_name,
+    last_name=excluded.last_name,
+    photo_url=excluded.photo_url,
+    language_code=excluded.language_code,
+    updated_at=datetime('now')
+`)
+const getUser = db.prepare('SELECT id, username, first_name, last_name, photo_url, language_code FROM users WHERE id = ?')
+const getState = db.prepare('SELECT value FROM app_state WHERE user_id = ? AND key = ?')
+const putState = db.prepare(`
+  INSERT INTO app_state (user_id, key, value, updated_at) VALUES (?, ?, ?, datetime('now'))
+  ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value, updated_at=datetime('now')
+`)
+
+function base64urlJson(value) {
+  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
+}
+
+function signSession(payload) {
+  return crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url')
+}
+
+function createSession(userId) {
+  const now = Math.floor(Date.now() / 1000)
+  const payload = base64urlJson({ uid: userId, iat: now, exp: now + SESSION_TTL_SECONDS })
+  return `${payload}.${signSession(payload)}`
+}
+
+function verifySession(header) {
+  if (!SESSION_SECRET) throw new Error('SESSION_SECRET sozlanmagan')
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : ''
+  const [payload, signature] = token.split('.')
+  if (!payload || !signature) throw new Error('Session token kerak')
+
+  const expected = signSession(payload)
+  const sig = Buffer.from(signature, 'base64url')
+  const exp = Buffer.from(expected, 'base64url')
+  if (sig.length !== exp.length || !crypto.timingSafeEqual(sig, exp)) throw new Error('Session token yaroqsiz')
+
+  const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+  if (!data.uid || !data.exp || data.exp < Math.floor(Date.now() / 1000)) throw new Error('Session token muddati tugagan')
+  return data.uid
+}
+
+function readJson(req, limit = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+      if (body.length > limit) {
+        reject(new Error('Body juda katta'))
+        req.destroy()
+      }
+    })
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {})
+      } catch {
+        reject(new Error('JSON noto‘g‘ri'))
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function send(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(data))
+}
+
+function cors(req, res) {
+  const origin = req.headers.origin
+  if (origin && CORS_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+  }
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
+}
+
+async function sendTelegramMessage(userId, text) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: userId, text }),
+    signal: AbortSignal.timeout(15000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(`Telegram xabar yuborilmadi: ${data.description ?? response.status}`)
+  return data.result
+}
+
+const server = http.createServer(async (req, res) => {
+  cors(req, res)
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204)
+    res.end()
+    return
+  }
+
+  try {
+    const url = new URL(req.url, `http://localhost:${PORT}`)
+
+    if (req.method === 'GET' && url.pathname === '/api/health') {
+      return send(res, 200, { ok: true })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/telegram') {
+      if (!BOT_TOKEN) return send(res, 503, { ok: false, error: 'BOT_TOKEN sozlanmagan' })
+      if (!SESSION_SECRET) return send(res, 503, { ok: false, error: 'SESSION_SECRET sozlanmagan' })
+
+      const { initData } = await readJson(req)
+      if (!initData || typeof initData !== 'string') return send(res, 400, { ok: false, error: 'initData kerak' })
+
+      // Maxfiy data faqat serverda; initDataUnsafe ishonchsiz sifatida ishlatilmaydi.
+      if (!isValid(initData, BOT_TOKEN, { expiresIn: INIT_DATA_TTL_SECONDS })) {
+        return send(res, 401, { ok: false, error: 'Telegram initData yaroqsiz' })
+      }
+
+      const parsed = parse(initData)
+      const user = parsed.user
+      if (!user?.id) return send(res, 401, { ok: false, error: 'Telegram user topilmadi' })
+
+      upsertUser.run(
+        user.id,
+        user.username ?? null,
+        user.first_name ?? null,
+        user.last_name ?? null,
+        user.photo_url ?? null,
+        user.language_code ?? null,
+      )
+
+      const session = createSession(user.id)
+      return send(res, 200, {
+        ok: true,
+        session,
+        user: {
+          id: user.id,
+          username: user.username ?? null,
+          first_name: user.first_name ?? null,
+          last_name: user.last_name ?? null,
+          photo_url: user.photo_url ?? null,
+          language_code: user.language_code ?? null,
+        },
+      })
+    }
+
+    // Quyidagilar server-issued session talab qiladi.
+    const userId = verifySession(req.headers.authorization)
+
+    if (req.method === 'GET' && url.pathname === '/api/me') {
+      const user = getUser.get(userId)
+      if (!user) return send(res, 404, { ok: false, error: 'User topilmadi' })
+      return send(res, 200, { ok: true, user })
+    }
+
+    const stateMatch = url.pathname.match(/^\/api\/state\/([A-Za-z0-9_:-]+)$/)
+    if (stateMatch) {
+      const key = stateMatch[1]
+      if (!ALLOWED_STATE_KEYS.has(key)) return send(res, 400, { ok: false, error: 'Kalit ruxsat etilmagan' })
+
+      if (req.method === 'GET') {
+        const row = getState.get(userId, key)
+        return send(res, 200, { ok: true, value: row ? JSON.parse(row.value) : null })
+      }
+
+      if (req.method === 'PUT') {
+        const body = await readJson(req)
+        if (!Object.prototype.hasOwnProperty.call(body, 'value')) return send(res, 400, { ok: false, error: 'value kerak' })
+        putState.run(userId, key, JSON.stringify(body.value))
+        return send(res, 200, { ok: true })
+      }
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/notify') {
+      const body = await readJson(req)
+      const text = typeof body.text === 'string' ? body.text.trim() : ''
+      if (!text) return send(res, 400, { ok: false, error: 'text kerak' })
+      const result = await sendTelegramMessage(userId, text.slice(0, 4000))
+      return send(res, 200, { ok: true, result })
+    }
+
+    return send(res, 404, { ok: false, error: 'Not found' })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Xato'
+    // Maxfiy token/stack chiqmaydi. Haqiqiy xato loglarda ehtiyot bo'lish kerak.
+    return send(res, message.includes('Session') ? 401 : 400, { ok: false, error: message })
+  }
+})
+
+server.listen(PORT, () => {
+  console.log(`CopyTrade backend http://localhost:${PORT}`)
+  if (!BOT_TOKEN) console.log('Ogohlantirish: BOT_TOKEN yo‘q')
+  if (!SESSION_SECRET) console.log('Ogohlantirish: SESSION_SECRET yo‘q')
+})
