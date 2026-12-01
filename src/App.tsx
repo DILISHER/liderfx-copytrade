@@ -12,7 +12,7 @@ import { Profile } from './components/Profile'
 import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
-import { loginWithTelegram } from './backend'
+import { backendGetState, backendPutState, loginWithTelegram } from './backend'
 
 const KEYS = {
   copies: 'ct_copies_v1',
@@ -69,21 +69,77 @@ export default function App() {
   }))
   const [guardian, setGuardian] = useState({ enabled: true, stop: 10 })
   const guardianHandled = useRef<Set<string>>(new Set())
+  const backendSession = useRef<string | null>(null)
+  const backendHydrated = useRef(false)
 
-  // Backend `VITE_API_BASE` bo'lsa, real Telegram initData serverda tekshiriladi.
-  // State sync keyingi bosqich; hozir demo holat localStorage bilan qoladi.
+  const syncBackend = (key: string, value: unknown) => {
+    const session = backendSession.current
+    if (!session || !backendHydrated.current) return
+    void backendPutState(session, key, value).catch(() => {
+      // Backend xatosi appni buzmasin; localStorage ham saqlanadi.
+    })
+  }
+
+  // Backend `VITE_API_BASE` bo'lsa, initData serverda tekshiriladi.
+  // `/api/state` ma'lumotlari remote; localStorage zaxira sifatida qoladi.
   useEffect(() => {
     if (!initData) return
-    void loginWithTelegram(initData).catch(() => {
-      // Backend yo'q/noto'g'ri bo'lsa app demo rejimda ishlayveradi.
-    })
+    let cancelled = false
+    backendHydrated.current = false
+
+    void loginWithTelegram(initData)
+      .then(async ({ session }) => {
+        if (cancelled) return
+        backendSession.current = session
+
+        const [remoteCopies, remoteBalance, remoteJoins, remoteNotifications, remoteSettings] = await Promise.all([
+          backendGetState(session, KEYS.copies).catch(() => null),
+          backendGetState(session, KEYS.balance).catch(() => null),
+          backendGetState(session, KEYS.joins).catch(() => null),
+          backendGetState(session, KEYS.notifications).catch(() => null),
+          backendGetState(session, KEYS.settings).catch(() => null),
+        ])
+        if (cancelled) return
+
+        if (Array.isArray(remoteCopies)) setCopies(remoteCopies as Copy[])
+        if (typeof remoteBalance === 'number' && Number.isFinite(remoteBalance)) setBalance(remoteBalance)
+        if (typeof remoteBalance === 'string' && Number.isFinite(Number(remoteBalance))) setBalance(Number(remoteBalance))
+        if (Array.isArray(remoteJoins)) setJoins(remoteJoins as SquadJoin[])
+        if (Array.isArray(remoteNotifications)) setNotifications(remoteNotifications as AppNotification[])
+        if (remoteSettings && typeof remoteSettings === 'object') {
+          setSettings((prev) => ({ ...DEFAULT_SETTINGS, ...prev, ...(remoteSettings as Partial<NotificationSettings>) }))
+        }
+        backendHydrated.current = true
+      })
+      .catch(() => {
+        // Backend yo'q/noto'g'ri bo'lsa app demo rejimda ishlayveradi.
+        backendSession.current = null
+        backendHydrated.current = false
+      })
+
+    return () => { cancelled = true }
   }, [initData])
 
-  useEffect(() => localStorage.setItem(KEYS.copies, JSON.stringify(copies)), [copies])
-  useEffect(() => localStorage.setItem(KEYS.balance, String(balance)), [balance])
-  useEffect(() => localStorage.setItem(KEYS.joins, JSON.stringify(joins)), [joins])
-  useEffect(() => localStorage.setItem(KEYS.notifications, JSON.stringify(notifications)), [notifications])
-  useEffect(() => localStorage.setItem(KEYS.settings, JSON.stringify(settings)), [settings])
+  useEffect(() => {
+    localStorage.setItem(KEYS.copies, JSON.stringify(copies))
+    syncBackend(KEYS.copies, copies)
+  }, [copies])
+  useEffect(() => {
+    localStorage.setItem(KEYS.balance, String(balance))
+    syncBackend(KEYS.balance, balance)
+  }, [balance])
+  useEffect(() => {
+    localStorage.setItem(KEYS.joins, JSON.stringify(joins))
+    syncBackend(KEYS.joins, joins)
+  }, [joins])
+  useEffect(() => {
+    localStorage.setItem(KEYS.notifications, JSON.stringify(notifications))
+    syncBackend(KEYS.notifications, notifications)
+  }, [notifications])
+  useEffect(() => {
+    localStorage.setItem(KEYS.settings, JSON.stringify(settings))
+    syncBackend(KEYS.settings, settings)
+  }, [settings])
 
   const notify = (key: keyof NotificationSettings, type: NotificationType, title: string, body: string) => {
     if (!settings[key]) return
