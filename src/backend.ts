@@ -46,3 +46,24 @@ export async function backendPutState(session: string, key: string, value: unkno
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'State saqlanmadi')
 }
+
+export interface ReadOnlyMarket {
+  ok: true
+  exchange: string
+  symbol: string
+  price: number
+  changePct24h: number
+  volume24h: number | null
+  source: string
+  fetchedAt: string
+  readOnly: true
+}
+
+export async function getReadOnlyMarket(exchange: string, symbol: string): Promise<ReadOnlyMarket> {
+  if (!API_BASE) throw new Error('VITE_API_BASE sozlanmagan')
+  const clean = symbol.replace(/\//g, '-').replace(/\s+/g, '').toUpperCase()
+  const response = await fetch(`${API_BASE}/api/market/${encodeURIComponent(exchange)}/${encodeURIComponent(clean)}`)
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Marketdata olinmadi')
+  return data as ReadOnlyMarket
+}

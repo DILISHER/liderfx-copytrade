@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { DnaRadar } from './DnaRadar'
+import { MarketDataPanel } from './MarketDataPanel'
 import { compact, money, pct } from '../utils/format'
 import { dnaType, traderDna, whatIf, type Period } from '../utils/analytics'
 import { EXCHANGES, RISK_LABELS } from '../data/mockData'
@@ -113,6 +114,8 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
         <Stat label="Boshqaruvdagi aktiv" value={`$${compact(trader.aum)}`} />
         <Stat label="Kopiyalaganlar" value={compact(trader.copiers)} />
       </div>
+
+      <MarketDataPanel trader={trader} />
 
       <Section title="Ochiq pozitsiyalar">
         {trader.positions.map((p) => (
