@@ -171,13 +171,14 @@ async function readOnlyForex(rawSymbol) {
   const outputSymbol = `${base}-${quote}`
 
   if (base === 'XAU' || quote === 'XAU') {
-    // Frankfurter metallarni bermaydi; open.er-api current rate (24h tarixsiz).
-    const source = `https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`
+    // Frankfurter/open.er-api metalni bermaydi; gold-api XAU/USD current (24h tarixsiz).
+    const source = 'https://api.gold-api.com/price/XAU'
     const response = await fetch(source, { signal: AbortSignal.timeout(15000) })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok || data.result !== 'success') throw new Error(`Upstream ${response.status}`)
-    const price = Number(data.rates?.[quote])
-    if (!Number.isFinite(price) || price <= 0) throw new Error('Forex narx topilmadi')
+    if (!response.ok) throw new Error(`Upstream ${response.status}`)
+    const xauUsd = Number(data.price)
+    if (!Number.isFinite(xauUsd) || xauUsd <= 0) throw new Error('XAU/USD narx topilmadi')
+    const price = base === 'XAU' ? xauUsd : 1 / xauUsd
     return {
       ok: true, exchange: 'forex', symbol: outputSymbol, price,
       changePct24h: 0, volume24h: null, source, fetchedAt: new Date().toISOString(), readOnly: true,
