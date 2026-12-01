@@ -14,6 +14,7 @@
     "server": "node server/index.mjs",
     "server:notify": "node server/notify.mjs",
     "test:backend": "node --test server/telegramAuth.test.mjs",
+    "smoke:render": "node scripts/smoke-render.mjs",
     "verify:initdata": "node scripts/verify-telegram-initdata.mjs",
     "netlify:site": "node scripts/netlify-site.mjs",
     "tunnel": "ssh -T -o StrictHostKeyChecking=no -R 80:localhost:5173 nokey@localhost.run"
