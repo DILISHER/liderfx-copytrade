@@ -10,11 +10,18 @@ if (!connectionString) {
 const pool = new Pool({
   connectionString,
   ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+  connectionTimeoutMillis: 10_000,
+  idleTimeoutMillis: 5_000,
+  query_timeout: 30_000,
+  statement_timeout: 30_000,
+  max: 1,
 })
+console.log('Postgresga ulanmoqda…')
 const testUserId = 987654321
 
 try {
   await pool.query('SELECT 1')
+  console.log('✅ SELECT 1; jadvallar tekshirilmoqda…')
   const tables = await pool.query(`
     SELECT tablename FROM pg_tables
     WHERE schemaname = 'public' AND tablename IN ('users', 'app_state')
