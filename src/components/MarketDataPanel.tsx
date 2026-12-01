@@ -7,7 +7,7 @@ export function MarketDataPanel({ trader }: { trader: Trader }) {
   const [items, setItems] = useState<ReadOnlyMarket[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
 
-  const supported = trader.exchange !== 'forex'
+  const supported = true
   const symbols = Array.from(new Set(trader.positions.map((p) => p.symbol))).slice(0, 3)
 
   useEffect(() => {

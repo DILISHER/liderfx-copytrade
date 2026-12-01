@@ -22,7 +22,7 @@ PORT=8787 npm run server
 - `PUT /api/state/:key` `Authorization: Bearer <session>` body `{value}` — faqat `ct_copies_v1`, `ct_balance_v1`, `ct_joins_v1`, `ct_notifs_v1`, `ct_settings_v1`
 - `POST /api/notify` `Authorization: Bearer <session>` body `{text}` — Bot API `sendMessage`, `chat_id` = tekshirilgan Telegram user id
 - `GET /api/market` → read-only supported exchanges
-- `GET /api/market/:exchange/:symbol` → Binance/Bybit/OKX public 24h ticker, normalized `{price,changePct24h,volume24h}`. Pullik kalit va **order yo'q**; upstream `502`. Session shart emas.
+- `GET /api/market/:exchange/:symbol` → Binance/Bybit/OKX public 24h ticker + **Forex** read-only. Binance/Bybit/OKX normalized `{price,changePct24h,volume24h}`; Forex `frankfurter.app` (bank rate + oxirgi kun `changePct24h`, `volume24h=null`) va `XAU` uchun `open.er-api.com` current (`changePct24h=0`). Pullik kalit va **order yo'q**; upstream `502`. Session shart emas.
 
 ## DB
 

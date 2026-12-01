@@ -148,9 +148,69 @@ async function sendTelegramMessage(userId, text) {
   return data.result
 }
 
-const SUPPORTED_EXCHANGES = new Set(['binance', 'bybit', 'okx'])
+const SUPPORTED_EXCHANGES = new Set(['binance', 'bybit', 'okx', 'forex'])
+
+async function readOnlyForex(rawSymbol) {
+  const cleaned = String(rawSymbol ?? '').toUpperCase().trim()
+  const compact = cleaned.replace(/[^A-Z0-9]/g, '')
+  const parts = cleaned.split(/[-/]/).filter(Boolean)
+  let base
+  let quote
+
+  if (parts.length >= 2) {
+    base = parts[0].replace(/[^A-Z]/g, '')
+    quote = parts[1].replace(/[^A-Z]/g, '')
+  } else if (compact.length === 6) {
+    base = compact.slice(0, 3)
+    quote = compact.slice(3)
+  } else {
+    throw new Error('Forex symbol `EUR-USD`, `EUR/USD` yoki `EURUSD`')
+  }
+
+  if (!base || !quote || base === quote) throw new Error('Forex pair noto‘g‘ri')
+  const outputSymbol = `${base}-${quote}`
+
+  if (base === 'XAU' || quote === 'XAU') {
+    // Frankfurter metallarni bermaydi; open.er-api current rate (24h tarixsiz).
+    const source = `https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`
+    const response = await fetch(source, { signal: AbortSignal.timeout(15000) })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || data.result !== 'success') throw new Error(`Upstream ${response.status}`)
+    const price = Number(data.rates?.[quote])
+    if (!Number.isFinite(price) || price <= 0) throw new Error('Forex narx topilmadi')
+    return {
+      ok: true, exchange: 'forex', symbol: outputSymbol, price,
+      changePct24h: 0, volume24h: null, source, fetchedAt: new Date().toISOString(), readOnly: true,
+    }
+  }
+
+  const query = `from=${encodeURIComponent(base)}&to=${encodeURIComponent(quote)}`
+  const source = `https://api.frankfurter.app/latest?${query}`
+  const response = await fetch(source, { signal: AbortSignal.timeout(15000) })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(`Upstream ${response.status}`)
+
+  const price = Number(data.rates?.[quote])
+  if (!Number.isFinite(price) || price <= 0) throw new Error('Forex narx topilmadi')
+
+  // Kechagi/oxirgi bank kuni narxi bilan 24h o'zgarish; volume Forex'da null.
+  const latestDate = data.date ?? new Date().toISOString().slice(0, 10)
+  const prevDate = new Date(`${latestDate}T00:00:00Z`)
+  prevDate.setUTCDate(prevDate.getUTCDate() - 1)
+  const prevUrl = `https://api.frankfurter.app/${prevDate.toISOString().slice(0, 10)}?${query}`
+  const prevResponse = await fetch(prevUrl, { signal: AbortSignal.timeout(15000) }).catch(() => null)
+  const prevData = prevResponse?.ok ? await prevResponse.json().catch(() => ({})) : {}
+  const prevPrice = Number(prevData?.rates?.[quote])
+  const changePct24h = Number.isFinite(prevPrice) && prevPrice > 0 ? +(((price - prevPrice) / prevPrice) * 100).toFixed(4) : 0
+
+  return {
+    ok: true, exchange: 'forex', symbol: outputSymbol, price, changePct24h,
+    volume24h: null, source, fetchedAt: new Date().toISOString(), readOnly: true,
+  }
+}
 
 async function readOnlyMarket(exchange, rawSymbol) {
+  if (exchange === 'forex') return readOnlyForex(rawSymbol)
   const symbol = String(rawSymbol ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
   if (!symbol) throw new Error('Symbol kerak')
 
