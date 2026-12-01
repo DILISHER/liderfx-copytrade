@@ -108,4 +108,4 @@ export interface NotificationSettings {
   digest: boolean
 }
 
-export type Tab = 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile'
+export type Tab = 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu'

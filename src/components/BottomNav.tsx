@@ -1,12 +1,13 @@
 import { Icon } from './Icons'
 import type { Tab } from '../types'
 
-const items: { id: Tab; icon: 'market' | 'portfolio' | 'trophy' | 'bell' | 'user'; label: string }[] = [
+const items: { id: Tab; icon: 'market' | 'portfolio' | 'trophy' | 'bell' | 'user' | 'settings'; label: string }[] = [
   { id: 'market', icon: 'market', label: 'Bozor' },
   { id: 'portfolio', icon: 'portfolio', label: 'Portfel' },
   { id: 'leaderboard', icon: 'trophy', label: 'Reyting' },
   { id: 'notifications', icon: 'bell', label: 'Xabarlar' },
   { id: 'profile', icon: 'user', label: 'Profil' },
+  { id: 'menu', icon: 'settings', label: 'Menyu' },
 ]
 
 export function BottomNav({ active, onChange, unread = 0 }: { active: Tab; onChange: (t: Tab) => void; unread?: number }) {

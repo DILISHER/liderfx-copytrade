@@ -12,6 +12,8 @@ import { Profile } from './components/Profile'
 import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
+import { Settings } from './components/Settings'
+import { isLanguageId, type LanguageId } from './i18n'
 import { backendGetState, backendPutState, loginWithTelegram } from './backend'
 
 const KEYS = {
@@ -53,6 +55,8 @@ type ModalState =
 export default function App() {
   const { user, isTelegram, haptic, initData } = useTelegram()
   const [tab, setTab] = useState<Tab>('market')
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('ct_dark_mode_v1') === '1')
+  const [language, setLanguage] = useState<LanguageId>(() => { const raw = localStorage.getItem('ct_language_v1'); return isLanguageId(raw) ? raw : 'uz' })
   const [selected, setSelected] = useState<Trader | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
   const [copies, setCopies] = useState<Copy[]>(() => load(KEYS.copies, []))
@@ -79,6 +83,16 @@ export default function App() {
       // Backend xatosi appni buzmasin; localStorage ham saqlanadi.
     })
   }
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light')
+    localStorage.setItem('ct_dark_mode_v1', darkMode ? '1' : '0')
+  }, [darkMode])
+
+  useEffect(() => {
+    document.documentElement.lang = language
+    localStorage.setItem('ct_language_v1', language)
+  }, [language])
 
   // Backend `VITE_API_BASE` bo'lsa, initData serverda tekshiriladi.
   // `/api/state` ma'lumotlari remote; localStorage zaxira sifatida qoladi.
@@ -356,6 +370,20 @@ export default function App() {
             )}
             {tab === 'profile' && (
               <Profile user={user} isTelegram={isTelegram} balance={balance} copies={copies.length} traders={TRADERS} />
+            )}
+            {tab === 'menu' && (
+              <Settings
+                user={user}
+                isTelegram={isTelegram}
+                darkMode={darkMode}
+                onDarkModeChange={setDarkMode}
+                language={language}
+                onLanguageChange={setLanguage}
+                notificationSettings={settings}
+                onOpenNotifications={() => changeTab('notifications')}
+                onOpenProfile={() => changeTab('profile')}
+                onClearLocalData={() => { localStorage.clear(); window.location.reload() }}
+              />
             )}
           </>
         )}
