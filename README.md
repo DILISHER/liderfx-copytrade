@@ -100,7 +100,7 @@ BOT_TOKEN=... SESSION_SECRET=kamida_32_tasodifiy_belgi npm run server
 npm run test:backend
 ```
 
-`SESSION_SECRET` va `BOT_TOKEN` faqat env. `VITE_API_BASE=http://localhost:8787` bilan frontend `src/backend.ts` ishlatiladi; aks holda demo `localStorage`.
+`SESSION_SECRET` va `BOT_TOKEN` faqat env. `VITE_API_BASE=http://localhost:8787` bilan `initData` tekshiruvi + `/api/state` sync; aks holda demo `localStorage`. `localStorage` zaxira.
 
 ## Keyingi bosqich (haqiqiy savdo uchun)
 

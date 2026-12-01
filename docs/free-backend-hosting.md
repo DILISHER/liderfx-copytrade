@@ -23,7 +23,7 @@ Maqsad: mavjud Netlify frontend va serverlarini tegmasdan, backendni alohida bep
 4. Deploy. Backend URL `https://...onrender.com`, health `GET /api/health`.
 5. Netlify frontend env `VITE_API_BASE=https://...onrender.com`, keyin redeploy frontend. Backend yangi origin `CORS_ORIGIN` bilan.
 6. `src/backend.ts` `loginWithTelegram` + `backendGetState` + `backendPutState`; `initData` real testi keyin backend URL bilan.
-   - **Hozir `App` demo rejimda `localStorage` bilan ishlaydi.** `VITE_API_BASE` faqat `src/backend.ts` funksiyalari uchun; `loginWithTelegram(initData)` chaqirilmaguncha va `/api/state` sync qo'shilmaguncha frontend ma'lumotni backendga yubormaydi.
+   - `VITE_API_BASE` + `App` `loginWithTelegram(initData)` + `/api/state` sync. `localStorage` zaxira; `VITE_API_BASE` bo'lmasa demo.
 
 ## Bepul cheklovlar (halol)
 

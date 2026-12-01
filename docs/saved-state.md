@@ -58,7 +58,7 @@ Pinggy (`pinggy-free.link`) va `loca.lt` Telegram tomonidan bloklanadi; Serveo v
 - `node:sqlite` DB: `users`, `app_state`; demo kalitlar saqlanadi
 - API: `/api/health`, `/api/auth/telegram`, `/api/me`, `/api/state/:key`, `/api/notify`
 - `SESSION_SECRET` + `BOT_TOKEN` faqat env; server-issued HMAC session
-- Frontend `initData` va `src/backend.ts` tayyor; `VITE_API_BASE` bo'lmasa demo `localStorage` rejimi
+- Frontend `initData` + `loginWithTelegram` + `/api/state` sync; `localStorage` zaxira; `VITE_API_BASE` bo'lmasa demo
 - Real Telegram `initData` sinovlandi; `npm run verify:initdata`
 - `npm run server`, `npm run test:backend`, `npm run verify:initdata`; real pul/birja order API hali yo'q
 - Bepul hosting tayyorlanmoqda: `render.yaml`, `docs/free-backend-hosting.md`; Render Free alohida, Netlify frontend tegilmaydi

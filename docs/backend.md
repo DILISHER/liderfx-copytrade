@@ -1,6 +1,6 @@
 # Backend — CopyTrade Mini App
 
-`server/index.mjs` — Node 22+, yangi npm dependency faqat `@telegram-apps/init-data-node`. Real pul/birja API ishlatilmaydi; hozirgi demo frontend `VITE_API_BASE` bo'lmasa localStorage bilan ishlaydi.
+`server/index.mjs` — Node 22+, yangi npm dependency faqat `@telegram-apps/init-data-node`. Real pul/birja API ishlatilmaydi; `VITE_API_BASE` bo'lmasa localStorage bilan ishlaydi.
 
 ## Ishga tushirish
 
@@ -28,7 +28,7 @@ Node `node:sqlite` `DatabaseSync`; `users`, `app_state` jadvallari. `server/data
 
 ## Frontend
 
-`src/hooks/useTelegram.ts` endi `initData` (raw `Telegram.WebApp.initData`) qaytaradi. `src/backend.ts` `loginWithTelegram`, `backendGetState`, `backendPutState`. Frontend demo hali ham `localStorage` bilan ishlaydi; `VITE_API_BASE=http://localhost:8787` qo'yilsa backendga ulash uchun `loginWithTelegram(initData)` chaqiriladi. Haqiqiy savdo/order endpointlari hali yo'q.
+`src/hooks/useTelegram.ts` endi `initData` (raw `Telegram.WebApp.initData`) qaytaradi. `src/backend.ts` `loginWithTelegram`, `backendGetState`, `backendPutState`. `App` `VITE_API_BASE` bo'lsa `loginWithTelegram(initData)` + `/api/state` sync; `localStorage` zaxira. `VITE_API_BASE` bo'lmasa demo. Haqiqiy savdo/order endpointlari hali yo'q.
 
 ## Test
 
