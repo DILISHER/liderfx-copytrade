@@ -158,7 +158,7 @@ async function readOnlyMarket(exchange, rawSymbol) {
   let headers = {}
 
   if (exchange === 'binance') {
-    upstream = `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol.replace(/-/g, ''))}`
+    upstream = `https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol.replace(/-/g, ''))}`
   } else if (exchange === 'bybit') {
     upstream = `https://api.bybit.com/v5/market/tickers?category=spot&symbol=${encodeURIComponent(symbol.replace(/-/g, ''))}`
   } else if (exchange === 'okx') {
