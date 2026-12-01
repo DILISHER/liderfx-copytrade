@@ -23,7 +23,7 @@ Bu hujjat loyihaning hozirgi doimiy sozlamalarini saqlaydi. **Hech qanday token/
 - `scripts/verify-bot.mjs` — `getChatMenuButton` + `getMyCommands` tasdiqlaydi (`npm run verify:bot`)
 - `scripts/deploy-netlify.mjs` — dist zipni Netlify API ga yuklaydi (`npm run deploy:netlify`, `NETLIFY_TOKEN` env)
 - `scripts/netlify-site.mjs` — sayt holati va public kirish (`sso_login=false`) (`npm run netlify:site`)
-- `scripts/tunnel.mjs`, `scripts/tunnel` script — vaqtinchalik tunnel (sinov uchun; doimiy Netlify manzili endi asosiy)
+- `npm run tunnel` — localhost.run vaqtinchalik tunnel (sinov uchun; doimiy Netlify manzili endi asosiy); localtunnel olib tashlandi
 - `scripts/notify` uchun `server/notify.mjs` — Bot API xabarnomalar demo serveri
 - `README.md`, `docs/saved-state.md`
 
