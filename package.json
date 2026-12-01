@@ -16,6 +16,7 @@
     "test:backend": "node --test server/telegramAuth.test.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",
     "release-check": "node scripts/release-check.mjs",
+    "smoke": "node scripts/smoke.mjs",
     "verify:initdata": "node scripts/verify-telegram-initdata.mjs",
     "netlify:site": "node scripts/netlify-site.mjs",
     "tunnel": "ssh -T -o StrictHostKeyChecking=no -R 80:localhost:5173 nokey@localhost.run"
@@ -30,6 +31,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "localtunnel": "^2.0.2",
+    "playwright": "^1.65.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
   }
