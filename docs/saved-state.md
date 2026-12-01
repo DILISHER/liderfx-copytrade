@@ -55,7 +55,7 @@ Pinggy (`pinggy-free.link`) va `loca.lt` Telegram tomonidan bloklanadi; Serveo v
 
 - `server/index.mjs`, `docs/backend.md`
 - `@telegram-apps/init-data-node` orqali Telegram `initData` tekshiruvi (`initDataUnsafe` ishonchsiz)
-- `node:sqlite` DB: `users`, `app_state`; demo kalitlar saqlanadi
+- `node:sqlite` DB + `DATABASE_URL` `pg` Postgres; Supabase Free `docs/supabase-free.md`; `users`, `app_state`
 - API: `/api/health`, `/api/auth/telegram`, `/api/me`, `/api/state/:key`, `/api/notify`
 - `SESSION_SECRET` + `BOT_TOKEN` faqat env; server-issued HMAC session
 - Frontend `initData` + `loginWithTelegram` + `/api/state` sync; `localStorage` zaxira; `VITE_API_BASE` bo'lmasa demo

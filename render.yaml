@@ -18,6 +18,9 @@ services:
       - key: DATABASE_PATH
         # Free'da persistent disk yo'q; restartda reset. Production DB keyin (Postgres) ulanadi.
         value: /tmp/copytrade.sqlite
+      - key: DATABASE_URL
+        # Supabase Free Postgres; secret, bo'lsa SQLite'dan ustun. PGSSLMODE=disable faqat local test.
+        sync: false
       # Maxfiylar Render dashboard'da secret sifatida beriladi; repo'ga yozmang.
       - key: SESSION_SECRET
         sync: false

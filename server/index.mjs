@@ -27,9 +27,12 @@ const ALLOWED_STATE_KEYS = new Set([
   'ct_settings_v1',
 ])
 
-mkdirSync(dirname(DB_PATH), { recursive: true })
-const db = new DatabaseSync(DB_PATH)
-db.exec(`
+const DATABASE_URL = process.env.DATABASE_URL
+const usePostgres = Boolean(DATABASE_URL)
+let db = null
+let pgPool = null
+
+const sqliteSchema = `
   PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
@@ -49,25 +52,105 @@ db.exec(`
     PRIMARY KEY (user_id, key),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
-`)
+`
 
-const upsertUser = db.prepare(`
+const postgresSchema = `
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT,
+    first_name TEXT,
+    last_name TEXT,
+    photo_url TEXT,
+    language_code TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS app_state (
+    user_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, key),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+`
+
+if (usePostgres) {
+  const { Pool } = await import('pg')
+  pgPool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+  })
+  await pgPool.query(postgresSchema)
+} else {
+  mkdirSync(dirname(DB_PATH), { recursive: true })
+  db = new DatabaseSync(DB_PATH)
+  db.exec(sqliteSchema)
+}
+
+const upsertUserSql = `
   INSERT INTO users (id, username, first_name, last_name, photo_url, language_code, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+  VALUES (?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET
     username=excluded.username,
     first_name=excluded.first_name,
     last_name=excluded.last_name,
     photo_url=excluded.photo_url,
     language_code=excluded.language_code,
-    updated_at=datetime('now')
-`)
-const getUser = db.prepare('SELECT id, username, first_name, last_name, photo_url, language_code FROM users WHERE id = ?')
-const getState = db.prepare('SELECT value FROM app_state WHERE user_id = ? AND key = ?')
-const putState = db.prepare(`
-  INSERT INTO app_state (user_id, key, value, updated_at) VALUES (?, ?, ?, datetime('now'))
-  ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value, updated_at=datetime('now')
-`)
+    updated_at=excluded.updated_at
+`
+
+async function upsertUser(id, username, first_name, last_name, photo_url, language_code) {
+  const now = new Date().toISOString()
+  if (pgPool) {
+    const sql = `
+      INSERT INTO users (id, username, first_name, last_name, photo_url, language_code, updated_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      ON CONFLICT(id) DO UPDATE SET
+        username=excluded.username,
+        first_name=excluded.first_name,
+        last_name=excluded.last_name,
+        photo_url=excluded.photo_url,
+        language_code=excluded.language_code,
+        updated_at=excluded.updated_at
+    `
+    await pgPool.query(sql, [id, username, first_name, last_name, photo_url, language_code, now])
+    return
+  }
+  db.prepare(upsertUserSql).run(id, username, first_name, last_name, photo_url, language_code, now)
+}
+
+async function getUser(id) {
+  if (pgPool) {
+    const result = await pgPool.query('SELECT id, username, first_name, last_name, photo_url, language_code FROM users WHERE id = $1', [id])
+    return result.rows[0]
+  }
+  return db.prepare('SELECT id, username, first_name, last_name, photo_url, language_code FROM users WHERE id = ?').get(id)
+}
+
+async function getState(userId, key) {
+  if (pgPool) {
+    const result = await pgPool.query('SELECT value FROM app_state WHERE user_id = $1 AND key = $2', [userId, key])
+    return result.rows[0]
+  }
+  return db.prepare('SELECT value FROM app_state WHERE user_id = ? AND key = ?').get(userId, key)
+}
+
+async function putState(userId, key, value) {
+  const now = new Date().toISOString()
+  if (pgPool) {
+    const sql = `
+      INSERT INTO app_state (user_id, key, value, updated_at) VALUES ($1, $2, $3, $4)
+      ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
+    `
+    await pgPool.query(sql, [userId, key, value, now])
+    return
+  }
+  db.prepare(`
+    INSERT INTO app_state (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
+  `).run(userId, key, value, now)
+}
 
 function base64urlJson(value) {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
@@ -301,7 +384,7 @@ const server = http.createServer(async (req, res) => {
       const user = parsed.user
       if (!user?.id) return send(res, 401, { ok: false, error: 'Telegram user topilmadi' })
 
-      upsertUser.run(
+      await upsertUser(
         user.id,
         user.username ?? null,
         user.first_name ?? null,
@@ -344,7 +427,7 @@ const server = http.createServer(async (req, res) => {
     const userId = verifySession(req.headers.authorization)
 
     if (req.method === 'GET' && url.pathname === '/api/me') {
-      const user = getUser.get(userId)
+      const user = await getUser(userId)
       if (!user) return send(res, 404, { ok: false, error: 'User topilmadi' })
       return send(res, 200, { ok: true, user })
     }
@@ -355,14 +438,14 @@ const server = http.createServer(async (req, res) => {
       if (!ALLOWED_STATE_KEYS.has(key)) return send(res, 400, { ok: false, error: 'Kalit ruxsat etilmagan' })
 
       if (req.method === 'GET') {
-        const row = getState.get(userId, key)
+        const row = await getState(userId, key)
         return send(res, 200, { ok: true, value: row ? JSON.parse(row.value) : null })
       }
 
       if (req.method === 'PUT') {
         const body = await readJson(req)
         if (!Object.prototype.hasOwnProperty.call(body, 'value')) return send(res, 400, { ok: false, error: 'value kerak' })
-        putState.run(userId, key, JSON.stringify(body.value))
+        await putState(userId, key, JSON.stringify(body.value))
         return send(res, 200, { ok: true })
       }
     }

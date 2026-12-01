@@ -26,7 +26,7 @@ PORT=8787 npm run server
 
 ## DB
 
-Node `node:sqlite` `DatabaseSync`; `users`, `app_state` jadvallari. `server/data/` gitignore'da.
+Node `node:sqlite` `DatabaseSync`; `DATABASE_URL` bo'lsa `pg` Postgres. `users`, `app_state`. Supabase Free `docs/supabase-free.md`; `server/migrations/001_persistent_state.sql`. `server/data/` gitignore'da.
 
 ## Frontend
 
