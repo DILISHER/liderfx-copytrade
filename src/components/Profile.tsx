@@ -1,4 +1,5 @@
 import { Icon } from './Icons'
+import { useT } from '../i18n'
 import { money } from '../utils/format'
 import type { Trader } from '../types'
 
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function Profile({ user, isTelegram, balance, copies, traders }: Props) {
+  const tr = useT()
   const totalCopiers = traders.reduce((s, t) => s + t.copiers, 0)
   const name = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Demo foydalanuvchi'
 
@@ -18,7 +20,7 @@ export function Profile({ user, isTelegram, balance, copies, traders }: Props) {
     <div className="screen">
       <header className="page-head">
         <div>
-          <h1>Profil</h1>
+          <h1>{tr('profile')}</h1>
           <p>Hisob va sozlamalar</p>
         </div>
       </header>
@@ -33,14 +35,14 @@ export function Profile({ user, isTelegram, balance, copies, traders }: Props) {
           <strong className="profile-name">{name}</strong>
           <small>{user?.username ? `@${user.username}` : isTelegram ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi'}</small>
         </div>
-        <span className="demo-pill">DEMO</span>
+        <span className="demo-pill">{tr('demo').toUpperCase()}</span>
       </div>
 
       <div className="stat-grid profile-stats">
         <div className="stat-cell"><small>Demo balans</small><strong>${money(balance, 2)}</strong></div>
         <div className="stat-cell"><small>Faol kopiya</small><strong>{copies}</strong></div>
         <div className="stat-cell"><small>Jami kopiyalovchi</small><strong>{money(totalCopiers)}</strong></div>
-        <div className="stat-cell"><small>Rejim</small><strong>Simulyatsiya</strong></div>
+        <div className="stat-cell"><small>Rejim</small><strong>{tr('demo')}</strong></div>
       </div>
 
       <div className="section">

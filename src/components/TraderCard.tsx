@@ -1,7 +1,8 @@
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { compact, pct } from '../utils/format'
-import { EXCHANGES, RISK_LABELS } from '../data/mockData'
+import { useT } from '../i18n'
+import { EXCHANGES } from '../data/mockData'
 import type { Trader } from '../types'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 
 export function TraderCard({ trader, copied, onOpen }: Props) {
   const exchange = EXCHANGES.find((e) => e.id === trader.exchange)!
+  const tr = useT()
   const positive = trader.roi30d >= 0
 
   return (
@@ -46,7 +48,7 @@ export function TraderCard({ trader, copied, onOpen }: Props) {
       <div className="tc-bottom">
         <span><Icon name="user" size={13} /> {compact(trader.followers)}</span>
         <span><Icon name="copy" size={13} /> {compact(trader.copiers)}</span>
-        <span className={`risk risk-${trader.risk}`}>{RISK_LABELS[trader.risk]}</span>
+        <span className={`risk risk-${trader.risk}`}>{tr(trader.risk)}</span>
         {copied && <span className="copying-badge">Kopiyalanmoqda</span>}
       </div>
     </button>

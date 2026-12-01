@@ -13,7 +13,7 @@ import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
 import { Settings } from './components/Settings'
-import { isLanguageId, type LanguageId } from './i18n'
+import { isLanguageId, LanguageContext, type LanguageId } from './i18n'
 import { backendGetState, backendPutState, loginWithTelegram } from './backend'
 
 const KEYS = {
@@ -311,6 +311,7 @@ export default function App() {
   const activeCopy = selected ? copies.find((c) => c.traderId === selected.id) : undefined
 
   return (
+    <LanguageContext.Provider value={language}>
     <div className="app">
       <div className="content">
         {selected ? (
@@ -381,6 +382,7 @@ export default function App() {
                 onLanguageChange={setLanguage}
                 notificationSettings={settings}
                 onOpenNotifications={() => changeTab('notifications')}
+                onOpenPortfolio={() => changeTab('portfolio')}
                 onOpenProfile={() => changeTab('profile')}
                 onClearLocalData={() => { localStorage.clear(); window.location.reload() }}
               />
@@ -443,5 +445,6 @@ export default function App() {
         />
       )}
     </div>
+    </LanguageContext.Provider>
   )
 }

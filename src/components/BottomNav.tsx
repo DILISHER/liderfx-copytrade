@@ -1,16 +1,17 @@
 import { Icon } from './Icons'
+import { useT, type StringKey } from '../i18n'
 import type { Tab } from '../types'
 
-const items: { id: Tab; icon: 'market' | 'portfolio' | 'trophy' | 'bell' | 'user' | 'settings'; label: string }[] = [
-  { id: 'market', icon: 'market', label: 'Bozor' },
-  { id: 'portfolio', icon: 'portfolio', label: 'Portfel' },
-  { id: 'leaderboard', icon: 'trophy', label: 'Reyting' },
-  { id: 'notifications', icon: 'bell', label: 'Xabarlar' },
-  { id: 'profile', icon: 'user', label: 'Profil' },
-  { id: 'menu', icon: 'settings', label: 'Menyu' },
+const items: { id: Tab; icon: 'market' | 'trophy' | 'bell' | 'user' | 'menu'; label: StringKey }[] = [
+  { id: 'market', icon: 'market', label: 'market' },
+  { id: 'leaderboard', icon: 'trophy', label: 'leaderboard' },
+  { id: 'notifications', icon: 'bell', label: 'notificationsTitle' },
+  { id: 'profile', icon: 'user', label: 'profile' },
+  { id: 'menu', icon: 'menu', label: 'menu' },
 ]
 
 export function BottomNav({ active, onChange, unread = 0 }: { active: Tab; onChange: (t: Tab) => void; unread?: number }) {
+  const tr = useT()
   return (
     <nav className="bottom-nav">
       {items.map((it) => (
@@ -23,7 +24,7 @@ export function BottomNav({ active, onChange, unread = 0 }: { active: Tab; onCha
             <Icon name={it.icon} size={21} />
             {it.id === 'notifications' && unread > 0 && <i className="nav-badge">{unread > 9 ? '9+' : unread}</i>}
           </span>
-          <span>{it.label}</span>
+          <span>{tr(it.label)}</span>
         </button>
       ))}
     </nav>

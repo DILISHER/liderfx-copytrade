@@ -5,7 +5,8 @@ import { DnaRadar } from './DnaRadar'
 import { MarketDataPanel } from './MarketDataPanel'
 import { compact, money, pct } from '../utils/format'
 import { dnaType, traderDna, whatIf, type Period } from '../utils/analytics'
-import { EXCHANGES, RISK_LABELS } from '../data/mockData'
+import { useT } from '../i18n'
+import { EXCHANGES } from '../data/mockData'
 import type { Copy, Trader } from '../types'
 
 interface Props {
@@ -18,6 +19,7 @@ interface Props {
 
 export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
   const exchange = EXCHANGES.find((e) => e.id === trader.exchange)!
+  const tr = useT()
   const positive = trader.roi30d >= 0
   const [period, setPeriod] = useState<Period>(30)
   const [whatIfAmount, setWhatIfAmount] = useState(String(trader.minCopy))
@@ -51,7 +53,7 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
       <p className="bio">{trader.bio}</p>
       <div className="tags">
         {trader.specialties.map((s) => <span className="tag" key={s}>{s}</span>)}
-        <span className={`tag risk-tag risk-${trader.risk}`}>{RISK_LABELS[trader.risk]}</span>
+        <span className={`tag risk-tag risk-${trader.risk}`}>{tr(trader.risk)}</span>
       </div>
 
       <div className="chart-card">

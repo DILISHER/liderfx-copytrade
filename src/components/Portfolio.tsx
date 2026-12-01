@@ -1,5 +1,6 @@
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
+import { useT } from '../i18n'
 import { money, pct } from '../utils/format'
 import type { Basket, Copy, Squad, SquadJoin, Trader } from '../types'
 
@@ -20,6 +21,7 @@ interface Props {
 export function Portfolio({
   copies, traders, baskets, squads, joins, balance, onOpenTrader, onStop, onStopBasket, onLeaveSquad, onTopUp,
 }: Props) {
+  const tr = useT()
   const invested = copies.reduce((s, c) => s + c.allocated, 0)
   const current = copies.reduce((s, c) => s + c.equity, 0)
   const totalPnl = invested ? ((current - invested) / invested) * 100 : 0
@@ -42,7 +44,7 @@ export function Portfolio({
     <div className="screen">
       <header className="page-head">
         <div>
-          <h1>Mening portfelim</h1>
+          <h1>{tr('portfolio')}</h1>
           <p>Demo hisob · real pul ishtirok etmaydi</p>
         </div>
       </header>
@@ -50,7 +52,7 @@ export function Portfolio({
       <div className="balance-card">
         <div className="balance-top">
           <span>Umumiy balans</span>
-          <span className="demo-pill">DEMO</span>
+          <span className="demo-pill">{tr('demo').toUpperCase()}</span>
         </div>
         <div className="balance-value">${money(netWorth, 2)}</div>
         <div className={`balance-pnl ${totalPnl >= 0 ? 'up' : 'down'}`}>

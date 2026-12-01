@@ -20,6 +20,7 @@ interface Props {
   onLanguageChange: (value: LanguageId) => void
   notificationSettings: NotificationSettings
   onOpenNotifications: () => void
+  onOpenPortfolio: () => void
   onOpenProfile: () => void
   onClearLocalData: () => void
 }
@@ -66,7 +67,7 @@ function base32(bytes: Uint8Array): string {
 
 export function Settings({
   user, isTelegram, darkMode, onDarkModeChange, language, onLanguageChange,
-  notificationSettings, onOpenNotifications, onOpenProfile, onClearLocalData,
+  notificationSettings, onOpenNotifications, onOpenPortfolio, onOpenProfile, onClearLocalData,
 }: Props) {
   const tr = (key: Parameters<typeof t>[1]) => t(language, key)
   const [basic, setBasic] = useState<BasicInformation>(() => read('ct_basic_info_v1', {
@@ -132,6 +133,7 @@ export function Settings({
 
       <div className="menu-list settings-list">
         <button className="menu-row" onClick={onOpenProfile}><Icon name="user" size={18} /><span>{tr('profile')}</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={onOpenPortfolio}><Icon name="portfolio" size={18} /><span>{tr('portfolio')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenNotifications}><Icon name="bell" size={18} /><span>{tr('notifications')}</span><Icon name="arrow" size={15} /></button>
       </div>
 

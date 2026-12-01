@@ -19,7 +19,7 @@ const shot = async (name) => {
 }
 
 await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' })
-await page.getByRole('heading', { name: 'Marketplace' }).waitFor()
+await page.getByRole('heading', { name: 'Treyderlar' }).waitFor()
 await shot('01-market')
 
 // Basketlar
@@ -38,18 +38,18 @@ await page.getByRole('button', { name: 'Kopiyalash' }).first().click()
 await page.getByText('Summani kiriting').waitFor()
 await shot('04-amount-modal')
 await page.getByRole('button', { name: 'Basketni kopiyalash' }).click()
-await page.getByRole('heading', { name: 'Mening portfelim' }).waitFor()
+await page.getByRole('heading', { name: 'Portfel' }).waitFor()
 await shot('05-portfolio')
 
 // Xabarlar
-await page.getByRole('button', { name: /Xabarlar/ }).click()
+await page.locator('button.nav-item', { hasText: /Xabar/ }).click()
 await page.getByRole('heading', { name: 'Xabarnomalar' }).waitFor()
 await page.getByRole('button', { name: 'Test' }).click()
 await shot('06-notifications')
 
 // Reyting
 await page.getByRole('button', { name: 'Reyting' }).click()
-await page.getByRole('heading', { name: 'Leaderboard' }).waitFor()
+await page.getByRole('heading', { name: 'Reyting' }).waitFor()
 await shot('07-leaderboard')
 
 // Profil
@@ -58,7 +58,7 @@ await page.getByRole('heading', { name: 'Profil' }).waitFor()
 await shot('08-profile')
 
 // Treyder detali: DNA + What-if
-await page.getByRole('button', { name: 'Bozor' }).click()
+await page.getByRole('button', { name: 'Treyderlar' }).click()
 await page.getByRole('button', { name: /Alex Chen/ }).first().click()
 await page.getByText('Trader DNA').waitFor()
 await shot('09-trader-detail')

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Icon } from './Icons'
 import { compact, pct } from '../utils/format'
+import { useT } from '../i18n'
 import { EXCHANGES } from '../data/mockData'
 import type { Exchange, Trader } from '../types'
 
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function Leaderboard({ traders, onOpen }: Props) {
+  const tr = useT()
   const [exchange, setExchange] = useState<Exchange | 'all'>('all')
   const list = [...traders]
     .filter((t) => exchange === 'all' || t.exchange === exchange)
@@ -19,14 +21,14 @@ export function Leaderboard({ traders, onOpen }: Props) {
     <div className="screen">
       <header className="page-head">
         <div>
-          <h1>Leaderboard</h1>
+          <h1>{tr('leaderboard')}</h1>
           <p>Eng yaxshi natijalar · oxirgi 30 kun</p>
         </div>
         <span className="trophy-icon"><Icon name="trophy" size={22} /></span>
       </header>
 
       <div className="filter-scroll">
-        <button className={`chip ${exchange === 'all' ? 'active' : ''}`} onClick={() => setExchange('all')}>Barchasi</button>
+        <button className={`chip ${exchange === 'all' ? 'active' : ''}`} onClick={() => setExchange('all')}>{tr('all')}</button>
         {EXCHANGES.map((e) => (
           <button key={e.id} className={`chip ${exchange === e.id ? 'active' : ''}`} onClick={() => setExchange(e.id)}>
             <i className="dot" style={{ background: e.color }} /> {e.label}

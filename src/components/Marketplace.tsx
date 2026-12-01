@@ -3,6 +3,7 @@ import { TraderCard } from './TraderCard'
 import { Baskets } from './Baskets'
 import { Squads } from './Squads'
 import { Icon } from './Icons'
+import { useT } from '../i18n'
 import { EXCHANGES } from '../data/mockData'
 import type { Basket, Exchange, RiskLevel, Squad, SquadJoin, Trader } from '../types'
 
@@ -24,6 +25,7 @@ interface Props {
 export function Marketplace({
   traders, baskets, squads, joins, copiedIds, onOpen, onCopyBasket, onJoinSquad, onLeaveSquad,
 }: Props) {
+  const tr = useT()
   const [segment, setSegment] = useState<Segment>('traders')
   const [query, setQuery] = useState('')
   const [exchange, setExchange] = useState<Exchange | 'all'>('all')
@@ -42,21 +44,21 @@ export function Marketplace({
     <div className="screen">
       <header className="page-head">
         <div>
-          <h1>Marketplace</h1>
-          <p>Ishonchli treyderlarni topib, savdolarini kopiyalang</p>
+          <h1>{tr('traders')}</h1>
+          <p>{tr('marketplaceDesc')}</p>
         </div>
-        <div className="live-badge"><i /> LIVE</div>
+        <div className="live-badge"><i /> {tr('live')}</div>
       </header>
 
       <div className="segmented">
         <button className={segment === 'traders' ? 'active' : ''} onClick={() => setSegment('traders')}>
-          <Icon name="user" size={15} /> Treyderlar
+          <Icon name="user" size={15} /> {tr('traders')}
         </button>
         <button className={segment === 'baskets' ? 'active' : ''} onClick={() => setSegment('baskets')}>
-          <Icon name="layers" size={15} /> Basketlar
+          <Icon name="layers" size={15} /> {tr('baskets')}
         </button>
         <button className={segment === 'squads' ? 'active' : ''} onClick={() => setSegment('squads')}>
-          <Icon name="users" size={15} /> Squadlar
+          <Icon name="users" size={15} /> {tr('squads')}
         </button>
       </div>
 
@@ -67,7 +69,7 @@ export function Marketplace({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Treyder yoki strategiya qidirish..."
+              placeholder={tr('searchPlaceholder')}
             />
             {query && <button onClick={() => setQuery('')} className="clear"><Icon name="close" size={14} /></button>}
           </div>
@@ -89,24 +91,24 @@ export function Marketplace({
             <div className="filter-scroll small">
               {(['all', 'low', 'medium', 'high'] as const).map((r) => (
                 <button key={r} className={`chip tiny ${risk === r ? 'active' : ''}`} onClick={() => setRisk(r)}>
-                  {r === 'all' ? "Xavf: barchasi" : r === 'low' ? 'Past' : r === 'medium' ? "O'rtacha" : 'Yuqori'}
+                  {r === 'all' ? tr('riskAll') : r === 'low' ? tr('low') : r === 'medium' ? tr('medium') : tr('high')}
                 </button>
               ))}
             </div>
             <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-              <option value="roi30d">ROI bo'yicha</option>
-              <option value="followers">Obonachilar</option>
-              <option value="winRate">G'alaba %</option>
+              <option value="roi30d">{tr('sortRoi')}</option>
+              <option value="followers">{tr('sortFollowers')}</option>
+              <option value="winRate">{tr('sortWinRate')}</option>
             </select>
           </div>
 
-          <div className="result-count">{list.length} treyder topildi</div>
+          <div className="result-count">{list.length} {tr('tradersFound')}</div>
 
           <div className="card-list">
             {list.map((t) => (
               <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
             ))}
-            {list.length === 0 && <div className="empty">Hech narsa topilmadi. Filtrlarni o'zgartiring.</div>}
+            {list.length === 0 && <div className="empty">{tr('notFound')}</div>}
           </div>
         </>
       )}

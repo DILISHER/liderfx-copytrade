@@ -18,6 +18,7 @@ type IconName =
   | 'layers'
   | 'send'
   | 'settings'
+  | 'menu'
 
 const paths: Record<IconName, JSX.Element> = {
   market: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
@@ -38,6 +39,7 @@ const paths: Record<IconName, JSX.Element> = {
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2 20a7 7 0 0 1 14 0" /><path d="M16 5a3.5 3.5 0 0 1 0 7M17 14a7 7 0 0 1 5 6" /></>,
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
   send: <><path d="m21 3-9 18-2.5-7.5L2 11l19-8Z" /><path d="M9.5 13.5 21 3" /></>,
+  menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v2m0 16v2M4.9 4.9 6.3 6.3m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
 }
 

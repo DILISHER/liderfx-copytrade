@@ -1,4 +1,5 @@
 import { Icon } from './Icons'
+import { useT } from '../i18n'
 import type { AppNotification, NotificationSettings } from '../types'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 const icons = { trade: '📊', copy: '🔔', risk: '⚠️', system: 'ℹ️' } as const
 
 export function Notifications({ notifications, settings, onToggle, onMarkAll, onTest }: Props) {
+  const tr = useT()
   const unread = notifications.filter((n) => !n.read).length
   const rows: { key: keyof NotificationSettings; label: string; desc: string }[] = [
     { key: 'trades', label: 'Savdo xabarlari', desc: 'Kopiya qilingan treyder savdo ochganda' },
@@ -24,10 +26,10 @@ export function Notifications({ notifications, settings, onToggle, onMarkAll, on
     <div className="screen">
       <header className="page-head">
         <div>
-          <h1>Xabarnomalar</h1>
+          <h1>{tr('notificationsTitle')}</h1>
           <p>{unread ? `${unread} ta o'qilmagan xabar` : 'Hammasi o‘qilgan'}</p>
         </div>
-        {unread > 0 && <button className="mark-all" onClick={onMarkAll}>O‘qilgan</button>}
+        {unread > 0 && <button className="mark-all" onClick={onMarkAll}>{tr('markAll')}</button>}
       </header>
 
       <div className="section">
@@ -50,7 +52,7 @@ export function Notifications({ notifications, settings, onToggle, onMarkAll, on
 
       <div className="section-title-row">
         <h3>Xabarlar oqimi</h3>
-        <button className="test-btn" onClick={onTest}><Icon name="send" size={13} /> Test</button>
+        <button className="test-btn" onClick={onTest}><Icon name="send" size={13} /> {tr('test')}</button>
       </div>
 
       <div className="notif-list">
