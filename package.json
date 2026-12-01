@@ -16,6 +16,7 @@
     "test:backend": "node --test server/telegramAuth.test.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",
     "smoke:render:real": "node scripts/smoke-render-real.mjs",
+    "smoke:postgres": "node scripts/smoke-postgres.mjs",
     "release-check": "node scripts/release-check.mjs",
     "smoke": "node scripts/smoke.mjs",
     "verify:initdata": "node scripts/verify-telegram-initdata.mjs",
