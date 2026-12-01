@@ -148,6 +148,67 @@ async function sendTelegramMessage(userId, text) {
   return data.result
 }
 
+const SUPPORTED_EXCHANGES = new Set(['binance', 'bybit', 'okx'])
+
+async function readOnlyMarket(exchange, rawSymbol) {
+  const symbol = String(rawSymbol ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
+  if (!symbol) throw new Error('Symbol kerak')
+
+  let upstream
+  let headers = {}
+
+  if (exchange === 'binance') {
+    upstream = `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol.replace(/-/g, ''))}`
+  } else if (exchange === 'bybit') {
+    upstream = `https://api.bybit.com/v5/market/tickers?category=spot&symbol=${encodeURIComponent(symbol.replace(/-/g, ''))}`
+  } else if (exchange === 'okx') {
+    upstream = `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(symbol.includes('-') ? symbol : symbol.replace(/(USDT|USDC|BTC|ETH)$/i, '-$1'))}`
+    headers = { 'User-Agent': 'CopyTrade-MiniApp' }
+  } else {
+    throw new Error('Exchange qo‘llab-quvvatlanmaydi')
+  }
+
+  const response = await fetch(upstream, { headers, signal: AbortSignal.timeout(15000) })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(`Upstream ${response.status}`)
+
+  const outputSymbol = symbol.includes('-') ? symbol : symbol.replace(/(USDT|USDC|BTC|ETH)$/i, '-$1')
+  let price
+  let changePct24h
+  let volume24h
+
+  if (exchange === 'binance') {
+    price = Number(data.lastPrice)
+    changePct24h = Number(data.priceChangePercent)
+    volume24h = Number(data.quoteVolume ?? data.volume)
+  } else if (exchange === 'bybit') {
+    const item = data.result?.list?.[0] ?? {}
+    price = Number(item.lastPrice)
+    changePct24h = Number(item.price24hPcnt) * 100
+    volume24h = Number(item.turnover24h ?? item.volume24h)
+  } else {
+    const item = data.data?.[0] ?? {}
+    price = Number(item.last)
+    const open = Number(item.open24h)
+    changePct24h = open ? ((price - open) / open) * 100 : 0
+    volume24h = Number(item.volCcy24h ?? item.vol24h)
+  }
+
+  if (!Number.isFinite(price)) throw new Error('Upstream narx topilmadi')
+
+  return {
+    ok: true,
+    exchange,
+    symbol: outputSymbol,
+    price,
+    changePct24h: Number.isFinite(changePct24h) ? +changePct24h.toFixed(4) : 0,
+    volume24h: Number.isFinite(volume24h) ? volume24h : null,
+    source: upstream,
+    fetchedAt: new Date().toISOString(),
+    readOnly: true,
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   cors(req, res)
   if (req.method === 'OPTIONS') {
@@ -201,6 +262,21 @@ const server = http.createServer(async (req, res) => {
           language_code: user.language_code ?? null,
         },
       })
+    }
+
+    // Read-only marketdata: pullik kalit va order yo'q. Session shart emas.
+    if (req.method === 'GET' && url.pathname === '/api/market') {
+      return send(res, 200, { ok: true, exchanges: [...SUPPORTED_EXCHANGES], readOnly: true })
+    }
+
+    const marketMatch = url.pathname.match(/^\/api\/market\/([a-z]+)\/([A-Za-z0-9_-]+)$/)
+    if (req.method === 'GET' && marketMatch) {
+      try {
+        return send(res, 200, await readOnlyMarket(marketMatch[1], marketMatch[2]))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Marketdata xatosi'
+        return send(res, 502, { ok: false, error: message })
+      }
     }
 
     // Quyidagilar server-issued session talab qiladi.

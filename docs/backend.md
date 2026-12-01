@@ -21,6 +21,8 @@ PORT=8787 npm run server
 - `GET /api/state/:key` `Authorization: Bearer <session>`
 - `PUT /api/state/:key` `Authorization: Bearer <session>` body `{value}` — faqat `ct_copies_v1`, `ct_balance_v1`, `ct_joins_v1`, `ct_notifs_v1`, `ct_settings_v1`
 - `POST /api/notify` `Authorization: Bearer <session>` body `{text}` — Bot API `sendMessage`, `chat_id` = tekshirilgan Telegram user id
+- `GET /api/market` → read-only supported exchanges
+- `GET /api/market/:exchange/:symbol` → Binance/Bybit/OKX public 24h ticker, normalized `{price,changePct24h,volume24h}`. Pullik kalit va **order yo'q**; upstream `502`. Session shart emas.
 
 ## DB
 
@@ -28,7 +30,7 @@ Node `node:sqlite` `DatabaseSync`; `users`, `app_state` jadvallari. `server/data
 
 ## Frontend
 
-`src/hooks/useTelegram.ts` endi `initData` (raw `Telegram.WebApp.initData`) qaytaradi. `src/backend.ts` `loginWithTelegram`, `backendGetState`, `backendPutState`. `App` `VITE_API_BASE` bo'lsa `loginWithTelegram(initData)` + `/api/state` sync; `localStorage` zaxira. `VITE_API_BASE` bo'lmasa demo. Haqiqiy savdo/order endpointlari hali yo'q.
+`src/hooks/useTelegram.ts` endi `initData` (raw `Telegram.WebApp.initData`) qaytaradi. `src/backend.ts` `loginWithTelegram`, `backendGetState`, `backendPutState`. `App` `VITE_API_BASE` bo'lsa `loginWithTelegram(initData)` + `/api/state` sync; `localStorage` zaxira. `VITE_API_BASE` bo'lmasa demo. Real pul/birja **order** endpointlari hali yo'q; faqat read-only marketdata.
 
 ## Test
 
