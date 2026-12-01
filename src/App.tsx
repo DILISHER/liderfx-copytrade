@@ -12,6 +12,7 @@ import { Profile } from './components/Profile'
 import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
+import { loginWithTelegram } from './backend'
 
 const KEYS = {
   copies: 'ct_copies_v1',
@@ -50,7 +51,7 @@ type ModalState =
   | null
 
 export default function App() {
-  const { user, isTelegram, haptic } = useTelegram()
+  const { user, isTelegram, haptic, initData } = useTelegram()
   const [tab, setTab] = useState<Tab>('market')
   const [selected, setSelected] = useState<Trader | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
@@ -68,6 +69,15 @@ export default function App() {
   }))
   const [guardian, setGuardian] = useState({ enabled: true, stop: 10 })
   const guardianHandled = useRef<Set<string>>(new Set())
+
+  // Backend `VITE_API_BASE` bo'lsa, real Telegram initData serverda tekshiriladi.
+  // State sync keyingi bosqich; hozir demo holat localStorage bilan qoladi.
+  useEffect(() => {
+    if (!initData) return
+    void loginWithTelegram(initData).catch(() => {
+      // Backend yo'q/noto'g'ri bo'lsa app demo rejimda ishlayveradi.
+    })
+  }, [initData])
 
   useEffect(() => localStorage.setItem(KEYS.copies, JSON.stringify(copies)), [copies])
   useEffect(() => localStorage.setItem(KEYS.balance, String(balance)), [balance])
