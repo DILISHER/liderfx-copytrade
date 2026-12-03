@@ -14,6 +14,7 @@
     "server": "node server/index.mjs",
     "server:notify": "node server/notify.mjs",
     "server:mt5": "node server/mt5-copy.mjs",
+    "send:test-signal": "node scripts/send-test-signal.mjs",
     "test:backend": "node --test server/telegramAuth.test.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",
     "smoke:render:real": "node scripts/smoke-render-real.mjs",
