@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from './Icons'
+import { BrokerSection } from './BrokerSection'
 import { useT } from '../i18n'
 import type { TraderRole } from '../types'
 
@@ -89,6 +90,8 @@ export function Registration({ onDone }: { onDone: () => void }) {
           <label>{tr('googleAuthenticator')}<button type="button" className="btn-outline" onClick={() => setForm({ ...form, twoFactorPlanned: !form.twoFactorPlanned })}>{form.twoFactorPlanned ? '2FA' : '2FA ulash'}</button></label>
         </div>
       </section>
+
+      <BrokerSection title="Broker ulash" storageKey={form.role === 'trader' ? 'ct_broker_trader_v1' : 'ct_broker_user_v1'} role={form.role} />
 
       <button className="btn" onClick={save}><Icon name="check" size={16} /> Saqlash va davom etish</button>
     </div>

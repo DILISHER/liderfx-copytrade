@@ -2,6 +2,25 @@ export type Exchange = 'binance' | 'bybit' | 'okx' | 'forex'
 export type RiskLevel = 'low' | 'medium' | 'high'
 export type TraderRole = 'copy_trader' | 'trader'
 
+export interface BrokerConnection {
+  id: string
+  brokerName: string
+  brokerType: 'mt5' | 'forex' | 'crypto' | 'prop'
+  accountLogin: string
+  server: string
+  accountType: 'demo' | 'live' | 'prop'
+  currency: string
+  leverage: string
+  balance?: number
+  equity?: number
+  readOnly: boolean
+  connected: boolean
+  verificationStatus: 'unverified' | 'pending' | 'verified'
+  connectionMode: 'manual' | 'mt5-webrequest' | 'own-bridge'
+  lastSync?: string
+  notes?: string
+}
+
 export interface Position {
   id: string
   symbol: string
@@ -49,6 +68,7 @@ export interface Trader {
   propCompanies?: string[]
   signalType?: string
   traderLevel?: string
+  brokerAccounts?: BrokerConnection[]
   equity: number[]
   positions: Position[]
   trades: Trade[]
