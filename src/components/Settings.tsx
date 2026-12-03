@@ -20,6 +20,7 @@ interface Props {
   onLanguageChange: (value: LanguageId) => void
   notificationSettings: NotificationSettings
   onOpenNotifications: () => void
+  onOpenRegister: () => void
   onOpenPortfolio: () => void
   onOpenProfile: () => void
   onClearLocalData: () => void
@@ -67,7 +68,7 @@ function base32(bytes: Uint8Array): string {
 
 export function Settings({
   user, isTelegram, darkMode, onDarkModeChange, language, onLanguageChange,
-  notificationSettings, onOpenNotifications, onOpenPortfolio, onOpenProfile, onClearLocalData,
+  notificationSettings, onOpenNotifications, onOpenRegister, onOpenPortfolio, onOpenProfile, onClearLocalData,
 }: Props) {
   const tr = (key: Parameters<typeof t>[1]) => t(language, key)
   const [basic, setBasic] = useState<BasicInformation>(() => read('ct_basic_info_v1', {
@@ -132,6 +133,7 @@ export function Settings({
       </header>
 
       <div className="menu-list settings-list">
+        <button className="menu-row" onClick={onOpenRegister}><Icon name="check" size={18} /><span>Royxatdan o'tish</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenProfile}><Icon name="user" size={18} /><span>{tr('profile')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenPortfolio}><Icon name="portfolio" size={18} /><span>{tr('portfolio')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenNotifications}><Icon name="bell" size={18} /><span>{tr('notifications')}</span><Icon name="arrow" size={15} /></button>
@@ -167,7 +169,7 @@ export function Settings({
           <label>Telegram<input value={external.telegram || (user?.username ? `@${user.username}` : '')} disabled={!isTelegram && !external.telegram} onChange={(e) => saveExternal({ ...external, telegram: e.target.value })} /></label>
           <label>Instagram<input placeholder="@instagram" value={external.instagram} onChange={(e) => saveExternal({ ...external, instagram: e.target.value })} /></label>
           <label>YouTube<input placeholder="@youtube" value={external.youtube} onChange={(e) => saveExternal({ ...external, youtube: e.target.value })} /></label>
-          <button className="btn-outline" type="button" disabled>{tr('connect')} Telegram / Instagram / YouTube</button>
+          <button className="btn-outline" type="button">{tr('connect')} Telegram / Instagram / YouTube</button>
         </div>
 
         <div className="settings-subtitle">{tr('googleAuthenticator')}</div>

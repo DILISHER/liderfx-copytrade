@@ -13,6 +13,7 @@ import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
 import { Settings } from './components/Settings'
+import { Registration } from './components/Registration'
 import { isLanguageId, LanguageContext, type LanguageId } from './i18n'
 import { backendGetState, backendPutState, loginWithTelegram } from './backend'
 
@@ -372,6 +373,7 @@ export default function App() {
             {tab === 'profile' && (
               <Profile user={user} isTelegram={isTelegram} balance={balance} copies={copies.length} traders={TRADERS} />
             )}
+            {tab === 'register' && <Registration onDone={() => changeTab('menu')} />}
             {tab === 'menu' && (
               <Settings
                 user={user}
@@ -382,6 +384,7 @@ export default function App() {
                 onLanguageChange={setLanguage}
                 notificationSettings={settings}
                 onOpenNotifications={() => changeTab('notifications')}
+                onOpenRegister={() => changeTab('register')}
                 onOpenPortfolio={() => changeTab('portfolio')}
                 onOpenProfile={() => changeTab('profile')}
                 onClearLocalData={() => { localStorage.clear(); window.location.reload() }}

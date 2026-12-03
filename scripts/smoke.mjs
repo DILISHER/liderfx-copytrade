@@ -24,12 +24,12 @@ await shot('01-market')
 
 // Basketlar
 await page.getByRole('button', { name: 'Basketlar' }).click()
-await page.getByText('Conservative Mix').waitFor()
+await page.getByText('Prop Traders Mix').waitFor()
 await shot('02-baskets')
 
 // Squadlar
 await page.getByRole('button', { name: 'Squadlar' }).click()
-await page.getByText('Toshkent Traders').waitFor()
+await page.getByText('Prop Squad').waitFor()
 await shot('03-squads')
 
 // Basket kopiyalash oqimi
@@ -59,11 +59,11 @@ await shot('08-profile')
 
 // Treyder detali: DNA + What-if
 await page.getByRole('button', { name: 'Treyderlar' }).click()
-await page.getByRole('button', { name: /Alex Chen/ }).first().click()
+await page.getByRole('button', { name: /Maxmudov Temur/ }).first().click()
 await page.getByText('Trader DNA').waitFor()
 await shot('09-trader-detail')
 
-await page.getByRole('button', { name: 'Kopiyalashni boshlash' }).click()
+await page.getByRole('button', { name: 'Kopiyalashni boshlash' }).first().click()
 await page.getByText('AI Risk Guardian').waitFor()
 await shot('10-guardian-modal')
 

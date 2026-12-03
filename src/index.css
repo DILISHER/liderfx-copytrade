@@ -467,3 +467,9 @@ small { font-size: 12px; }
 .btn, .btn-outline, .btn-small { border-radius: 12px; }
 .chip, .tag, .exchange-pill { border-radius: 999px; }
 input, select, textarea { border-radius: 12px; }
+
+.role-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.role-card { text-align: left; border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: var(--surface-2); color: var(--text); display: flex; flex-direction: column; gap: 5px; }
+.role-card.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+.role-card small { color: var(--muted); }
+@media (min-width: 480px) { .role-grid { grid-template-columns: 1fr 1fr; } }

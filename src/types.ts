@@ -1,5 +1,6 @@
 export type Exchange = 'binance' | 'bybit' | 'okx' | 'forex'
 export type RiskLevel = 'low' | 'medium' | 'high'
+export type TraderRole = 'copy_trader' | 'trader'
 
 export interface Position {
   id: string
@@ -42,6 +43,12 @@ export interface Trader {
   fee: number
   bio: string
   specialties: string[]
+  role?: TraderRole
+  age?: number
+  tradingSince?: number
+  propCompanies?: string[]
+  signalType?: string
+  traderLevel?: string
   equity: number[]
   positions: Position[]
   trades: Trade[]
@@ -108,4 +115,4 @@ export interface NotificationSettings {
   digest: boolean
 }
 
-export type Tab = 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu'
+export type Tab = 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu' | 'register'
