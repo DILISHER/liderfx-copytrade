@@ -29,6 +29,7 @@ export function TraderCard({ trader, copied, onOpen }: Props) {
           </div>
           <div className="tc-handle">{trader.handle}</div>
         </div>
+        {trader.traderLevel && <span className="tag risk-tag">{trader.traderLevel}</span>}
         <span className="exchange-pill" style={{ color: exchange.color, borderColor: `${exchange.color}55` }}>
           <i style={{ background: exchange.color }} />
           {exchange.label}

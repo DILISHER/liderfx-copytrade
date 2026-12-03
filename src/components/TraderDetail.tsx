@@ -53,6 +53,10 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
       <p className="bio">{trader.bio}</p>
       <div className="tags">
         {trader.specialties.map((s) => <span className="tag" key={s}>{s}</span>)}
+        {trader.age && <span className="tag">{trader.age} yosh</span>}
+        {trader.tradingSince && <span className="tag">{trader.tradingSince}-yildan</span>}
+        {trader.propCompanies?.map((company) => <span className="tag" key={company}>{company}</span>)}
+        {trader.signalType && <span className="tag">{trader.signalType}</span>}
         <span className={`tag risk-tag risk-${trader.risk}`}>{tr(trader.risk)}</span>
       </div>
 

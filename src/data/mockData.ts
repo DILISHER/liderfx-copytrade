@@ -61,8 +61,8 @@ const tradersRaw: Omit<Trader, 'equity'>[] = [
   },
   {
     id: 'ta',
-    name: 'Erkoziyev Asrorjon',
-    handle: '@erkoziyevasrorjon',
+    name: 'Erkaqoziyev Asrorjon',
+    handle: '@erkaqoziyevasrorjon',
     avatar: '💎',
     color: '#a76bff',
     exchange: 'binance',
@@ -102,7 +102,7 @@ export const BASKETS: Basket[] = [
     name: 'Prop Traders Mix',
     emoji: '🏆',
     color: '#4a9eff',
-    description: 'Maxmudov Temur + Erkoziyev Asrorjon · signal portfolio.',
+    description: 'Maxmudov Temur + Erkaqoziyev Asrorjon · signal portfolio.',
     members: [
       { traderId: 'tm', weight: 50 },
       { traderId: 'ta', weight: 50 },
