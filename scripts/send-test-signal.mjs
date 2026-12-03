@@ -25,7 +25,7 @@ Mode: <b>DRY_RUN / NOT MT5</b>`
 const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+  body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_notification: true, disable_web_page_preview: true }),
   signal: AbortSignal.timeout(15000),
 })
 const data = await response.json().catch(() => ({}))

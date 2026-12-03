@@ -6,6 +6,7 @@ import http from 'node:http'
 
 const TOKEN = process.env.BOT_TOKEN
 const PORT = Number(process.env.PORT || 8787)
+const SILENT = process.env.NOTIFICATION_SILENT !== 'false'
 
 if (!TOKEN) {
   console.error('BOT_TOKEN muhit o\'zgaruvchisi kerak. @BotFather dan oling.')
@@ -39,7 +40,7 @@ const server = http.createServer(async (req, res) => {
     const response = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_notification: SILENT, disable_web_page_preview: true }),
     })
     const data = await response.json()
 
