@@ -13,6 +13,7 @@
     "deploy:netlify": "npm run build && cd dist && zip -r /tmp/opencode/copytrade-site.zip . && cd .. && node scripts/deploy-netlify.mjs /tmp/opencode/copytrade-site.zip",
     "server": "node server/index.mjs",
     "server:notify": "node server/notify.mjs",
+    "server:mt5": "node server/mt5-copy.mjs",
     "test:backend": "node --test server/telegramAuth.test.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",
     "smoke:render:real": "node scripts/smoke-render-real.mjs",
