@@ -9,10 +9,14 @@ const stage = path.join(root, 'dist', 'liderfx-mt5-windows')
 const zipPath = path.join(root, 'dist', 'liderfx-mt5-windows.zip')
 
 const files = [
-  ['windows/start-agent.bat', 'windows/1-AGENT.bat'],
-  ['windows/start-relay.bat', 'windows/2-RELAY.bat'],
-  ['windows/setup-ea.bat', 'windows/3-EA.bat'],
+  ['windows/1-OCHISH.bat', 'windows/1-OCHISH.bat'],
+  ['windows/2-AGENT-LOG.bat', 'windows/2-AGENT-LOG.bat'],
+  ['windows/3-TOXTATISH.bat', 'windows/3-TOXTATISH.bat'],
+  ['windows/start-agent.bat', 'windows/6-AGENT-QOLDA.bat'],
+  ['windows/start-relay.bat', 'windows/4-RELAY.bat'],
+  ['windows/setup-ea.bat', 'windows/5-EA.bat'],
   ['vps/agent.mjs', 'vps/agent.mjs'],
+  ['scripts/pc-wizard.ps1', 'scripts/pc-wizard.ps1'],
   ['scripts/relay-env.mjs', 'scripts/relay-env.mjs'],
   ['scripts/install-node.ps1', 'scripts/install-node.ps1'],
   ['scripts/mt5-vps-setup.ps1', 'scripts/mt5-vps-setup.ps1'],
@@ -23,43 +27,49 @@ const files = [
 const readme = `LiderFX - kompyuterni mini-VPS qilish (Windows)
 ================================================
 
-Bu to'plam bitta kompyuterni 24/7 "server"ga aylantiradi.
-Telefonda hech narsa o'zgarmaydi: treyder ham, copier ham faqat Mini App.
+Telefon o'zgarmaydi: treyder ham, copier ham faqat Mini App.
 
 1) Render (bir marta)
-   - Render -> liderfx-copytrade-backend -> Environment
-   - Add Environment Variable:
+   - Runtime: Node
+   - liderfx-copytrade-backend -> Environment -> Add Environment Variable
        Key:   MT5_AGENT_TOKEN
-       Value: uzun tasodifiy matn (masalan 40+ belgi)
-   - Save -> redeploy tugaguncha kuting.
+       Value: 40+ belgili tasodifiy matn
+   - Save -> "Deploying..." tugab, "Live" bo'lishini kuting.
 
 2) MT5 (bir marta)
-   - MetaTrader 5 ni o'rnating, broker hisobiga kiring (File -> Login to Trade Account).
+   - MetaTrader 5 ni o'rnating: https://www.metatrader5.com/en/download
+   - Terminalni ochib: File -> Login to Trade Account (demo hisob).
 
-3) windows\\1-AGENT.bat ni ikki marta bosing.
-   - Node.js yo'q bo'lsa, Windows ruxsat so'raydi -> Yes.
-   - "Agent token:" so'raganda 1-qadamdagi qiymatni qo'ying.
-   - MT5 topilmasa, terminal64.exe yo'lini yozing.
-   - Qora oynada "backend: N ta hisob" chiqadi.
-   - Bu oynani YOPMANG. To'xtatish: Ctrl+C.
+3) windows\\1-OCHISH.bat ni ikki marta bosing.
+   U o'zi:
+     [1/6] Node.js ni tekshiradi/o'rnatadi (ruxsat so'raydi)
+     [2/6] tokenni so'raydi va backendda tekshiradi
+     [3/6] MT5 terminalini topadi
+     [4/6] uxlamaslikni yoqadi (powercfg)
+     [5/6] sozlamalarni saqlaydi
+     [6/6] avtostart yaratadi va agentni ochadi
+   Qora oyna YOPILMAYDI. Yopilsa - kopiya to'xtaydi.
 
 4) Telefon: Mini App -> Menyu -> Account and security -> MT5 hisobni ulash
-   - Rol, account turi, login, server, parolni kiriting.
-   - 15 soniya ichida holat "Ishlayapti" bo'ladi.
-   - Kompyuterda shu hisob uchun alohida MT5 terminal ochiladi.
+   - Rol, Demo, login, server, parol.
+   - 15 soniya ichida holat "Ishlayapti".
+   - Kompyuterda shu hisob uchun alohida MT5 oynasi ochiladi.
+
+Boshqa fayllar
+--------------
+2-AGENT-LOG.bat  - agent logini jonli ko'rish (xato bo'lsa shu yerdan)
+3-TOXTATISH.bat  - agentni to'xtatish
+4-RELAY.bat      - signal relay (ixtiyoriy, sinov uchun)
+5-EA.bat         - EA o'rnatish (ixtiyoriy)
+6-AGENT-QOLDA.bat- agentni qo'lda qayta ishga tushirish
 
 Muhim
 ------
-- Kompyuter uxlamasa va o'chmasa ishlaydi. Uxlasa - kopiya to'xtaydi.
-- Windows: Settings -> System -> Power -> Sleep = "Never" qiling.
-- Hozir order yuborilmaydi (DRY_RUN); EA hali OrderSend qilmaydi.
-- Parol faqat jarayon xotirasida; agent.env faqat tokenni saqlaydi.
-- Secret/token hech kimga bermang va skrinshotga olmang.
-
-Ixtiyoriy: relay + EA
-----------------------
-windows\\2-RELAY.bat va windows\\3-EA.bat - signal oqimini sinash uchun.
-`
+- Kompyuter uxlamasligi va o'chmasligi kerak. Quvvat: Settings -> Power -> Sleep = Never.
+- Hozir order avtomatik yuborilmaydi: EA OrderSend qismi hali yozilmagan.
+- Parol faqat jarayon xotirasida; agent.env faqat token va MT5 yo'lini saqlaydi.
+- Token va parolni hech kimga bermang, skrinshotga olmang.
+`;
 
 fs.rmSync(stage, { recursive: true, force: true })
 for (const [from, to] of files) {

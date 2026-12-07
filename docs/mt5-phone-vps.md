@@ -73,13 +73,18 @@ tomoni o'zgarmaydi: hisob Mini App'da ulanadi, kompyuter uni ko'taradi.
 | Elektr/internet uzilsa | to'xtaydi | davom etadi |
 | Sinov uchun | juda yaxshi | ortiqcha |
 
-Ishga tushirish:
+Ishga tushirish (bitta ustaxona):
 
-1. Render -> Environment -> `MT5_AGENT_TOKEN` (uzun tasodifiy matn) -> Save.
-2. Windows: MT5 o'rnatiladi va brokerga kiriladi.
-3. `windows/1-AGENT.bat` (bundle ichida) -> token -> oyna ochiq qoladi.
+1. Render -> Environment -> `MT5_AGENT_TOKEN` (40+ belgi) -> Save.
+2. Windows: MT5 o'rnatiladi va demo hisobga kiriladi.
+3. `windows/1-OCHISH.bat` -> 6 qadamni o'zi bajaradi: Node, token (tekshiradi), MT5,
+   powercfg (uxlamaslik), sozlamalar, avtostart + agent.
 4. Telefonda hisob ulanadi -> 15 soniyada holat `Ishlayapti`.
-5. Windows quvvat sozlamasi: Sleep = **Never**.
+5. `2-AGENT-LOG.bat` - log; `3-TOXTATISH.bat` - to'xtatish.
+
+Ustaxona tokenni backendda **oldin tekshiradi** (401/503 bo'lsa qayta so'raydi), shuning
+uchun noto'g'ri token bilan behuda kutish bo'lmaydi. Agent bitta nusxada ishlaydi
+(`agent.lock`), avtostart va qo'lda ochish to'qnashmaydi.
 
 Agent (`vps/agent.mjs`) nima qiladi: backenddan hisoblarni oladi, har biri uchun
 alohida portable MT5 nusxasini yaratadi va `terminal64.exe /portable /login ...

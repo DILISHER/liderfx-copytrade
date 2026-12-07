@@ -45,6 +45,28 @@ const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
 
 const running = new Map() // accountId -> { child, login, startedAt }
 const lastAttempt = new Map() // accountId -> timestamp (qayta urinish cooldown)
+const LOCK_FILE = path.join(path.dirname(envFile), 'agent.lock')
+
+function processAlive(pid) {
+  try { process.kill(pid, 0); return true } catch { return false }
+}
+
+// Ikki nusxa (qo'lda + avtostart) bir vaqtda terminal ochmasligi uchun.
+function acquireLock() {
+  try {
+    const pid = Number(fs.readFileSync(LOCK_FILE, 'utf8').trim())
+    if (pid && pid !== process.pid && processAlive(pid)) return pid
+  } catch {}
+  fs.mkdirSync(path.dirname(LOCK_FILE), { recursive: true })
+  fs.writeFileSync(LOCK_FILE, String(process.pid))
+  return 0
+}
+
+function releaseLock() {
+  try {
+    if (Number(fs.readFileSync(LOCK_FILE, 'utf8').trim()) === process.pid) fs.rmSync(LOCK_FILE, { force: true })
+  } catch {}
+}
 
 function log(...parts) {
   const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19)
@@ -190,6 +212,14 @@ async function main() {
   log(`Terminallar papkasi: ${TERMINALS_DIR}`)
   if (ONCE) log('Bir marta ishlaydi (--once)')
 
+  if (!ONCE) {
+    const other = acquireLock()
+    if (other) {
+      log(`Agent allaqachon ishlayapti (PID ${other}). Ikkinchi nusxa kerak emas.`)
+      process.exit(0)
+    }
+  }
+
   let stopping = false
   let failures = 0
   let lastError = ''
@@ -200,6 +230,7 @@ async function main() {
     for (const [, handle] of running) {
       try { handle.child?.kill() } catch {}
     }
+    releaseLock()
     process.exit(0)
   }
   process.on('SIGINT', () => stop('SIGINT'))
@@ -224,6 +255,7 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS))
   } while (!stopping)
 
+  releaseLock()
   if (KEEP_ALIVE && !ONCE && !DRY) {
     log('Terminallar ochiq. Bu oynani yopmang. To‘xtatish: Ctrl+C')
   }
