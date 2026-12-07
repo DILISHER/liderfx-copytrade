@@ -13,7 +13,7 @@ Hozir repo holati: **order yuborilmaydi.** `server/mt5-copy.mjs` `DRY_RUN=true`,
 
 ## Windows: 2 ta faylni bosish
 
-Repo Windows'ga yuklangan bo'lsin (GitHub → `Code` → `Download ZIP` → `C:\LiderFX`). Node.js LTS o'rnatilgan bo'lsin.
+**Tayyor to'plam:** <https://liderfx-copytrade.netlify.app/liderfx-mt5-windows.zip> — yuklab oling, `C:\LiderFX` ga chiqaring. Ichida hamma fayl bor; Node.js bo'lmasa `1-RELAY.bat` o'zi o'rnatishga urinadi (Windows ruxsat so'raydi). Repo kerak emas.
 
 1. `windows\start-relay.bat` — **ikki marta bosing**. Birinchi marta secret yaratiladi (`%LOCALAPPDATA%\LiderFX\relay.env`) va qora oynada manzil + secret chiqadi. Oynani **yopmang**.
 2. `windows\setup-ea.bat` — EA ni `MQL5\Experts\LiderFX` ga ko'chiradi, preset yozadi, kompilyatsiya qiladi. Savolda `trader` yoki `copier` yozing.

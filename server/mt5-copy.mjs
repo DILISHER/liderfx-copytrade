@@ -422,8 +422,8 @@ export function createRelay(options = {}) {
     server,
     config,
     state: { queues, settings, orders, counters },
-    listen(port = num(process.env.PORT, 8791)) {
-      return new Promise((resolve) => server.listen(port, () => resolve(server.address().port)))
+    listen(port = num(process.env.PORT, 8791), host = process.env.HOST || undefined) {
+      return new Promise((resolve) => server.listen(port, host, () => resolve(server.address().port)))
     },
     close() {
       return new Promise((resolve) => server.close(() => resolve()))

@@ -2,24 +2,39 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0.."
+title LiderFX MT5 relay
 
+set "NODE=node"
 where node >nul 2>nul
-if errorlevel 1 (
-  echo.
-  echo  [X] Node.js topilmadi.
-  echo      https://nodejs.org saytidan LTS versiyani ornating,
-  echo      keyin bu faylni qayta bosing.
-  echo.
-  pause
-  exit /b 1
+if not errorlevel 1 goto havenode
+if exist "%ProgramFiles%\nodejs\node.exe" (
+  set "NODE=%ProgramFiles%\nodejs\node.exe"
+  goto havenode
 )
 
+echo.
+echo  Node.js topilmadi. O'rnatish uchun Windows ruxsat so'raydi (Yes bosing).
+echo.
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\install-node.ps1"
+where node >nul 2>nul
+if not errorlevel 1 goto havenode
+if exist "%ProgramFiles%\nodejs\node.exe" (
+  set "NODE=%ProgramFiles%\nodejs\node.exe"
+  goto havenode
+)
+echo.
+echo  [X] Node.js o'rnatilmadi.
+echo      https://nodejs.org saytidan LTS versiyani qo'lda o'rnating.
+pause
+exit /b 1
+
+:havenode
 if not exist "%LOCALAPPDATA%\LiderFX" mkdir "%LOCALAPPDATA%\LiderFX"
 set "CFG=%LOCALAPPDATA%\LiderFX\relay.env"
 
 if not exist "%CFG%" (
-  echo  [i] Birinchi ishga tushirish: secret yaratilmoqda...
-  node scripts\relay-env.mjs "%CFG%" >nul
+  echo  Birinchi ishga tushirish: secret yaratilmoqda...
+  "%NODE%" scripts\relay-env.mjs "%CFG%" >nul
   if errorlevel 1 (
     echo  [X] Secret yaratilmadi.
     pause
@@ -37,10 +52,11 @@ if "%MT5_WEBHOOK_SECRET%"=="" (
 set "DRY_RUN=true"
 set "ENABLE_LIVE_TRADING=false"
 set "PORT=8791"
+set "HOST=127.0.0.1"
 
 echo.
 echo  ============================================
-echo   LiderFX relay
+echo   LiderFX relay tayyor
 echo  ============================================
 echo   Manzil : http://localhost:%PORT%
 echo   Secret : %MT5_WEBHOOK_SECRET%
@@ -50,7 +66,7 @@ echo   Bu oynani YOPMANG. Toxtatish: Ctrl+C
 echo  ============================================
 echo.
 
-node server\mt5-copy.mjs
+"%NODE%" server\mt5-copy.mjs
 
 echo.
 echo  Relay toxtadi.
