@@ -3,6 +3,9 @@
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
+let currentSession = ''
+export function getBackendSession(): string { return currentSession }
+
 export interface BackendSession {
   ok: boolean
   session: string
@@ -25,6 +28,7 @@ export async function loginWithTelegram(initData: string): Promise<BackendSessio
   })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Telegram auth muvaffaqiyatsiz')
+  currentSession = data.session
   return data as BackendSession
 }
 
@@ -66,4 +70,52 @@ export async function getReadOnlyMarket(exchange: string, symbol: string): Promi
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Marketdata olinmadi')
   return data as ReadOnlyMarket
+}
+
+export interface Mt5Account {
+  id: string
+  role: 'trader' | 'copier'
+  login: string
+  loginMasked: string
+  server: string
+  accountType: 'demo' | 'live' | 'prop'
+  status: 'pending' | 'deployed' | 'error' | 'stopped'
+  statusMessage: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+function authHeaders(): Record<string, string> {
+  if (!currentSession) throw new Error('Telegram Mini App ichida oching')
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${currentSession}` }
+}
+
+export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean }> {
+  if (!API_BASE) throw new Error('Backend sozlanmagan')
+  const response = await fetch(`${API_BASE}/api/mt5/accounts`, { headers: authHeaders() })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisoblar olinmadi')
+  return { accounts: data.accounts ?? [], agentConfigured: Boolean(data.agentConfigured) }
+}
+
+export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop' }): Promise<Mt5Account> {
+  if (!API_BASE) throw new Error('Backend sozlanmagan')
+  const response = await fetch(`${API_BASE}/api/mt5/accounts`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(input),
+  })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisob ulanmadi')
+  return data.account as Mt5Account
+}
+
+export async function unlinkMt5Account(id: string): Promise<void> {
+  if (!API_BASE) throw new Error('Backend sozlanmagan')
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisob o‘chirilmadi')
 }

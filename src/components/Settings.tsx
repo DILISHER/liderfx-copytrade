@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Icon } from './Icons'
-import { BrokerSection } from './BrokerSection'
+import { Mt5AccountLink } from './Mt5AccountLink'
 import type { NotificationSettings } from '../types'
 import { isLanguageId, LANGUAGE_OPTIONS, t, type LanguageId } from '../i18n'
 
@@ -199,8 +199,7 @@ export function Settings({
         <div className="settings-actions"><button className="btn-outline" onClick={onClearLocalData}>{tr('clearLocalData')}</button></div>
       </section>
 
-      <BrokerSection title="Broker ulash · user profile" storageKey="ct_broker_user_v1" role="copy_trader" />
-      <BrokerSection title="Broker ulash · treyder profile" storageKey="ct_broker_trader_v1" role="trader" />
+      <Mt5AccountLink />
 
       <section className="settings-card">
         <h3>{tr('notifications')}</h3>

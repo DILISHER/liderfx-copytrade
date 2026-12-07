@@ -473,3 +473,15 @@ input, select, textarea { border-radius: 12px; }
 .role-card.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
 .role-card small { color: var(--muted); }
 @media (min-width: 480px) { .role-grid { grid-template-columns: 1fr 1fr; } }
+
+/* MT5 account linking */
+.mt5-account { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
+.mt5-account-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.mt5-account small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.mt5-status { font-size: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+.mt5-status.pending { color: #e0a317; border-color: color-mix(in srgb, #e0a317 45%, transparent); }
+.mt5-status.deployed { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); }
+.mt5-status.error { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); }
+.mt5-note { margin-top: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
+.mt5-error { color: var(--down); font-size: 12px; margin: 8px 0 0; }
+.mt5-ok { color: var(--up); font-size: 12px; margin: 8px 0 0; }

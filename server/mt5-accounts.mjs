@@ -1,0 +1,54 @@
+// MT5 account credential helpers: AES-256-GCM at rest, validation, masking.
+// Key is derived from SESSION_SECRET (HKDF), so no extra env var is required.
+// Passwords are never returned to the phone after linking and never logged.
+import crypto from 'node:crypto'
+
+const VERSION = 'v1'
+const LABEL = 'liderfx-mt5-accounts'
+
+export function deriveAccountKey(secret) {
+  if (!secret || secret.length < 16) throw new Error('SESSION_SECRET juda qisqa')
+  const bytes = crypto.hkdfSync('sha256', Buffer.from(secret, 'utf8'), Buffer.from(LABEL), Buffer.from('aes-256-gcm'), 32)
+  return Buffer.from(bytes)
+}
+
+export function encryptText(text, key) {
+  const iv = crypto.randomBytes(12)
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+  const ciphertext = Buffer.concat([cipher.update(String(text), 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return [VERSION, iv.toString('base64url'), tag.toString('base64url'), ciphertext.toString('base64url')].join('.')
+}
+
+export function decryptText(payload, key) {
+  const parts = String(payload).split('.')
+  if (parts.length !== 4 || parts[0] !== VERSION) throw new Error('Shifrlangan qiymat formati noto‘g‘ri')
+  const iv = Buffer.from(parts[1], 'base64url')
+  const tag = Buffer.from(parts[2], 'base64url')
+  const ciphertext = Buffer.from(parts[3], 'base64url')
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
+  decipher.setAuthTag(tag)
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8')
+}
+
+export function maskLogin(login) {
+  const value = String(login)
+  if (value.length <= 4) return '*'.repeat(value.length)
+  return `${value.slice(0, 2)}${'*'.repeat(Math.max(2, value.length - 4))}${value.slice(-2)}`
+}
+
+export function validateAccountInput(body = {}) {
+  const login = String(body.login ?? '').trim()
+  const server = String(body.server ?? '').trim()
+  const password = String(body.password ?? '')
+  const role = String(body.role ?? 'copier').trim().toLowerCase()
+  const accountType = String(body.accountType ?? 'demo').trim().toLowerCase()
+
+  if (!/^\d{4,12}$/.test(login)) return { ok: false, error: 'MT5 login 4-12 xonali raqam bo‘lishi kerak' }
+  if (server.length < 2 || server.length > 64) return { ok: false, error: 'Server nomi 2-64 belgi bo‘lishi kerak' }
+  if (password.length < 4 || password.length > 128) return { ok: false, error: 'Parol 4-128 belgi bo‘lishi kerak' }
+  if (!['trader', 'copier'].includes(role)) return { ok: false, error: 'Rol: trader yoki copier' }
+  if (!['demo', 'live', 'prop'].includes(accountType)) return { ok: false, error: 'Account turi: demo, live yoki prop' }
+
+  return { ok: true, value: { login, server, password, role, accountType } }
+}

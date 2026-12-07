@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput } from './mt5-accounts.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -26,6 +27,9 @@ const ALLOWED_STATE_KEYS = new Set([
   'ct_notifs_v1',
   'ct_settings_v1',
 ])
+
+const MT5_AGENT_TOKEN = process.env.MT5_AGENT_TOKEN
+const ACCOUNT_KEY = SESSION_SECRET ? deriveAccountKey(SESSION_SECRET) : null
 
 const DATABASE_URL = process.env.DATABASE_URL
 const usePostgres = Boolean(DATABASE_URL)
@@ -52,6 +56,20 @@ const sqliteSchema = `
     PRIMARY KEY (user_id, key),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+  CREATE TABLE IF NOT EXISTS mt5_accounts (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    login TEXT NOT NULL,
+    server TEXT NOT NULL,
+    account_type TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    status_message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (user_id, login, server)
+  );
 `
 
 const postgresSchema = `
@@ -72,6 +90,20 @@ const postgresSchema = `
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, key),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS mt5_accounts (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    login TEXT NOT NULL,
+    server TEXT NOT NULL,
+    account_type TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    status_message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (user_id, login, server)
   );
 `
 
@@ -150,6 +182,118 @@ async function putState(userId, key, value) {
     INSERT INTO app_state (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
   `).run(userId, key, value, now)
+}
+
+const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, created_at, updated_at'
+
+function publicAccount(row) {
+  return {
+    id: row.id,
+    role: row.role,
+    login: row.login,
+    loginMasked: maskLogin(row.login),
+    server: row.server,
+    accountType: row.account_type,
+    status: row.status,
+    statusMessage: row.status_message ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+async function listMt5Accounts(userId) {
+  if (pgPool) {
+    const result = await pgPool.query(`SELECT ${ACCOUNT_COLUMNS} FROM mt5_accounts WHERE user_id = $1 ORDER BY created_at DESC`, [userId])
+    return result.rows
+  }
+  return db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM mt5_accounts WHERE user_id = ? ORDER BY created_at DESC`).all(userId)
+}
+
+async function saveMt5Account(userId, value) {
+  const now = new Date().toISOString()
+  const secret = encryptText(value.password, ACCOUNT_KEY)
+  const id = crypto.randomUUID()
+  if (pgPool) {
+    const result = await pgPool.query(
+      `INSERT INTO mt5_accounts (id, user_id, role, login, server, account_type, secret, status, status_message, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',NULL,$8,$8)
+       ON CONFLICT (user_id, login, server) DO UPDATE SET
+         role = excluded.role,
+         account_type = excluded.account_type,
+         secret = excluded.secret,
+         status = 'pending',
+         status_message = NULL,
+         updated_at = excluded.updated_at
+       RETURNING ${ACCOUNT_COLUMNS}`,
+      [id, userId, value.role, value.login, value.server, value.accountType, secret, now],
+    )
+    return result.rows[0]
+  }
+  db.prepare(
+    `INSERT INTO mt5_accounts (id, user_id, role, login, server, account_type, secret, status, status_message, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,'pending',NULL,?,?)
+     ON CONFLICT(user_id, login, server) DO UPDATE SET
+       role = excluded.role,
+       account_type = excluded.account_type,
+       secret = excluded.secret,
+       status = 'pending',
+       status_message = NULL,
+       updated_at = excluded.updated_at`,
+  ).run(id, userId, value.role, value.login, value.server, value.accountType, secret, now, now)
+  return db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM mt5_accounts WHERE user_id = ? AND login = ? AND server = ?`).get(userId, value.login, value.server)
+}
+
+async function deleteMt5Account(userId, id) {
+  if (pgPool) {
+    const result = await pgPool.query('DELETE FROM mt5_accounts WHERE id = $1 AND user_id = $2', [id, userId])
+    return result.rowCount > 0
+  }
+  const result = db.prepare('DELETE FROM mt5_accounts WHERE id = ? AND user_id = ?').run(id, userId)
+  return result.changes > 0
+}
+
+async function listAccountsForAgent() {
+  const rows = pgPool
+    ? (await pgPool.query(`SELECT ${ACCOUNT_COLUMNS}, secret FROM mt5_accounts ORDER BY created_at ASC`)).rows
+    : db.prepare(`SELECT ${ACCOUNT_COLUMNS}, secret FROM mt5_accounts ORDER BY created_at ASC`).all()
+  return rows.map((row) => {
+    let password = null
+    try { password = decryptText(row.secret, ACCOUNT_KEY) } catch {}
+    return {
+      id: row.id,
+      userId: row.user_id,
+      role: row.role,
+      login: row.login,
+      server: row.server,
+      accountType: row.account_type,
+      status: row.status,
+      statusMessage: row.status_message ?? null,
+      password,
+    }
+  })
+}
+
+async function setAccountStatus(id, status, message) {
+  const now = new Date().toISOString()
+  if (pgPool) {
+    const result = await pgPool.query(
+      'UPDATE mt5_accounts SET status = $1, status_message = $2, updated_at = $3 WHERE id = $4',
+      [status, message ?? null, now, id],
+    )
+    return result.rowCount > 0
+  }
+  const result = db.prepare('UPDATE mt5_accounts SET status = ?, status_message = ?, updated_at = ? WHERE id = ?').run(status, message ?? null, now, id)
+  return result.changes > 0
+}
+
+function verifyAgentToken(req) {
+  if (!MT5_AGENT_TOKEN) return { ok: false, code: 503, error: 'MT5_AGENT_TOKEN sozlanmagan' }
+  const given = Buffer.from(String(req.headers['x-agent-token'] ?? ''))
+  const expected = Buffer.from(MT5_AGENT_TOKEN)
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return { ok: false, code: 401, error: 'Agent token yaroqsiz' }
+  }
+  return { ok: true }
 }
 
 function base64urlJson(value) {
@@ -423,8 +567,49 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // VPS agent: qaysi MT5 hisoblarni terminalga o'rnatish kerak. Faqat agent token.
+    if (req.method === 'GET' && url.pathname === '/api/agent/accounts') {
+      const auth = verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const accounts = await listAccountsForAgent()
+      return send(res, 200, { ok: true, accounts, relay: process.env.MT5_RELAY_URL ?? null })
+    }
+
+    const agentStatusMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/status$/)
+    if (req.method === 'POST' && agentStatusMatch) {
+      const auth = verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const body = await readJson(req)
+      const status = String(body.status ?? '')
+      if (!['pending', 'deployed', 'error', 'stopped'].includes(status)) return send(res, 400, { ok: false, error: 'status yaroqsiz' })
+      const updated = await setAccountStatus(agentStatusMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 500) : null)
+      if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      return send(res, 200, { ok: true })
+    }
+
     // Quyidagilar server-issued session talab qiladi.
     const userId = verifySession(req.headers.authorization)
+
+    if (req.method === 'GET' && url.pathname === '/api/mt5/accounts') {
+      const accounts = (await listMt5Accounts(userId)).map(publicAccount)
+      return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/mt5/accounts') {
+      if (!ACCOUNT_KEY) return send(res, 503, { ok: false, error: 'SESSION_SECRET sozlanmagan' })
+      const body = await readJson(req)
+      const checked = validateAccountInput(body)
+      if (!checked.ok) return send(res, 400, { ok: false, error: checked.error })
+      const row = await saveMt5Account(userId, checked.value)
+      return send(res, 201, { ok: true, account: publicAccount(row) })
+    }
+
+    const mt5AccountMatch = url.pathname.match(/^\/api\/mt5\/accounts\/([A-Za-z0-9-]+)$/)
+    if (req.method === 'DELETE' && mt5AccountMatch) {
+      const removed = await deleteMt5Account(userId, mt5AccountMatch[1])
+      if (!removed) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      return send(res, 200, { ok: true })
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/me') {
       const user = await getUser(userId)

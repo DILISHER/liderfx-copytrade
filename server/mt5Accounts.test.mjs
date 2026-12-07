@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput } from './mt5-accounts.mjs'
+
+const KEY = deriveAccountKey('test-session-secret-0123456789')
+
+test('MT5 parol AES-256-GCM bilan shifrlanadi va qaytadi', () => {
+  const payload = encryptText('SuperSecret!123', KEY)
+  assert.match(payload, /^v1\./)
+  assert.equal(payload.includes('SuperSecret'), false)
+  assert.equal(decryptText(payload, KEY), 'SuperSecret!123')
+})
+
+test('boshqa kalit bilan ochilmaydi', () => {
+  const payload = encryptText('secret', KEY)
+  const other = deriveAccountKey('other-session-secret-9876543210')
+  assert.throws(() => decryptText(payload, other))
+})
+
+test('o‘zgartirilgan shifr matn rad etiladi', () => {
+  const payload = encryptText('secret', KEY)
+  const parts = payload.split('.')
+  parts[3] = Buffer.from('boshqa').toString('base64url')
+  assert.throws(() => decryptText(parts.join('.'), KEY))
+})
+
+test('login niqoblanadi', () => {
+  assert.equal(maskLogin('51234567'), '51****67')
+  assert.equal(maskLogin('1234'), '****')
+})
+
+test('account input validatsiyasi', () => {
+  const good = validateAccountInput({ login: '51234567', server: 'Broker-Demo', password: 'secret123', role: 'trader', accountType: 'demo' })
+  assert.equal(good.ok, true)
+  assert.equal(good.value.role, 'trader')
+
+  assert.equal(validateAccountInput({ login: 'abc', server: 'x', password: '1' }).ok, false)
+  assert.equal(validateAccountInput({ login: '51234567', server: 'Broker', password: 'secret123', role: 'admin' }).ok, false)
+  assert.equal(validateAccountInput({ login: '51234567', server: 'Broker', password: 'secret123', accountType: 'real' }).ok, false)
+})
