@@ -11,6 +11,15 @@ Hozir repo holati: **order yuborilmaydi.** `server/mt5-copy.mjs` `DRY_RUN=true`,
 | `accountLogin`, `server` | app `Broker ulash` + `.set` | maxfiy emas |
 | Broker order API | MQL5 EA ichida | yo'q |
 
+## Windows: 2 ta faylni bosish
+
+Repo Windows'ga yuklangan bo'lsin (GitHub → `Code` → `Download ZIP` → `C:\LiderFX`). Node.js LTS o'rnatilgan bo'lsin.
+
+1. `windows\start-relay.bat` — **ikki marta bosing**. Birinchi marta secret yaratiladi (`%LOCALAPPDATA%\LiderFX\relay.env`) va qora oynada manzil + secret chiqadi. Oynani **yopmang**.
+2. `windows\setup-ea.bat` — EA ni `MQL5\Experts\LiderFX` ga ko'chiradi, preset yozadi, kompilyatsiya qiladi. Savolda `trader` yoki `copier` yozing.
+
+`setup-ea.bat` secretni `relay.env` dan o'zi o'qiydi, qo'lda yozish shart emas.
+
 ## 1. Relay (server)
 
 ```bash

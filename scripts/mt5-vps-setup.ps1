@@ -8,8 +8,8 @@
 # Default: DRY_RUN (no orders). -Live faqat demo sinovdan keyin.
 
 param(
-  [Parameter(Mandatory = $true)][string]$RelayUrl,
-  [Parameter(Mandatory = $true)][string]$WebSecret,
+  [string]$RelayUrl = 'http://localhost:8791',
+  [string]$WebSecret = '',
   [ValidateSet('trader', 'copier')][string]$Role = 'trader',
   [string]$TraderId = 'tm',
   [string]$UserId = '755196318',
@@ -22,8 +22,17 @@ param(
 $ErrorActionPreference = 'Stop'
 $RelayUrl = $RelayUrl.TrimEnd('/')
 
+if (-not $WebSecret) {
+  $envFile = Join-Path $env:LOCALAPPDATA 'LiderFX\relay.env'
+  if (Test-Path $envFile) {
+    $line = Get-Content $envFile | Where-Object { $_ -match '^MT5_WEBHOOK_SECRET=' } | Select-Object -First 1
+    if ($line) { $WebSecret = ($line -replace '^MT5_WEBHOOK_SECRET=', '').Trim() }
+    Write-Host "Secret o'qildi: $envFile"
+  }
+}
+
 if ($WebSecret.Length -lt 16) {
-  throw 'WebSecret kamida 16 belgi bo''lishi kerak (MT5_WEBHOOK_SECRET).'
+  throw "WebSecret topilmadi. Avval windows\start-relay.bat ni ishga tushiring yoki -WebSecret bering."
 }
 if ($RelayUrl -match 'localhost|127\.0\.0\.1') {
   Write-Warning 'Relay localhost: VPS ichida ishlaydi, copy terminali boshqa mashinada bo''lsa yetib bormaydi.'
