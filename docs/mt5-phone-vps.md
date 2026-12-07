@@ -59,6 +59,35 @@ Har bir hisob uchun alohida MT5 nusxasi (portable) kerak; 5-8 hisob bitta 8 GB V
 4. Follower EA `queue` dan olib `OrderSend` qiladi (hoziroq yozilmagan — eng katta qolgan ish).
 5. Demo → kichik live → kengaytirish.
 
+
+## Variant: o'z kompyuteringiz mini-VPS sifatida
+
+VPS sotib olinmaguncha **o'z Windows kompyuteringiz** server bo'lib turadi. Telefon
+tomoni o'zgarmaydi: hisob Mini App'da ulanadi, kompyuter uni ko'taradi.
+
+| | O'z kompyuteri | Haqiqiy VPS |
+| --- | --- | --- |
+| Narx | 0 | ~$15-30/oy |
+| 24/7 | yo'q: uxlasa/o'chsa/to'xtasa | bor |
+| IP | uy IP (o'zgarishi mumkin) | doimiy |
+| Elektr/internet uzilsa | to'xtaydi | davom etadi |
+| Sinov uchun | juda yaxshi | ortiqcha |
+
+Ishga tushirish:
+
+1. Render -> Environment -> `MT5_AGENT_TOKEN` (uzun tasodifiy matn) -> Save.
+2. Windows: MT5 o'rnatiladi va brokerga kiriladi.
+3. `windows/1-AGENT.bat` (bundle ichida) -> token -> oyna ochiq qoladi.
+4. Telefonda hisob ulanadi -> 15 soniyada holat `Ishlayapti`.
+5. Windows quvvat sozlamasi: Sleep = **Never**.
+
+Agent (`vps/agent.mjs`) nima qiladi: backenddan hisoblarni oladi, har biri uchun
+alohida portable MT5 nusxasini yaratadi va `terminal64.exe /portable /login ...
+/server ...` bilan ochadi; holatni backendga yozadi; hisob o'chirilsa terminalni
+yopadi. Parol diskka yozilmaydi.
+
+Test: `npm run smoke:agent` (11 tekshiruv, dry-run).
+
 ## Hozirgi holat
 
-Hisob ulash va shifrlash **ishlaydi va testlangan** (`npm run smoke:mt5:accounts`). VPS agent va EA `OrderSend` hali yozilmagan, shuning uchun hozir order ochilmaydi.
+Hisob ulash va shifrlash **ishlaydi** (`smoke:mt5:accounts`). PC agent ham ishlaydi (`smoke:agent`): hisobni olib terminal ochadi. EA `OrderSend` hali yozilmagan, shuning uchun hozir order ochilmaydi.

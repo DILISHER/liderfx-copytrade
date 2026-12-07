@@ -18,6 +18,7 @@
     "mt5:check": "node scripts/mt5-account-check.mjs",
     "smoke:mt5": "node scripts/smoke-mt5.mjs",
     "smoke:mt5:accounts": "node scripts/smoke-mt5-accounts.mjs",
+    "smoke:agent": "node scripts/smoke-agent.mjs",
     "bundle:windows": "node scripts/build-windows-bundle.mjs",
     "test:backend": "node --test server/telegramAuth.test.mjs server/mt5Accounts.test.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",

@@ -1,5 +1,5 @@
 // Builds dist/liderfx-mt5-windows.zip: everything a Windows PC needs to run
-// the local relay and install the EA, without Node modules or secrets.
+// the PC agent (mini-VPS): Node, agent, optional relay, EA.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -9,8 +9,10 @@ const stage = path.join(root, 'dist', 'liderfx-mt5-windows')
 const zipPath = path.join(root, 'dist', 'liderfx-mt5-windows.zip')
 
 const files = [
-  ['windows/start-relay.bat', 'windows/1-RELAY.bat'],
-  ['windows/setup-ea.bat', 'windows/2-EA.bat'],
+  ['windows/start-agent.bat', 'windows/1-AGENT.bat'],
+  ['windows/start-relay.bat', 'windows/2-RELAY.bat'],
+  ['windows/setup-ea.bat', 'windows/3-EA.bat'],
+  ['vps/agent.mjs', 'vps/agent.mjs'],
   ['scripts/relay-env.mjs', 'scripts/relay-env.mjs'],
   ['scripts/install-node.ps1', 'scripts/install-node.ps1'],
   ['scripts/mt5-vps-setup.ps1', 'scripts/mt5-vps-setup.ps1'],
@@ -18,36 +20,45 @@ const files = [
   ['mql5/CopyTradeBridge.mq5', 'mql5/CopyTradeBridge.mq5'],
 ]
 
-const readme = `LiderFX MT5 - Windows uchun tayyor to'plam
-===========================================
+const readme = `LiderFX - kompyuterni mini-VPS qilish (Windows)
+================================================
 
-1) MT5 terminalni oching va brokerga kiring:
-   File -> Login to Trade Account.
+Bu to'plam bitta kompyuterni 24/7 "server"ga aylantiradi.
+Telefonda hech narsa o'zgarmaydi: treyder ham, copier ham faqat Mini App.
 
-2) windows\\1-RELAY.bat ni ikki marta bosing.
-   - Node.js yo'q bo'lsa, Windows ruxsat so'raydi -> Yes bering.
-   - Qora oynada "Manzil: http://localhost:8791" va "Secret: ..." chiqadi.
+1) Render (bir marta)
+   - Render -> liderfx-copytrade-backend -> Environment
+   - Add Environment Variable:
+       Key:   MT5_AGENT_TOKEN
+       Value: uzun tasodifiy matn (masalan 40+ belgi)
+   - Save -> redeploy tugaguncha kuting.
+
+2) MT5 (bir marta)
+   - MetaTrader 5 ni o'rnating, broker hisobiga kiring (File -> Login to Trade Account).
+
+3) windows\\1-AGENT.bat ni ikki marta bosing.
+   - Node.js yo'q bo'lsa, Windows ruxsat so'raydi -> Yes.
+   - "Agent token:" so'raganda 1-qadamdagi qiymatni qo'ying.
+   - MT5 topilmasa, terminal64.exe yo'lini yozing.
+   - Qora oynada "backend: N ta hisob" chiqadi.
    - Bu oynani YOPMANG. To'xtatish: Ctrl+C.
 
-3) MT5 ichida: Tools -> Options -> Expert Advisors
-   - "Allow WebRequest for listed URL" ni belgilang
-   - http://localhost:8791 ni qo'shing (Add) -> OK
+4) Telefon: Mini App -> Menyu -> Account and security -> MT5 hisobni ulash
+   - Rol, account turi, login, server, parolni kiriting.
+   - 15 soniya ichida holat "Ishlayapti" bo'ladi.
+   - Kompyuterda shu hisob uchun alohida MT5 terminal ochiladi.
 
-4) windows\\2-EA.bat ni ikki marta bosing, savolda "trader" deb yozing.
-   - EA: MQL5\\Experts\\LiderFX\\CopyTradeBridge.mq5
-   - Preset: MQL5\\Presets\\CopyTradeBridge.trader.set
-   - MetaEditor topilsa, avtomatik kompilyatsiya qilinadi.
+Muhim
+------
+- Kompyuter uxlamasa va o'chmasa ishlaydi. Uxlasa - kopiya to'xtaydi.
+- Windows: Settings -> System -> Power -> Sleep = "Never" qiling.
+- Hozir order yuborilmaydi (DRY_RUN); EA hali OrderSend qilmaydi.
+- Parol faqat jarayon xotirasida; agent.env faqat tokenni saqlaydi.
+- Secret/token hech kimga bermang va skrinshotga olmang.
 
-5) MT5: Navigator (Ctrl+N) -> Expert Advisors -> CopyTradeBridge
-   -> EURUSD chartga tashlang -> Inputs -> Load -> CopyTradeBridge.trader.set -> OK
-
-Tekshirish:
-   MT5 da kichik demo trade oching (0.01 lot). 1-oynada xato chiqmasligi kerak.
-
-Muhim:
-   - MT5 paroli faqat terminal oynasida kiritiladi, bu to'plamda saqlanmaydi.
-   - Hozir DRY_RUN: EA event yuboradi, follower hisobida order ochilmaydi.
-   - Secret ni hech kimga bermang va skrinshotga olmang.
+Ixtiyoriy: relay + EA
+----------------------
+windows\\2-RELAY.bat va windows\\3-EA.bat - signal oqimini sinash uchun.
 `
 
 fs.rmSync(stage, { recursive: true, force: true })

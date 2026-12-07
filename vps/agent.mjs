@@ -1,0 +1,232 @@
+// LiderFX PC agent.
+//
+// Vazifasi: backenddan telefonda ulangan MT5 hisoblarni olib, har biri uchun
+// alohida (portable) MT5 terminalni ishga tushirish va holatini backendga
+// yuborish. Shu bilan telefon-only oqim ishlaydi: foydalanuvchi kompyuterga
+// tegmaydi, kompyuter esa "mini-VPS" bo'lib turadi.
+//
+// Muhim: parol faqat jarayon xotirasida va terminalga uzatiladigan argumentda
+// bo'ladi. Faylga, logga va backend javobiga yozilmaydi.
+//
+// Ishlatish:
+//   MT5_AGENT_TOKEN=... node vps/agent.mjs
+//   node vps/agent.mjs --once --dry-run     (sinov: terminal ochilmaydi)
+
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+
+const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
+
+function loadEnvFile() {
+  const base = process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir()
+  const file = process.env.LIDERFX_AGENT_ENV || path.join(base, 'LiderFX', 'agent.env')
+  if (!fs.existsSync(file)) return file
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
+    if (!match) continue
+    if (process.env[match[1]] === undefined) process.env[match[1]] = match[2]
+  }
+  return file
+}
+
+const envFile = loadEnvFile()
+const args = process.argv.slice(2)
+const ONCE = args.includes('--once')
+const DRY = args.includes('--dry-run') || process.env.LIDERFX_DRY_LAUNCH === '1'
+const API_BASE = (process.env.LIDERFX_API_BASE || DEFAULT_API).replace(/\/+$/, '')
+const TOKEN = process.env.MT5_AGENT_TOKEN || ''
+const TERMINAL = process.env.MT5_TERMINAL || ''
+const POLL_MS = Number(process.env.LIDERFX_POLL_MS || 15000)
+const KEEP_ALIVE = process.env.LIDERFX_KEEP_ALIVE !== '0'
+const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
+  path.join(process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir(), 'LiderFX', 'terminals')
+
+const running = new Map() // accountId -> { child, login, startedAt }
+const lastAttempt = new Map() // accountId -> timestamp (qayta urinish cooldown)
+
+function log(...parts) {
+  const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19)
+  console.log(`[${stamp}]`, ...parts)
+}
+
+async function api(pathname, options = {}) {
+  const response = await fetch(`${API_BASE}${pathname}`, {
+    method: options.method || 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Agent-Token': TOKEN,
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error || `HTTP ${response.status}`)
+  }
+  return data
+}
+
+async function reportStatus(id, status, message) {
+  try {
+    await api(`/api/agent/accounts/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: { status, message },
+    })
+  } catch (error) {
+    log(`  status yuborilmadi (${status}):`, error.message)
+  }
+}
+
+function terminalExe(dir) {
+  const name = process.platform === 'win32' ? 'terminal64.exe' : 'terminal64.exe'
+  return path.join(dir, name)
+}
+
+function prepareTerminal(account) {
+  // Har bir hisob uchun alohida nusxa: MT5 /portable rejimida ma'lumotni
+  // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
+  const target = path.join(TERMINALS_DIR, account.id)
+  const exe = terminalExe(target)
+  if (fs.existsSync(exe)) return exe
+
+  if (!TERMINAL) {
+    throw new Error('MT5_TERMINAL ko‘rsatilmagan (terminal64.exe yo‘li)')
+  }
+  if (!fs.existsSync(TERMINAL)) {
+    throw new Error(`terminal64.exe topilmadi: ${TERMINAL}`)
+  }
+  const sourceDir = path.dirname(TERMINAL)
+  log(`  terminal nusxasi yaratilmoqda: ${target}`)
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.cpSync(sourceDir, target, { recursive: true, dereference: true })
+  if (!fs.existsSync(terminalExe(target))) {
+    throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
+  }
+  return terminalExe(target)
+}
+
+function launch(account) {
+  const exe = DRY ? terminalExe(path.join(TERMINALS_DIR, account.id)) : prepareTerminal(account)
+  const argv = [
+    '/portable',
+    `/login:${account.login}`,
+    `/password:${account.password}`,
+    `/server:${account.server}`,
+  ]
+
+  if (DRY) {
+    log(`  (dry-run) ishga tushirilardi: ${exe} /portable /login:${account.login} /server:${account.server}`)
+    return { child: null, login: account.login, startedAt: Date.now() }
+  }
+
+  const child = spawn(exe, argv, {
+    cwd: path.dirname(exe),
+    detached: false,
+    stdio: 'ignore',
+    windowsHide: false,
+  })
+  child.on('exit', (code) => {
+    log(`  terminal yopildi (account ${account.login}), kod ${code}`)
+    running.delete(account.id)
+  })
+  child.on('error', (error) => {
+    log(`  terminal ishga tushmadi (account ${account.login}):`, error.message)
+    running.delete(account.id)
+  })
+  return { child, login: account.login, startedAt: Date.now() }
+}
+
+async function sync() {
+  const data = await api('/api/agent/accounts')
+  const accounts = Array.isArray(data.accounts) ? data.accounts : []
+  log(`backend: ${accounts.length} ta hisob`)
+
+  const seen = new Set()
+  for (const account of accounts) {
+    seen.add(account.id)
+    if (!account.password) {
+      log(`  ${account.login}: parol ochilmadi, o‘tkazib yuborildi`)
+      await reportStatus(account.id, 'error', 'Parolni ochib bo‘lmadi (kalit o‘zgargan?)')
+      continue
+    }
+    if (running.has(account.id)) {
+      log(`  ${account.login}: allaqachon ishlayapti`)
+      continue
+    }
+    // Terminal yopilib qolgan bo'lsa, qayta ochamiz (lekin tez-tez emas).
+    const last = lastAttempt.get(account.id) || 0
+    if (Date.now() - last < 60000) continue
+    lastAttempt.set(account.id, Date.now())
+    log(`  ${account.login} (${account.role}, ${account.accountType}): ishga tushirilmoqda`)
+    try {
+      const handle = launch(account)
+      running.set(account.id, handle)
+      await reportStatus(account.id, 'deployed', DRY ? 'Sinov rejimi: terminal ochilmadi' : 'MT5 terminal ishga tushdi')
+    } catch (error) {
+      log(`  ${account.login}: xato —`, error.message)
+      await reportStatus(account.id, 'error', error.message.slice(0, 300))
+    }
+  }
+
+  // Telefonda o'chirilgan hisoblarning terminalini yopamiz.
+  for (const [id, handle] of running) {
+    if (seen.has(id)) continue
+    log(`  hisob o‘chirilgan, terminal yopilmoqda: ${handle.login}`)
+    try { handle.child?.kill() } catch {}
+    running.delete(id)
+  }
+}
+
+async function main() {
+  if (!TOKEN) {
+    console.error('MT5_AGENT_TOKEN yo‘q. Render env dagi token bilan bir xil bo‘lishi kerak.')
+    console.error(`Env fayli: ${envFile}`)
+    process.exit(1)
+  }
+  log('LiderFX PC agent')
+  log(`API: ${API_BASE}`)
+  log(`Rejim: ${DRY ? 'DRY-RUN (terminal ochilmaydi)' : 'HAQIQIY'}`)
+  log(`Terminallar papkasi: ${TERMINALS_DIR}`)
+  if (ONCE) log('Bir marta ishlaydi (--once)')
+
+  let stopping = false
+  let failures = 0
+  let lastError = ''
+  const stop = (signal) => {
+    if (stopping) return
+    stopping = true
+    log(`${signal}: to‘xtatilmoqda...`)
+    for (const [, handle] of running) {
+      try { handle.child?.kill() } catch {}
+    }
+    process.exit(0)
+  }
+  process.on('SIGINT', () => stop('SIGINT'))
+  process.on('SIGTERM', () => stop('SIGTERM'))
+
+  do {
+    try {
+      await sync()
+      failures = 0
+      lastError = ''
+    } catch (error) {
+      failures++
+      lastError = error.message
+      log('sync xatosi:', error.message)
+      if (ONCE) process.exit(1)
+      if (failures >= 3) {
+        log('3 marta ketma-ket xato. Token yoki internetni tekshiring.')
+        process.exit(1)
+      }
+    }
+    if (ONCE || stopping) break
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+  } while (!stopping)
+
+  if (KEEP_ALIVE && !ONCE && !DRY) {
+    log('Terminallar ochiq. Bu oynani yopmang. To‘xtatish: Ctrl+C')
+  }
+}
+
+await main()
