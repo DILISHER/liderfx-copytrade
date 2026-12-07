@@ -8,8 +8,20 @@ import path from 'node:path'
 const env = process.env
 const login = (env.MT5_LOGIN || '').trim()
 const server = (env.MT5_SERVER || '').trim()
-const role = (env.MT5_ROLE || 'trader').trim().toLowerCase()
-const accountType = (env.MT5_ACCOUNT_TYPE || 'demo').trim().toLowerCase()
+const roleRaw = (env.MT5_ROLE || 'trader').trim().toLowerCase()
+const typeRaw = (env.MT5_ACCOUNT_TYPE || 'demo').trim().toLowerCase()
+
+const roleMap = {
+  trader: 'trader', treyder: 'trader', treydr: 'trader', 'трейдер': 'trader', signal: 'trader',
+  copier: 'copier', copy: 'copier', kopi: 'copier', 'copy-trader': 'copier', 'copy_trader': 'copier', oddiy: 'copier', follower: 'copier',
+}
+const typeMap = {
+  demo: 'demo', 'демо': 'demo', test: 'demo',
+  live: 'live', real: 'live', 'реал': 'live',
+  prop: 'prop', propfirm: 'prop', 'prop-firm': 'prop', 'prop firm': 'prop',
+}
+const role = roleMap[roleRaw] ?? ''
+const accountType = typeMap[typeRaw] ?? ''
 const relayUrl = (env.MT5_RELAY_URL || 'http://localhost:8791').trim().replace(/\/+$/, '')
 const secret = env.MT5_WEBHOOK_SECRET || ''
 const terminalPath = (env.MT5_TERMINAL_PATH || '').trim()
@@ -20,8 +32,8 @@ const traderId = (env.MT5_TRADER_ID || 'tm').trim()
 const errors = []
 if (!/^\d{4,12}$/.test(login)) errors.push('MT5_LOGIN 4-12 xonali raqam bo‘lishi kerak')
 if (server.length < 3) errors.push('MT5_SERVER bo‘sh (masalan Broker-Demo)')
-if (!['trader', 'copier'].includes(role)) errors.push("MT5_ROLE: 'trader' yoki 'copier'")
-if (!['demo', 'live', 'prop'].includes(accountType)) errors.push("MT5_ACCOUNT_TYPE: 'demo', 'live' yoki 'prop'")
+if (!role) errors.push(`MT5_ROLE: 'trader' yoki 'copier' (kiritildi: "${roleRaw}")`)
+if (!accountType) errors.push(`MT5_ACCOUNT_TYPE: 'demo', 'live' yoki 'prop' (kiritildi: "${typeRaw}")`)
 if (!/^https?:\/\//.test(relayUrl)) errors.push('MT5_RELAY_URL http(s) bilan boshlanishi kerak')
 if (secret.length < 16) errors.push('MT5_WEBHOOK_SECRET juda qisqa (kamida 16 belgi)')
 
