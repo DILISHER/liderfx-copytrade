@@ -12,9 +12,10 @@ const files = [
   ['windows/1-OCHISH.bat', 'windows/1-OCHISH.bat'],
   ['windows/2-AGENT-LOG.bat', 'windows/2-AGENT-LOG.bat'],
   ['windows/3-TOXTATISH.bat', 'windows/3-TOXTATISH.bat'],
-  ['windows/start-agent.bat', 'windows/6-AGENT-QOLDA.bat'],
-  ['windows/start-relay.bat', 'windows/4-RELAY.bat'],
-  ['windows/setup-ea.bat', 'windows/5-EA.bat'],
+  ['windows/4-TEKSHRISH.bat', 'windows/4-TEKSHRISH.bat'],
+  ['windows/start-agent.bat', 'windows/7-AGENT-QOLDA.bat'],
+  ['windows/start-relay.bat', 'windows/5-RELAY.bat'],
+  ['windows/setup-ea.bat', 'windows/6-EA.bat'],
   ['vps/agent.mjs', 'vps/agent.mjs'],
   ['scripts/pc-wizard.ps1', 'scripts/pc-wizard.ps1'],
   ['scripts/relay-env.mjs', 'scripts/relay-env.mjs'],
@@ -59,9 +60,10 @@ Boshqa fayllar
 --------------
 2-AGENT-LOG.bat  - agent logini jonli ko'rish (xato bo'lsa shu yerdan)
 3-TOXTATISH.bat  - agentni to'xtatish
-4-RELAY.bat      - signal relay (ixtiyoriy, sinov uchun)
-5-EA.bat         - EA o'rnatish (ixtiyoriy)
-6-AGENT-QOLDA.bat- agentni qo'lda qayta ishga tushirish
+4-TEKSHRISH.bat  - agent ishlayaptimi, xato qayerda (avval shu)
+5-RELAY.bat      - signal relay (ixtiyoriy, sinov uchun)
+6-EA.bat         - EA o'rnatish (ixtiyoriy)
+7-AGENT-QOLDA.bat- agentni qo'lda qayta ishga tushirish
 
 Muhim
 ------
