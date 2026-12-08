@@ -497,3 +497,13 @@ input, select, textarea { border-radius: 12px; }
 .mt5-note { margin-top: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 12px; }
 .mt5-error { color: var(--down); font-size: 12px; margin: 8px 0 0; }
 .mt5-ok { color: var(--up); font-size: 12px; margin: 8px 0 0; }
+
+
+/* Portfolio: real MT5 hisoblar kartasi */
+.link-btn { background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 600; padding: 4px 0; }
+.portfolio-account { border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: var(--surface); }
+.portfolio-account-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.portfolio-account-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.portfolio-account-status { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.portfolio-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 18px; margin-top: 12px; border: 1px dashed var(--border); border-radius: 16px; }
+.portfolio-empty p { color: var(--muted); font-size: 12px; max-width: 320px; margin: 0; line-height: 1.5; }

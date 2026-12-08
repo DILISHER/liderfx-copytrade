@@ -13,6 +13,7 @@ import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
 import { Settings } from './components/Settings'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Registration } from './components/Registration'
 import { isLanguageId, LanguageContext, type LanguageId } from './i18n'
 import { backendGetState, backendPutState, loginWithTelegram } from './backend'
@@ -315,6 +316,7 @@ export default function App() {
     <LanguageContext.Provider value={language}>
     <div className="app">
       <div className="content">
+        <ErrorBoundary key={`${tab}-${selected?.id ?? ''}`}>
         {selected ? (
           <TraderDetail
             key={selected.id}
@@ -352,6 +354,7 @@ export default function App() {
                 onStopBasket={stopBasket}
                 onLeaveSquad={leaveSquad}
                 onTopUp={() => { setBalance((b) => b + 1000); haptic('success') }}
+                onOpenSettings={() => changeTab('menu')}
               />
             )}
             {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
@@ -392,6 +395,7 @@ export default function App() {
             )}
           </>
         )}
+        </ErrorBoundary>
       </div>
 
       <BottomNav active={tab} onChange={changeTab} unread={unread} />
