@@ -252,6 +252,19 @@ async function deleteMt5Account(userId, id) {
   return result.changes > 0
 }
 
+async function setMt5AccountRole(userId, id, role) {
+  const now = new Date().toISOString()
+  if (pgPool) {
+    const result = await pgPool.query(
+      'UPDATE mt5_accounts SET role = $1, updated_at = $2 WHERE id = $3 AND user_id = $4',
+      [role, now, id, userId],
+    )
+    return result.rowCount > 0
+  }
+  const result = db.prepare('UPDATE mt5_accounts SET role = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(role, now, id, userId)
+  return result.changes > 0
+}
+
 async function listAccountsForAgent() {
   const rows = pgPool
     ? (await pgPool.query(`SELECT ${ACCOUNT_COLUMNS}, secret FROM mt5_accounts ORDER BY created_at ASC`)).rows
@@ -630,6 +643,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     const mt5AccountMatch = url.pathname.match(/^\/api\/mt5\/accounts\/([A-Za-z0-9-]+)$/)
+    if (req.method === 'PATCH' && mt5AccountMatch) {
+      const body = await readJson(req)
+      const role = String(body.role ?? '')
+      if (!['trader', 'copier'].includes(role)) return send(res, 400, { ok: false, error: 'role yaroqsiz' })
+      const updated = await setMt5AccountRole(userId, mt5AccountMatch[1], role)
+      if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      return send(res, 200, { ok: true })
+    }
     if (req.method === 'DELETE' && mt5AccountMatch) {
       const removed = await deleteMt5Account(userId, mt5AccountMatch[1])
       if (!removed) return send(res, 404, { ok: false, error: 'Account topilmadi' })

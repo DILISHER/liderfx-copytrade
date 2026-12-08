@@ -478,6 +478,7 @@ input, select, textarea { border-radius: 12px; }
 .mt5-account { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
 .mt5-account-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .mt5-account small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.mt5-account-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 .mt5-status { font-size: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
 .mt5-status.pending { color: #e0a317; border-color: color-mix(in srgb, #e0a317 45%, transparent); }
 .mt5-status.deployed { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); }

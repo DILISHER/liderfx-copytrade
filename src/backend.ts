@@ -119,3 +119,14 @@ export async function unlinkMt5Account(id: string): Promise<void> {
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisob o‘chirilmadi')
 }
+
+export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
+  if (!API_BASE) throw new Error('Backend sozlanmagan')
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ role }),
+  })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Rol o‘zgartirilmadi')
+}

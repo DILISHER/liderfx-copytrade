@@ -325,6 +325,12 @@ async function sync() {
   const accounts = Array.isArray(data.accounts) ? data.accounts : []
   log(`backend: ${accounts.length} ta hisob`)
 
+  // Rol yoki hisob turi telefonda o'zgargan bo'lsa, copy engine darhol ko'rsin.
+  for (const account of accounts) {
+    const state = workers.get(account.id)
+    if (state) state.account = account
+  }
+
   const seen = new Set()
   for (const [index, account] of accounts.entries()) {
     seen.add(account.id)
@@ -337,6 +343,11 @@ async function sync() {
       if (!workers.has(account.id) && account.status === 'deployed') {
         const workerTerminal = index === 0 ? TERMINAL : terminalExe(path.join(TERMINALS_DIR, account.id))
         startWorker(account, workerTerminal, index === 0 ? '0' : '1')
+      }
+      const state = workers.get(account.id)
+      // Telefonda qayta ulangan (rol o'zgargan) bo'lsa, holatni tiklaymiz.
+      if (state?.ready && account.status !== 'deployed') {
+        await reportStatus(account.id, 'deployed', `MT5 ulandi · ${account.login} · balans ${Math.round(state.balance)}`)
       }
       log(`  ${account.login}: allaqachon ishlayapti`)
       continue
@@ -551,6 +562,7 @@ const workers = new Map() // accountId -> { child, account, positions, balance, 
 const pending = new Map() // "accountId:key" -> timestamp
 const failures = new Map() // key -> ketma-ket xatolar soni
 const sent = new Map() // command id -> key
+let lastCopyWarn = 0
 
 function startWorker(account, terminalPath, portable) {
   if (workers.has(account.id)) return workers.get(account.id)
@@ -641,7 +653,14 @@ function copyTick() {
   const accounts = [...workers.values()].filter((state) => state.ready)
   const traders = accounts.filter((state) => state.account.role === 'trader')
   const copiers = accounts.filter((state) => state.account.role === 'copier')
-  if (!traders.length || !copiers.length) return
+  if (!traders.length || !copiers.length) {
+    if (Date.now() - lastCopyWarn > 60000) {
+      lastCopyWarn = Date.now()
+      const total = workers.size
+      log(`copy: ${traders.length} treyder, ${copiers.length} follower, ${accounts.length}/${total} worker tayyor — bitta hisobni "Treyder" qilib belgilang`)
+    }
+    return
+  }
 
   for (const trader of traders) {
     if (trader.account.accountType !== 'demo' && !ALLOW_LIVE) {

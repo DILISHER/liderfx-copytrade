@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
-import { getBackendSession, linkMt5Account, listMt5Accounts, unlinkMt5Account, type Mt5Account } from '../backend'
+import { getBackendSession, linkMt5Account, listMt5Accounts, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
   pending: 'VPS kutilmoqda',
@@ -28,7 +28,7 @@ export function Mt5AccountLink() {
     login: '',
     server: '',
     password: '',
-    role: 'copier' as 'trader' | 'copier',
+    role: '' as '' | 'trader' | 'copier',
     accountType: 'demo' as 'demo' | 'live' | 'prop',
   })
 
@@ -58,17 +58,34 @@ export function Mt5AccountLink() {
   const submit = async () => {
     setError('')
     setDone('')
+    if (!form.role) { setError('Rolni tanlang: Treyder yoki Follower'); return }
     if (!/^\d{4,12}$/.test(form.login.trim())) { setError('Login 4-12 xonali raqam bo‘lishi kerak'); return }
     if (form.server.trim().length < 2) { setError('Server nomini yozing (masalan Broker-Demo)'); return }
     if (form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
     setBusy(true)
     try {
-      await linkMt5Account({ ...form, login: form.login.trim(), server: form.server.trim() })
+      await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim() })
       setForm({ ...form, password: '' })
       setDone('Hisob yuborildi. Parol shifrlandi va boshqa ko‘rsatilmaydi.')
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hisob ulanmadi')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const changeRole = async (account: Mt5Account) => {
+    const next = account.role === 'trader' ? 'copier' : 'trader'
+    setBusy(true)
+    setError('')
+    setDone('')
+    try {
+      await setMt5AccountRole(account.id, next)
+      setDone(next === 'trader' ? 'Bu hisob endi Treyder (signallar manbasi).' : 'Bu hisob endi Follower.')
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Rol o‘zgartirilmadi')
     } finally {
       setBusy(false)
     }
@@ -100,9 +117,10 @@ export function Mt5AccountLink() {
         <>
           <div className="settings-grid">
             <label>Rol
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'trader' | 'copier' })}>
-                <option value="copier">Copy-trader (follower)</option>
+              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as '' | 'trader' | 'copier' })}>
+                <option value="">Rolni tanlang</option>
                 <option value="trader">Treyder (signallar manbasi)</option>
+                <option value="copier">Copy-trader (follower)</option>
               </select>
             </label>
             <label>Account turi
@@ -146,11 +164,22 @@ export function Mt5AccountLink() {
                     <small>{account.loginMasked} · {account.server}</small>
                     {account.statusMessage && <small>{account.statusMessage}</small>}
                   </div>
-                  <button className="btn-outline" type="button" disabled={busy} onClick={() => remove(account.id)}>
-                    <Icon name="close" size={13} /> O‘chirish
-                  </button>
+                  <div className="mt5-account-actions">
+                    <button className="btn-outline" type="button" disabled={busy} onClick={() => changeRole(account)}>
+                      <Icon name="copy" size={13} /> {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
+                    </button>
+                    <button className="btn-outline" type="button" disabled={busy} onClick={() => remove(account.id)}>
+                      <Icon name="close" size={13} /> O‘chirish
+                    </button>
+                  </div>
                 </div>
               ))}
+              {!accounts.some((account) => account.role === 'trader') && (
+                <p className="mt5-error">Ko‘chirish ishlashi uchun bitta hisobni “Treyder qilish” tugmasi bilan belgilang.</p>
+              )}
+              {!accounts.some((account) => account.role === 'copier') && (
+                <p className="mt5-note">Hozircha faqat treyder bor. Nusxa ochish uchun Follower hisobini ham ulang.</p>
+              )}
             </div>
           )}
 
