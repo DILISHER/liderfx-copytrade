@@ -75,6 +75,14 @@ const sqliteSchema = `
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
   );
+  CREATE TABLE IF NOT EXISTS mt5_positions (
+    account_id TEXT PRIMARY KEY,
+    positions TEXT NOT NULL,
+    balance REAL,
+    equity REAL,
+    profit REAL,
+    updated_at TEXT NOT NULL
+  );
 `
 
 const postgresSchema = `
@@ -114,6 +122,14 @@ const postgresSchema = `
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
+  );
+  CREATE TABLE IF NOT EXISTS mt5_positions (
+    account_id TEXT PRIMARY KEY,
+    positions TEXT NOT NULL,
+    balance REAL,
+    equity REAL,
+    profit REAL,
+    updated_at TEXT NOT NULL
   );
 `
 
@@ -218,7 +234,12 @@ async function putState(userId, key, value) {
 
 const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, created_at, updated_at'
 
-function publicAccount(row) {
+function parsePositionsJson(raw) {
+  try { const value = JSON.parse(raw); return Array.isArray(value) ? value : [] } catch { return [] }
+}
+
+function publicAccount(row, posRow = null) {
+  const liveBalance = posRow?.balance != null ? Number(posRow.balance) : null
   return {
     id: row.id,
     role: row.role,
@@ -231,8 +252,13 @@ function publicAccount(row) {
     lotMode: row.lot_mode ?? 'proportional',
     lotValue: Number(row.lot_value ?? 0),
     maxLot: Number(row.max_lot ?? 5),
-    balance: row.balance == null ? null : Number(row.balance),
+    balance: liveBalance != null && Number.isFinite(liveBalance) ? liveBalance : (row.balance == null ? null : Number(row.balance)),
     currency: row.currency ?? null,
+    // Agent yuboradigan jonli ochiq pozitsiyalar (Portfel kartasi uchun).
+    positions: posRow ? parsePositionsJson(posRow.positions) : [],
+    equity: posRow?.equity == null ? null : Number(posRow.equity),
+    profit: posRow?.profit == null ? null : Number(posRow.profit),
+    positionsUpdatedAt: posRow?.updated_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -283,9 +309,11 @@ async function saveMt5Account(userId, value) {
 async function deleteMt5Account(userId, id) {
   if (pgPool) {
     const result = await pgPool.query('DELETE FROM mt5_accounts WHERE id = $1 AND user_id = $2', [id, userId])
+    if (result.rowCount > 0) await pgPool.query('DELETE FROM mt5_positions WHERE account_id = $1', [id])
     return result.rowCount > 0
   }
   const result = db.prepare('DELETE FROM mt5_accounts WHERE id = ? AND user_id = ?').run(id, userId)
+  if (result.changes > 0) db.prepare('DELETE FROM mt5_positions WHERE account_id = ?').run(id)
   return result.changes > 0
 }
 
@@ -370,6 +398,76 @@ async function setAccountStatus(id, status, message, balance = null, currency = 
      WHERE id = ?`,
   ).run(status, message ?? null, now, balance, currency, id)
   return result.changes > 0
+}
+
+function cleanPositions(input) {
+  if (!Array.isArray(input)) return null
+  const out = []
+  const numOr0 = (value) => { const n = Number(value); return Number.isFinite(n) ? n : 0 }
+  for (const item of input.slice(0, 100)) {
+    if (!item || typeof item !== 'object') continue
+    const ticket = Number(item.ticket)
+    if (!Number.isFinite(ticket) || ticket <= 0) continue
+    out.push({
+      ticket,
+      symbol: String(item.symbol ?? '').slice(0, 32),
+      type: Number(item.type) === 1 ? 1 : 0,
+      volume: numOr0(item.volume),
+      price_open: numOr0(item.price_open),
+      price_current: numOr0(item.price_current),
+      sl: numOr0(item.sl),
+      tp: numOr0(item.tp),
+      profit: numOr0(item.profit),
+      magic: numOr0(item.magic),
+      comment: String(item.comment ?? '').slice(0, 64),
+    })
+  }
+  return out
+}
+
+async function setAccountPositions(id, positions, balance, equity, profit) {
+  const now = new Date().toISOString()
+  const json = JSON.stringify(positions)
+  if (pgPool) {
+    const found = await pgPool.query('SELECT id FROM mt5_accounts WHERE id = $1', [id])
+    if (!found.rows.length) return false
+    await pgPool.query(
+      `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(account_id) DO UPDATE SET positions=excluded.positions, balance=excluded.balance,
+         equity=excluded.equity, profit=excluded.profit, updated_at=excluded.updated_at`,
+      [id, json, balance, equity, profit, now],
+    )
+    return true
+  }
+  const exists = db.prepare('SELECT id FROM mt5_accounts WHERE id = ?').get(id)
+  if (!exists) return false
+  db.prepare(
+    `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, updated_at)
+     VALUES (?,?,?,?,?,?)
+     ON CONFLICT(account_id) DO UPDATE SET positions=excluded.positions, balance=excluded.balance,
+       equity=excluded.equity, profit=excluded.profit, updated_at=excluded.updated_at`,
+  ).run(id, json, balance, equity, profit, now)
+  return true
+}
+
+async function getPositionsMap(ids) {
+  const map = new Map()
+  if (!ids.length) return map
+  if (pgPool) {
+    const result = await pgPool.query(
+      'SELECT account_id, positions, balance, equity, profit, updated_at FROM mt5_positions WHERE account_id = ANY($1)',
+      [ids],
+    )
+    for (const row of result.rows) map.set(row.account_id, row)
+    return map
+  }
+  const stmt = db.prepare('SELECT account_id, positions, balance, equity, profit, updated_at FROM mt5_positions WHERE account_id = ?')
+  for (const id of ids) {
+    const row = stmt.get(id)
+    if (row) map.set(row.account_id, row)
+  }
+  return map
 }
 
 function verifyAgentToken(req) {
@@ -751,11 +849,30 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true })
     }
 
+    // Agent: hisobdagi jonli ochiq pozitsiyalar (Portfel kartasi uchun). Faqat agent token.
+    const agentPositionsMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/positions$/)
+    if (req.method === 'POST' && agentPositionsMatch) {
+      const auth = verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const body = await readJson(req)
+      const positions = cleanPositions(body.positions)
+      if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
+      const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
+      const updated = await setAccountPositions(
+        agentPositionsMatch[1], positions,
+        numOrNull(body.balance), numOrNull(body.equity), numOrNull(body.profit),
+      )
+      if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      return send(res, 200, { ok: true, count: positions.length })
+    }
+
     // Quyidagilar server-issued session talab qiladi.
     const userId = verifySession(req.headers.authorization)
 
     if (req.method === 'GET' && url.pathname === '/api/mt5/accounts') {
-      const accounts = (await listMt5Accounts(userId)).map(publicAccount)
+      const rows = await listMt5Accounts(userId)
+      const positionsMap = await getPositionsMap(rows.map((row) => row.id))
+      const accounts = rows.map((row) => publicAccount(row, positionsMap.get(row.id)))
       return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) })
     }
 

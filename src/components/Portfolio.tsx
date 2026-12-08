@@ -60,7 +60,7 @@ export function Portfolio({
       }
     }
     void load()
-    const timer = setInterval(() => { void load() }, 15000)
+    const timer = setInterval(() => { void load() }, 10000)
     return () => {
       cancelled = true
       clearInterval(timer)
@@ -120,6 +120,9 @@ export function Portfolio({
             </div>
             <div className={`balance-pnl ${bothLive ? 'up' : 'down'}`}>
               {bothLive ? 'Nusxa faol · bitimlar avtomatik takrorlanadi' : 'Nusxa hali faol emas'}
+              {copierAccounts[0]?.profit != null && (copierAccounts[0]?.positions?.length ?? 0) > 0
+                ? ` · suzuvchi ${copierAccounts[0].profit >= 0 ? '+' : ''}${money(copierAccounts[0].profit, 2)} ${copierAccounts[0].currency || ''}`
+                : ''}
             </div>
             <div className="balance-footer">
               <div>
@@ -149,6 +152,36 @@ export function Portfolio({
                 <small>{accountBalance(account)}</small>
               </div>
               {account.statusMessage && <small className="portfolio-account-status">{account.statusMessage}</small>}
+              {(account.positions?.length ?? 0) > 0 && (
+                <div className="portfolio-positions">
+                  <div className="portfolio-positions-head">
+                    <span>Ochiq pozitsiyalar ({account.positions!.length})</span>
+                    {account.profit != null && (
+                      <strong className={account.profit >= 0 ? 'up' : 'down'}>
+                        {account.profit >= 0 ? '+' : ''}{money(account.profit, 2)} {account.currency || ''}
+                      </strong>
+                    )}
+                  </div>
+                  {account.positions!.map((pos) => {
+                    const isBuy = pos.type === 0
+                    const isCopy = pos.magic === 770077 || String(pos.comment || '').startsWith('LF:')
+                    return (
+                      <div className="pos-row" key={pos.ticket}>
+                        <span className={`pos-side ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? 'BUY' : 'SELL'}</span>
+                        <span className="pos-symbol">
+                          {pos.symbol}
+                          {isCopy && <em className="pos-copy">nusxa</em>}
+                        </span>
+                        <span className="pos-vol">{pos.volume} lot</span>
+                        <span className="pos-price">{pos.price_open}</span>
+                        <strong className={pos.profit >= 0 ? 'up' : 'down'}>
+                          {pos.profit >= 0 ? '+' : ''}{money(pos.profit, 2)}
+                        </strong>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
               {account.role === 'copier' && (
                 <CopySettings
                   key={account.id}

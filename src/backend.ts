@@ -71,6 +71,20 @@ export async function getReadOnlyMarket(exchange: string, symbol: string): Promi
   return data as ReadOnlyMarket
 }
 
+export interface Mt5Position {
+  ticket: number
+  symbol: string
+  type: number // 0 = buy, 1 = sell
+  volume: number
+  price_open: number
+  price_current: number
+  sl: number
+  tp: number
+  profit: number
+  magic: number
+  comment: string
+}
+
 export interface Mt5Account {
   id: string
   role: 'trader' | 'copier'
@@ -85,6 +99,10 @@ export interface Mt5Account {
   maxLot: number
   balance: number | null
   currency: string | null
+  positions?: Mt5Position[]
+  equity?: number | null
+  profit?: number | null
+  positionsUpdatedAt?: string | null
   createdAt: string
   updatedAt: string
 }

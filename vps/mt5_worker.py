@@ -434,6 +434,7 @@ def stream_loop():
             "type": 0 if p.type == mt5.POSITION_TYPE_BUY else 1,
             "volume": p.volume,
             "price_open": p.price_open,
+            "price_current": p.price_current,
             "sl": p.sl,
             "tp": p.tp,
             "profit": p.profit,
