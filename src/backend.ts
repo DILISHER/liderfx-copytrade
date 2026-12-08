@@ -1,4 +1,5 @@
-// Backendga ixtiyoriy ulanish. Demo rejimi VITE_API_BASE bo'lmasa ham ishlaydi.
+// Backend bilan ulanish. VITE_API_BASE bo'sh bo'lsa, so'rovlar shu domenning o'ziga
+// (same-origin) ketadi — Mini App backend ichidan tarqatilganda shu rejim ishlaydi.
 // initDataUnsafe ishonchsiz; server initData ni HMAC bilan tekshiradi.
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
@@ -20,7 +21,6 @@ export interface BackendSession {
 }
 
 export async function loginWithTelegram(initData: string): Promise<BackendSession> {
-  if (!API_BASE) throw new Error('VITE_API_BASE sozlanmagan')
   const response = await fetch(`${API_BASE}/api/auth/telegram`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,7 +64,6 @@ export interface ReadOnlyMarket {
 }
 
 export async function getReadOnlyMarket(exchange: string, symbol: string): Promise<ReadOnlyMarket> {
-  if (!API_BASE) throw new Error('VITE_API_BASE sozlanmagan')
   const clean = symbol.replace(/\//g, '-').replace(/\s+/g, '').toUpperCase()
   const response = await fetch(`${API_BASE}/api/market/${encodeURIComponent(exchange)}/${encodeURIComponent(clean)}`)
   const data = await response.json()
@@ -96,7 +95,6 @@ function authHeaders(): Record<string, string> {
 }
 
 export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean }> {
-  if (!API_BASE) throw new Error('Backend sozlanmagan')
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, { headers: authHeaders() })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisoblar olinmadi')
@@ -104,7 +102,6 @@ export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agent
 }
 
 export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop' }): Promise<Mt5Account> {
-  if (!API_BASE) throw new Error('Backend sozlanmagan')
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, {
     method: 'POST',
     headers: authHeaders(),
@@ -119,7 +116,6 @@ export async function setMt5AccountSettings(
   id: string,
   settings: { lotMode: 'proportional' | 'fixed' | 'percent'; lotValue: number; maxLot: number },
 ): Promise<void> {
-  if (!API_BASE) throw new Error('Backend sozlanmagan')
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(),
@@ -130,7 +126,6 @@ export async function setMt5AccountSettings(
 }
 
 export async function unlinkMt5Account(id: string): Promise<void> {
-  if (!API_BASE) throw new Error('Backend sozlanmagan')
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: authHeaders(),
@@ -140,7 +135,6 @@ export async function unlinkMt5Account(id: string): Promise<void> {
 }
 
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
-  if (!API_BASE) throw new Error('Backend sozlanmagan')
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(),
