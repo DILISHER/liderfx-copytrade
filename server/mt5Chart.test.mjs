@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PNG } from 'pngjs'
+import { renderMt5Chart } from './mt5-chart.mjs'
+
+function sampleCandles() {
+  const rows = []
+  let price = 1.085
+  const nowSec = Math.floor(Date.now() / 1000)
+  for (let i = 0; i < 42; i++) {
+    const open = price
+    const close = open + Math.sin(i / 4) * 0.0009 + 0.0002
+    rows.push([nowSec - (41 - i) * 60, open, Math.max(open, close) + 0.0003, Math.min(open, close) - 0.0003, close])
+    price = close
+  }
+  return rows
+}
+
+const TRADE = { symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, current: 1.099, sl: 1.08, tp: 1.095 }
+
+test('MT5 grafik: PNG imzosi, o‘lchami va sham ranglari bor', () => {
+  const buf = renderMt5Chart(TRADE, sampleCandles())
+  assert.equal(buf[0], 0x89)
+  assert.equal(buf.toString('ascii', 1, 4), 'PNG')
+  const png = PNG.sync.read(buf)
+  assert.equal(png.width, 800)
+  assert.equal(png.height, 450)
+  let green = 0
+  let red = 0
+  let dark = 0
+  for (let i = 0; i < png.data.length; i += 4) {
+    const r = png.data[i]; const g = png.data[i + 1]; const b = png.data[i + 2]
+    if (g > 140 && r < 110 && b < 110) green++
+    if (r > 170 && g < 130 && b < 130) red++
+    if (r < 30 && g < 30 && b < 30) dark++
+  }
+  assert.ok(green > 500, `green=${green}`)
+  assert.ok(red > 50, `red=${red}`)
+  assert.ok(dark > 100000, `dark=${dark}`)
+})
+
+test('yetarli sham bo‘lmasa xato tashlaydi', () => {
+  assert.throws(() => renderMt5Chart(TRADE, []))
+  assert.throws(() => renderMt5Chart(TRADE, [[1, 2, 3, 4, 5]]))
+})
+
+test('SELL va indeks narxlari ham chiziladi', () => {
+  const rows = sampleCandles().map(([ts, o, h, l, c]) => [ts, o * 42000, h * 42000, l * 42000, c * 42000])
+  const buf = renderMt5Chart({ symbol: 'US30', side: 'SELL', volume: 0.1, entry: 45570, current: 46100, sl: 46200, tp: 45200 }, rows)
+  assert.equal(buf.toString('ascii', 1, 4), 'PNG')
+  assert.ok(buf.length > 5000)
+})

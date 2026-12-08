@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
 import { buildChartUrl, buildChartWidgetHtml, buildWidgetState, tradeCaption, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { renderMt5Chart } from './mt5-chart.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -776,12 +777,18 @@ async function tickLiveWidget(key) {
           const last = JSON.parse(job.lastStateJson)
           last.closed = true
           await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: JSON.stringify(last) })
-        } else if (job.mode === 'photo' && job.lastPhoto) {
-          await tgSend('editMessageMedia', {
-            chat_id: job.chatId, message_id: job.messageId,
-            media: { type: 'photo', media: job.lastPhoto, caption: `✅ Bitim yopildi\n${job.lastCaption}`.slice(0, 1024) },
-            reply_markup: job.keyboard,
-          })
+        } else if (job.mode === 'photo') {
+          const finalCaption = `✅ Bitim yopildi\n${job.lastCaption}`.slice(0, 1024)
+          const buf = job.lastTrade ? mt5ChartBuffer(job.lastTrade, candlesMap?.[job.lastTrade.symbol]) : null
+          if (buf) {
+            await tgEditPhotoFile(job.chatId, job.messageId, buf, finalCaption, job.keyboard)
+          } else if (job.lastPhoto) {
+            await tgSend('editMessageMedia', {
+              chat_id: job.chatId, message_id: job.messageId,
+              media: { type: 'photo', media: job.lastPhoto, caption: finalCaption },
+              reply_markup: job.keyboard,
+            })
+          }
         }
       } catch {}
       stopLiveWidget(key)
@@ -797,18 +804,25 @@ async function tickLiveWidget(key) {
       job.lastStateJson = stateJson
       await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: stateJson })
     } else {
-      const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
       const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: job.isCopy })
-      const editKey = `${photo}|${caption}`
+      const editKey = `${trade.symbol}|${trade.current}|${pos.profit}|${caption}`
+      job.lastTrade = trade
       if (editKey !== job.lastKey) {
         job.lastKey = editKey
-        job.lastPhoto = photo
         job.lastCaption = caption
-        await tgSend('editMessageMedia', {
-          chat_id: job.chatId, message_id: job.messageId,
-          media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
-          reply_markup: job.keyboard,
-        })
+        const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
+        if (buf) {
+          await tgEditPhotoFile(job.chatId, job.messageId, buf, caption, job.keyboard)
+          job.lastPhoto = null
+        } else {
+          const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+          job.lastPhoto = photo
+          await tgSend('editMessageMedia', {
+            chat_id: job.chatId, message_id: job.messageId,
+            media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
+            reply_markup: job.keyboard,
+          })
+        }
       }
     }
     job.failures = 0
@@ -827,6 +841,42 @@ async function tickLiveWidget(key) {
     const current = liveWidgets.get(key)
     if (current) current.running = false
   }
+}
+
+async function tgSendPhotoFile(chatId, buffer, caption, keyboard) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const form = new FormData()
+  form.append('chat_id', String(chatId))
+  form.append('caption', caption.slice(0, 1024))
+  form.append('reply_markup', JSON.stringify(keyboard))
+  form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(`Telegram sendPhoto: ${data.description ?? response.status}`)
+  return data.result
+}
+
+async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const form = new FormData()
+  form.append('chat_id', String(chatId))
+  form.append('message_id', String(messageId))
+  form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: caption.slice(0, 1024) }))
+  if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
+  form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(`Telegram editMessageMedia: ${data.description ?? response.status}`)
+  return data.result
+}
+
+// Bitimning MT5-uslubidagi rasmini tayyorlaydi; bo'lmasa QuickChart URLiga qaytadi (edit uchun).
+function mt5ChartBuffer(trade, candles) {
+  try { return renderMt5Chart(trade, candles) } catch { return null }
 }
 
 async function sendTradeWidget(account, pos, candles) {
@@ -851,18 +901,30 @@ async function sendTradeWidget(account, pos, candles) {
       console.error('[bot] vijet yuborilmadi, fotoga o‘tamiz:', error.message)
     }
   }
-  const photo = buildChartUrl(trade, candles)
   let sentId = null
   let photoSent = false
-  try {
-    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
-    sentId = sent?.message_id ?? null
-    photoSent = Boolean(sentId)
-  } catch {
+  const mt5Buf = mt5ChartBuffer(trade, candles)
+  if (mt5Buf) {
     try {
-      const sent = await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
+      const sent = await tgSendPhotoFile(account.user_id, mt5Buf, caption, keyboard)
       sentId = sent?.message_id ?? null
-    } catch {}
+      photoSent = Boolean(sentId)
+    } catch (error) {
+      console.error('[bot] MT5 grafik yuborilmadi, QuickChartga o‘tamiz:', error.message)
+    }
+  }
+  if (!photoSent) {
+    try {
+      const photo = buildChartUrl(trade, candles)
+      const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+      sentId = sent?.message_id ?? null
+      photoSent = Boolean(sentId)
+    } catch {
+      try {
+        const sent = await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
+        sentId = sent?.message_id ?? null
+      } catch {}
+    }
   }
   // Foto-vijdet jonli: har 15 soniyada yangi real grafik bilan tahrirlab turamiz.
   if (photoSent && sentId) startLiveWidget(account, pos, sentId, 'photo', keyboard)
