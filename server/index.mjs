@@ -991,6 +991,16 @@ const server = http.createServer(async (req, res) => {
         file = safeJoin('index.html')
         known = file ? (() => { try { return statSync(file).isFile() } catch { return false } })() : false
       }
+      if (!known && url.pathname.startsWith('/assets/')) {
+        // Telefonda keshlangan eski index.html oldingi deploydagi assetni so'raydi va Renderda u yo'q.
+        // 401/HTML qaytarsak sahifa qora ekranga tushadi. O'rniga kichkina JS-shim: sahifa yangi versiyani yuklaydi.
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+        return res.end("(function(){try{var k='lf-asset-reload';var t=Number(sessionStorage.getItem(k)||0);if(Date.now()-t>15000){sessionStorage.setItem(k,String(Date.now()));location.replace('/');}}catch(e){}})();")
+      }
+      if (!known && extOf(url.pathname)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
+        return res.end('Not found')
+      }
       if (known && file) {
         const info = statSync(file)
         const ext = extOf(file)
