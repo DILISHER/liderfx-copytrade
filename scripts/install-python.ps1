@@ -15,8 +15,20 @@ function Find-Python {
 
 $python = Find-Python
 if (-not $python) {
-  Write-Host 'Python 3.12 ornatilmoqda (winget)...' -ForegroundColor Cyan
-  winget install --id Python.Python.3.12 -e --silent --accept-package-agreements --accept-source-agreements
+  $winget = Get-Command winget -ErrorAction SilentlyContinue
+  if ($winget) {
+    Write-Host 'Python 3.12 ornatilmoqda (winget)...' -ForegroundColor Cyan
+    winget install --id Python.Python.3.12 -e --silent --accept-package-agreements --accept-source-agreements
+  } else {
+    Write-Host 'Python 3.12 ornatilmoqda (rasmiy installer)...' -ForegroundColor Cyan
+    $installer = Join-Path $env:TEMP 'python-3.12.8-amd64.exe'
+    try {
+      Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' -OutFile $installer -UseBasicParsing
+      Start-Process -FilePath $installer -ArgumentList @('/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_pip=1') -Wait
+    } catch {
+      Write-Host "[X] Python yuklanmadi: $($_.Exception.Message)" -ForegroundColor Red
+    }
+  }
   $python = Find-Python
 }
 
