@@ -47,6 +47,18 @@ function priceChanged(a, b) {
   return Math.abs(Number(a || 0) - Number(b || 0)) > 1e-8
 }
 
+// Treyder brokeridagi SL/TP ni follower brokerining narx shkalasiga o'giradi.
+// Brokerlar bir xil bo'lsa natija deyarli aynan bir xil bo'ladi; US30 kabi
+// indekslarda quote 10 barobar farq qilsa ham nisbat saqlanadi.
+export function translateStop(traderLevel, traderOpen, followerOpen) {
+  const level = Number(traderLevel) || 0
+  if (!(level > 0)) return 0
+  const to = Number(traderOpen) || 0
+  const fo = Number(followerOpen) || 0
+  if (!(to > 0) || !(fo > 0)) return level
+  return Number((fo + (level - to) * (fo / to)).toFixed(8))
+}
+
 // planActions: sof funksiya.
 // traderPositions  - treyder terminalidagi ochiq pozitsiyalar
 // followerPositions - follower terminalidagi ochiq pozitsiyalar
@@ -79,6 +91,7 @@ export function planActions(traderPositions, followerPositions, ctx = {}) {
         side: Number(position.type) === 0 ? 'buy' : 'sell',
         volume: copyLot(position.volume, ctx.traderBalance, ctx.followerBalance, ctx.lot || {}),
         traderVolume: Number(position.volume),
+        price: Number(position.price_open) || 0,
         sl: Number(position.sl) || 0,
         tp: Number(position.tp) || 0,
         comment: commentFor(ticket),
@@ -86,8 +99,8 @@ export function planActions(traderPositions, followerPositions, ctx = {}) {
       continue
     }
 
-    const targetSl = Number(position.sl) || 0
-    const targetTp = Number(position.tp) || 0
+    const targetSl = translateStop(position.sl, position.price_open, existing.price_open)
+    const targetTp = translateStop(position.tp, position.price_open, existing.price_open)
     if (priceChanged(existing.sl, targetSl) || priceChanged(existing.tp, targetTp)) {
       actions.push({
         type: 'modify',

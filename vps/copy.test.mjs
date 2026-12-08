@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, COPY_MAGIC } from './copy.mjs'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC } from './copy.mjs'
 
 test('roundLot: qadam va chegaralar', () => {
   assert.equal(roundLot(0.014), 0.01)
@@ -81,4 +81,20 @@ test('planActions: ikki treyder pozitsiyasi', () => {
   assert.equal(actions.length, 2)
   assert.equal(actions[0].volume, 0.1)
   assert.equal(actions[1].side, 'sell')
+})
+
+test('translateStop: indeks shkalasi farq qilsa ham SL nisbati saqlanadi', () => {
+  // treyder US30 = 39000, SL 38800 (200 punkt past). follower quote 3900 (10x kichik).
+  assert.equal(translateStop(38800, 39000, 3900), 3880)
+  // oddiy holat: EURUSD ikkala brokerda bir xil
+  assert.equal(translateStop(1.09, 1.1, 1.1), 1.09)
+  // SL yo'q
+  assert.equal(translateStop(0, 1.1, 1.1), 0)
+})
+
+test('planActions: turli broker narxida modify follower narxiga o‘giriladi', () => {
+  const trader = [traderPos(1001, { symbol: 'US30', price_open: 39000, sl: 38800, tp: 39400 })]
+  const follower = [{ ticket: 9001, symbol: 'US30.cash', comment: 'LF:1001', price_open: 3900, sl: 3880, tp: 3940 }]
+  const actions = planActions(trader, follower, {})
+  assert.equal(actions.length, 0)
 })

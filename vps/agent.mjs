@@ -693,6 +693,11 @@ function startWorker(account, terminalPath, portable) {
         } else if (key) {
           failures.delete(key)
           failureAt.delete(key)
+          const requested = Number(message.requested_volume) || 0
+          const used = Number(message.volume) || 0
+          if (requested > 0 && used > 0 && Math.abs(requested - used) > 1e-9) {
+            log(`  ${account.login}: hajm brokerga moslandi ${requested} -> ${used} lot (${message.symbol})`)
+          }
         }
       }
     }
@@ -777,7 +782,7 @@ function copyTick() {
         if (action.type === 'open') {
           sendCommand(copier.account.id, {
             cmd: 'open', symbol: action.symbol, side: action.side, volume: action.volume,
-            sl: action.sl, tp: action.tp, comment: action.comment,
+            sl: action.sl, tp: action.tp, traderPrice: action.price, comment: action.comment,
           }, key)
           log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
         } else if (action.type === 'modify') {

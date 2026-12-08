@@ -49,6 +49,7 @@ terminal = env("MT5_TERMINAL")
 portable = env("MT5_PORTABLE", "1") == "1"
 action = env("WORKER_ACTION", "account")
 stream_ms = max(100, int(env("MT5_STREAM_MS", "300")))
+deviation = max(10, int(env("MT5_DEVIATION", "100")))
 symbol_wanted = env("MT5_SYMBOL", "EURUSD")
 lot = float(env("MT5_LOT", "0.01"))
 
@@ -154,15 +155,117 @@ if action in ("account", "check"):
     sys.exit(0)
 
 
+# Indekslar brokerlarda turli nom bilan keladi: US30 / DJ30 / WS30.cash,
+# NAS100 / USTEC / US100, GER40 / DE40 / DAX40 kabi. Quyidagi guruhlar
+# bir xil instrumentning sinonimlarini bog'laydi.
+from liderfx_symbols import INDEX_ALIASES, canonical_symbol, normalize_symbol, strip_market_suffix
+
+_symbol_cache = {"at": 0.0, "names": [], "canonical": {}}
+
+
+def all_symbols():
+    now = time.time()
+    if now - _symbol_cache["at"] > 300 or not _symbol_cache["names"]:
+        names = [item.name for item in (mt5.symbols_get() or [])]
+        names.sort(key=len)
+        canonical = {}
+        for name in names:
+            key = canonical_symbol(name)
+            if key and key not in canonical:
+                canonical[key] = name
+        _symbol_cache["names"] = names
+        _symbol_cache["canonical"] = canonical
+        _symbol_cache["at"] = now
+    return _symbol_cache["names"], _symbol_cache["canonical"]
+
+
 def resolve_symbol(name):
-    if mt5.symbol_info(name) is not None:
-        return name
-    wanted = str(name).upper()
-    candidates = [s.name for s in (mt5.symbols_get() or []) if wanted in s.name.upper()]
-    if not candidates:
+    wanted = str(name or "").strip()
+    if not wanted:
         return None
-    candidates.sort(key=len)
-    return candidates[0]
+    if mt5.symbol_info(wanted) is not None:
+        return wanted
+    names, canonical = all_symbols()
+    upper = wanted.upper()
+    for candidate in names:
+        if candidate.upper() == upper:
+            return candidate
+    key = canonical_symbol(wanted)
+    if key and key in canonical:
+        return canonical[key]
+    if key:
+        # Guruhdagi boshqa nom ham mos kelishi mumkin (masalan US30 -> WS30.cash).
+        for alias in next((group for group in INDEX_ALIASES if strip_market_suffix(group[0]) == key), []):
+            alias_key = strip_market_suffix(alias)
+            if alias_key in canonical:
+                return canonical[alias_key]
+    candidates = [candidate for candidate in names if upper in candidate.upper()]
+    if candidates:
+        return candidates[0]
+    base = normalize_symbol(wanted)
+    if len(base) >= 3:
+        candidates = [candidate for candidate in names if base in normalize_symbol(candidate)]
+        if candidates:
+            return candidates[0]
+    return None
+
+
+def volume_decimals(step):
+    text = f"{float(step):.10f}".rstrip("0").rstrip(".")
+    return len(text.split(".")[1]) if "." in text else 0
+
+
+def normalize_volume(requested, symbol):
+    """Brokerning min/step/max chegarasiga moslaydi (indekslarda min ko'pincha 0.1)."""
+    si = mt5.symbol_info(symbol)
+    if si is None:
+        return max(0.01, float(requested or 0.01))
+    step = float(si.volume_step or 0.01)
+    vmin = float(si.volume_min or step)
+    vmax = float(si.volume_max or 100.0)
+    value = float(requested or vmin)
+    steps = max(1, round(value / step)) if step > 0 else 1
+    value = steps * step
+    value = min(vmax, max(vmin, value))
+    return round(value, volume_decimals(step))
+
+
+def shifted_stops(command, entry, side, symbol):
+    """Treyder narxidan SL/TP masofasini followerning real kirish narxiga ko'chiradi.
+
+    Turli brokerlarda indeks quote shkalasi boshqacha bo'lishi mumkin, shuning
+    uchun masofa nisbat (follower/trader) bilan hisoblanadi.
+    """
+    si = mt5.symbol_info(symbol)
+    digits = int(si.digits) if si is not None else 5
+    trader_open = float(command.get("traderPrice") or 0)
+    sl = float(command.get("sl") or 0)
+    tp = float(command.get("tp") or 0)
+
+    def translate(level):
+        if level <= 0:
+            return 0.0
+        if trader_open > 0 and entry > 0:
+            level = entry + (level - trader_open) * (entry / trader_open)
+        return round(level, digits)
+
+    sl = translate(sl)
+    tp = translate(tp)
+
+    if si is not None and getattr(si, "trade_stops_level", 0):
+        min_dist = float(si.trade_stops_level) * float(si.point or 0)
+        if min_dist > 0:
+            if sl > 0 and abs(entry - sl) < min_dist:
+                sl = round(entry - min_dist if sl < entry else entry + min_dist, digits)
+            if tp > 0 and abs(tp - entry) < min_dist:
+                tp = round(entry + min_dist if tp >= entry else entry - min_dist, digits)
+
+    # Noto'g'ri tomonda qolgan stop orderni rad ettiradi — uni yubormaymiz.
+    if sl > 0 and ((side == "buy" and sl >= entry) or (side == "sell" and sl <= entry)):
+        sl = 0.0
+    if tp > 0 and ((side == "buy" and tp <= entry) or (side == "sell" and tp >= entry)):
+        tp = 0.0
+    return sl, tp
 
 
 def filling_for(symbol):
@@ -191,22 +294,25 @@ def do_open(command_id, command):
         send_result(command_id, {"ok": False, "error": f"tick yoq: {symbol}"})
         return
     side = str(command.get("side", "buy")).lower()
+    price = tick.ask if side == "buy" else tick.bid
+    volume = normalize_volume(command.get("volume", 0.01), symbol)
+    sl, tp = shifted_stops(command, price, side, symbol)
     request = {
         "action": mt5.TRADE_ACTION_DEAL,
         "symbol": symbol,
-        "volume": float(command.get("volume", 0.01)),
+        "volume": volume,
         "type": mt5.ORDER_TYPE_BUY if side == "buy" else mt5.ORDER_TYPE_SELL,
-        "price": tick.ask if side == "buy" else tick.bid,
-        "deviation": 30,
+        "price": price,
+        "deviation": deviation,
         "magic": MAGIC,
         "comment": str(command.get("comment", "LiderFX"))[:31],
         "type_time": mt5.ORDER_TIME_GTC,
         "type_filling": filling_for(symbol),
     }
-    if float(command.get("sl") or 0) > 0:
-        request["sl"] = float(command["sl"])
-    if float(command.get("tp") or 0) > 0:
-        request["tp"] = float(command["tp"])
+    if sl > 0:
+        request["sl"] = sl
+    if tp > 0:
+        request["tp"] = tp
     result = mt5.order_send(request)
     if result is None:
         send_result(command_id, {"ok": False, "error": f"order_send None: {mt5.last_error()}"})
@@ -218,7 +324,8 @@ def do_open(command_id, command):
         "price": result.price,
         "retcode": result.retcode,
         "comment": result.comment,
-        "volume": request["volume"],
+        "volume": volume,
+        "requested_volume": float(command.get("volume") or 0),
         "symbol": symbol,
     })
 
@@ -242,7 +349,7 @@ def do_close(command_id, command):
         "type": mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY,
         "position": position.ticket,
         "price": tick.bid if is_buy else tick.ask,
-        "deviation": 30,
+        "deviation": deviation,
         "magic": MAGIC,
         "comment": "LiderFX close",
         "type_time": mt5.ORDER_TIME_GTC,
@@ -385,7 +492,7 @@ request = {
     "volume": lot,
     "type": mt5.ORDER_TYPE_BUY,
     "price": tick.ask,
-    "deviation": 30,
+    "deviation": deviation,
     "magic": MAGIC,
     "comment": "LiderFX test",
     "type_time": mt5.ORDER_TIME_GTC,

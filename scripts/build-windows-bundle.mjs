@@ -17,6 +17,7 @@ const files = [
   ['windows/7-PYTHON.bat', 'windows/7-PYTHON.bat'],
   ['windows/8-TEST-ORDER.bat', 'windows/8-TEST-ORDER.bat'],
   ['vps/mt5_worker.py', 'vps/mt5_worker.py'],
+  ['vps/liderfx_symbols.py', 'vps/liderfx_symbols.py'],
   ['vps/copy.mjs', 'vps/copy.mjs'],
   ['scripts/install-python.ps1', 'scripts/install-python.ps1'],
   ['windows/start-relay.bat', 'windows/4-RELAY.bat'],
