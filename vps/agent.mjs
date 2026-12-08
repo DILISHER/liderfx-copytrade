@@ -40,6 +40,7 @@ const TOKEN = process.env.MT5_AGENT_TOKEN || ''
 const TERMINAL = process.env.MT5_TERMINAL || ''
 const POLL_MS = Number(process.env.LIDERFX_POLL_MS || 15000)
 const KEEP_ALIVE = process.env.LIDERFX_KEEP_ALIVE !== '0'
+const SINGLE = process.env.MT5_SINGLE === '1'
 const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
   path.join(process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir(), 'LiderFX', 'terminals')
 
@@ -105,12 +106,32 @@ function terminalExe(dir) {
   return path.join(dir, name)
 }
 
+function seedServers(target) {
+  const configDir = path.join(target, 'config')
+  const destination = path.join(configDir, 'servers.dat')
+  if (fs.existsSync(destination)) return true
+  const base = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'MetaQuotes', 'Terminal')
+  let best = null
+  try {
+    for (const dir of fs.readdirSync(base)) {
+      const candidate = path.join(base, dir, 'config', 'servers.dat')
+      if (!fs.existsSync(candidate)) continue
+      const modified = fs.statSync(candidate).mtimeMs
+      if (!best || modified > best.modified) best = { file: candidate, modified }
+    }
+  } catch {}
+  if (!best) return false
+  fs.mkdirSync(configDir, { recursive: true })
+  fs.copyFileSync(best.file, destination)
+  return true
+}
+
 function prepareTerminal(account) {
   // Har bir hisob uchun alohida nusxa: MT5 /portable rejimida ma'lumotni
   // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
   const target = path.join(TERMINALS_DIR, account.id)
   const exe = terminalExe(target)
-  if (fs.existsSync(exe)) return exe
+  if (fs.existsSync(exe)) { seedServers(target); return exe }
 
   if (!TERMINAL) {
     throw new Error('MT5_TERMINAL ko‘rsatilmagan (terminal64.exe yo‘li)')
@@ -125,6 +146,7 @@ function prepareTerminal(account) {
   if (!fs.existsSync(terminalExe(target))) {
     throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
   }
+  seedServers(target)
   return terminalExe(target)
 }
 
@@ -182,21 +204,32 @@ async function sync() {
     lastAttempt.set(account.id, Date.now())
     log(`  ${account.login} (${account.role}, ${account.accountType}): ishga tushirilmoqda`)
     try {
-      const handle = launch(account)
+      const useSingle = SINGLE && accounts.length === 1 && Boolean(TERMINAL)
+      let terminalPath = ''
+      let handle = null
+
+      if (useSingle) {
+        log(`  ${account.login}: mavjud MT5 bilan ishlaymiz (nusxa ochilmaydi)`)
+        handle = launchDirect(account)
+        terminalPath = TERMINAL
+      } else {
+        handle = launch(account)
+        terminalPath = handle.child ? terminalExe(path.join(TERMINALS_DIR, account.id)) : ''
+      }
       running.set(account.id, handle)
       if (DRY) {
         await reportStatus(account.id, 'deployed', 'Sinov rejimi: terminal ochilmadi')
         continue
       }
       log(`  ${account.login}: terminal tekshirilmoqda...`)
-      const check = await verifyAccount(account, handle.child ? terminalExe(path.join(TERMINALS_DIR, account.id)) : '')
+      const check = await verifyAccount(account, terminalPath, useSingle ? '0' : '1')
       if (check && check.ok) {
         const info = check.account || {}
         await reportStatus(account.id, 'deployed', `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`)
         log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
       } else {
         const message = check ? check.error || 'terminal tasdiqlanmadi' : 'Python yo‘q, tasdiqlash o‘tkazib yuborildi'
-        await reportStatus(account.id, 'deployed', `MT5 terminal ochildi · ${message}`)
+        await reportStatus(account.id, check ? 'error' : 'deployed', `MT5: ${message}`)
         log(`  ${account.login}: ${message}`)
       }
     } catch (error) {
@@ -249,7 +282,7 @@ async function runTestOrder(which) {
   }
 
   const portableExe = terminalExe(path.join(TERMINALS_DIR, account.id))
-  const terminal = fs.existsSync(portableExe) ? portableExe : TERMINAL
+  const terminal = (SINGLE || !fs.existsSync(portableExe)) ? TERMINAL : portableExe
   const python = findPython()
   if (!python) {
     log('Python topilmadi. windows\\7-PYTHON.bat ni ishga tushiring.')
@@ -268,7 +301,7 @@ async function runTestOrder(which) {
       MT5_PASSWORD: account.password || '',
       MT5_SERVER: account.server,
       MT5_TERMINAL: terminal || '',
-      MT5_PORTABLE: '1',
+      MT5_PORTABLE: SINGLE ? '0' : '1',
       WORKER_ACTION: 'test-order',
       MT5_SYMBOL: process.env.MT5_SYMBOL || 'EURUSD',
       MT5_LOT: process.env.MT5_LOT || '0.01',
@@ -281,7 +314,7 @@ async function runTestOrder(which) {
 }
 
 
-function runPythonAccountCheck(account, terminalPath) {
+function runPythonAccountCheck(account, terminalPath, portable = '1') {
   const python = findPython()
   if (!python) return Promise.resolve(null)
   return new Promise((resolve) => {
@@ -292,7 +325,7 @@ function runPythonAccountCheck(account, terminalPath) {
         MT5_PASSWORD: account.password || '',
         MT5_SERVER: account.server,
         MT5_TERMINAL: terminalPath || '',
-        MT5_PORTABLE: '1',
+        MT5_PORTABLE: portable,
         WORKER_ACTION: 'account',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -311,14 +344,39 @@ function runPythonAccountCheck(account, terminalPath) {
   })
 }
 
-async function verifyAccount(account, terminalPath) {
+function launchDirect(account) {
+  if (!TERMINAL) throw new Error('MT5_TERMINAL ko‘rsatilmagan')
+  const child = spawn(TERMINAL, [
+    `/login:${account.login}`,
+    `/password:${account.password}`,
+    `/server:${account.server}`,
+  ], {
+    cwd: path.dirname(TERMINAL),
+    detached: false,
+    stdio: 'ignore',
+    windowsHide: false,
+  })
+  child.on('exit', (code) => {
+    log(`  terminal yopildi (account ${account.login}), kod ${code}`)
+    running.delete(account.id)
+  })
+  child.on('error', (error) => {
+    log(`  terminal ishga tushmadi (account ${account.login}):`, error.message)
+    running.delete(account.id)
+  })
+  return { child, login: account.login, startedAt: Date.now() }
+}
+
+async function verifyAccount(account, terminalPath, portable = '1') {
+  let last = null
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const result = await runPythonAccountCheck(account, terminalPath)
+    const result = await runPythonAccountCheck(account, terminalPath, portable)
     if (!result) return null
     if (result.ok) return result
+    last = result
     if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 8000))
   }
-  return { ok: false, error: 'terminal tasdiqlanmadi' }
+  return last || { ok: false, error: 'terminal tasdiqlanmadi' }
 }
 
 async function main() {

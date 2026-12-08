@@ -183,7 +183,7 @@ else { Warn "powercfg ruxsat bermadi. Qolda: Settings - Power - Sleep = Never." 
 # ---------------------------------------------------------------- 5. Saqlash
 Step 5 6 "Sozlamalar saqlanmoqda"
 if (-not (Test-Path $envDir)) { New-Item -ItemType Directory -Path $envDir | Out-Null }
-$lines = @("MT5_AGENT_TOKEN=$token", "MT5_TERMINAL=$terminal")
+$lines = @("MT5_AGENT_TOKEN=$token", "MT5_TERMINAL=$terminal", "MT5_SINGLE=1")
 Set-Content -Path $envFile -Value $lines -Encoding ASCII
 Ok "Saqlangan: $envFile (faqat token va MT5 yoli, parol emas)"
 
