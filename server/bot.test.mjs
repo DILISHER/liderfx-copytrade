@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildChartUrl, commandTypeForAction, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  buildChartUrl, buildFrameChartUrl, commandTypeForAction, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -58,4 +58,24 @@ test('caption: ochilish/SL/TP/suzuvchi, stopsizda SL/TP chiqmaydi', () => {
   const plain = tradeCaption({ symbol: 'EURUSD', side: 'BUY', volume: 1, entry: 1.085, current: 1.086, sl: 0, tp: 0, profit: 10, isCopy: false })
   assert.doesNotMatch(plain, /SL:/)
   assert.doesNotMatch(plain, /TP:/)
+})
+
+test('haqiqiy M1 grafik: Close/High/Low va HH:MM yorliqlar', () => {
+  const candles = [[1733700000, 1.08, 1.09, 1.07, 1.085], [1733700060, 1.085, 1.095, 1.08, 1.09]]
+  const url = buildChartUrl({ symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, current: 1.09, sl: 1.08, tp: 1.095 }, candles)
+  const config = JSON.parse(new URL(url).searchParams.get('c'))
+  const labels = config.data.datasets.map((d) => d.label)
+  assert.ok(labels.includes('Close · M1'))
+  assert.ok(labels.includes('High'))
+  assert.ok(labels.includes('Low'))
+  assert.equal(config.data.labels.length, 2)
+  assert.match(config.data.labels[0], /^\d{2}:\d{2}$/)
+  assert.match(config.options.plugins.title.text, /M1/)
+})
+
+test('animatsiya kadri: shamlar count bo‘yicha kesiladi', () => {
+  const candles = Array.from({ length: 60 }, (_, i) => [1733700000 + i * 60, 1, 1.01, 0.99, 1.005])
+  const url = buildFrameChartUrl({ symbol: 'X', side: 'SELL', volume: 1, entry: 1, sl: 1.01, tp: 0.99 }, candles, 25)
+  const config = JSON.parse(new URL(url).searchParams.get('c'))
+  assert.equal(config.data.labels.length, 25)
 })

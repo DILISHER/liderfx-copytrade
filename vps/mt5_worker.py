@@ -426,6 +426,7 @@ def stream_loop():
 
     threading.Thread(target=reader, daemon=True).start()
     emit({"type": "ready", "login": login, "account": summary})
+    candles_cache = {}
     while True:
         positions = mt5.positions_get() or []
         snapshot = [{
@@ -442,9 +443,25 @@ def stream_loop():
             "comment": p.comment,
         } for p in positions]
         info = mt5.account_info()
+        # Vijet grafigi uchun M1 shamlar (har simvol uchun 5 soniyada bir yangilanadi).
+        candles_out = {}
+        stamp = time.time()
+        for symbol in {p.symbol for p in positions}:
+            cached = candles_cache.get(symbol)
+            if not cached or stamp - cached[0] >= 5:
+                try:
+                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 60)
+                    rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in rates] if rates is not None else []
+                except Exception:
+                    rows = cached[1] if cached else []
+                candles_cache[symbol] = (stamp, rows)
+                cached = candles_cache[symbol]
+            if cached and cached[1]:
+                candles_out[symbol] = cached[1]
         emit({
             "type": "positions",
             "positions": snapshot,
+            "candles": candles_out,
             "balance": float(info.balance) if info else None,
             "equity": float(info.equity) if info else None,
         })

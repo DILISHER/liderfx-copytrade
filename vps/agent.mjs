@@ -119,6 +119,7 @@ async function reportPositions(id, state) {
       method: 'POST',
       body: {
         positions: state.positions,
+        candles: state.candles || {},
         balance: Number.isFinite(state.balance) ? state.balance : null,
         equity: Number.isFinite(state.equity) ? state.equity : null,
         profit: Number.isFinite(state.profit) ? state.profit : null,
@@ -662,7 +663,7 @@ function startWorker(account, terminalPath, portable) {
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 
-  const state = { child, account, positions: [], balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
+  const state = { child, account, positions: [], candles: {}, balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
   workers.set(account.id, state)
 
   let buffer = ''
@@ -697,6 +698,7 @@ function startWorker(account, terminalPath, portable) {
           { balance: Number(message.account?.balance) || null, currency: message.account?.currency || null })
       } else if (message.type === 'positions') {
         state.positions = Array.isArray(message.positions) ? message.positions : []
+        if (message.candles && typeof message.candles === 'object') state.candles = message.candles
         if (Number.isFinite(Number(message.balance))) state.balance = Number(message.balance)
         if (Number.isFinite(Number(message.equity))) state.equity = Number(message.equity)
         state.profit = Number.isFinite(state.equity) && Number.isFinite(state.balance)

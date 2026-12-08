@@ -32,7 +32,9 @@
   },
   "dependencies": {
     "@telegram-apps/init-data-node": "^2.0.10",
+    "omggif": "^1.0.10",
     "pg": "^8.23.1",
+    "pngjs": "^7.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

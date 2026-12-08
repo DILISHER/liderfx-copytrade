@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
 import { buildChartUrl, tradeCaption, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { buildAnimatedChartGif } from './chart-gif.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -82,6 +83,7 @@ const sqliteSchema = `
     balance REAL,
     equity REAL,
     profit REAL,
+    candles TEXT,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS mt5_commands (
@@ -141,6 +143,7 @@ const postgresSchema = `
     balance REAL,
     equity REAL,
     profit REAL,
+    candles TEXT,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS mt5_commands (
@@ -189,6 +192,16 @@ async function ensureAccountColumns() {
     if (!existing.has(name)) db.exec(`ALTER TABLE mt5_accounts ADD COLUMN ${name} ${definition}`)
   }
 }
+async function ensurePositionsColumn() {
+  if (pgPool) {
+    await pgPool.query('ALTER TABLE mt5_positions ADD COLUMN IF NOT EXISTS candles TEXT')
+    return
+  }
+  const existing = new Set(db.prepare('PRAGMA table_info(mt5_positions)').all().map((row) => row.name))
+  if (!existing.has('candles')) db.exec('ALTER TABLE mt5_positions ADD COLUMN candles TEXT')
+}
+await ensurePositionsColumn()
+
 await ensureAccountColumns()
 
 const upsertUserSql = `
@@ -448,29 +461,47 @@ function cleanPositions(input) {
   return out
 }
 
-async function setAccountPositions(id, positions, balance, equity, profit) {
+function cleanCandles(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
+  const out = {}
+  for (const [rawSymbol, rowsRaw] of Object.entries(input).slice(0, 20)) {
+    const symbol = String(rawSymbol).slice(0, 32)
+    if (!Array.isArray(rowsRaw)) continue
+    const rows = []
+    for (const row of rowsRaw.slice(-120)) {
+      if (!Array.isArray(row) || row.length < 5) continue
+      const nums = row.slice(0, 5).map(Number)
+      if (!nums.every(Number.isFinite) || !(nums[0] > 0) || nums[2] < nums[3]) continue
+      rows.push(nums)
+    }
+    if (rows.length) out[symbol] = rows
+  }
+  return out
+}
+
+async function setAccountPositions(id, positions, balance, equity, profit, candlesJson = null) {
   const now = new Date().toISOString()
   const json = JSON.stringify(positions)
   if (pgPool) {
     const found = await pgPool.query('SELECT id FROM mt5_accounts WHERE id = $1', [id])
     if (!found.rows.length) return false
     await pgPool.query(
-      `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6)
+      `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, candles, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
        ON CONFLICT(account_id) DO UPDATE SET positions=excluded.positions, balance=excluded.balance,
-         equity=excluded.equity, profit=excluded.profit, updated_at=excluded.updated_at`,
-      [id, json, balance, equity, profit, now],
+         equity=excluded.equity, profit=excluded.profit, candles=excluded.candles, updated_at=excluded.updated_at`,
+      [id, json, balance, equity, profit, candlesJson, now],
     )
     return true
   }
   const exists = db.prepare('SELECT id FROM mt5_accounts WHERE id = ?').get(id)
   if (!exists) return false
   db.prepare(
-    `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, updated_at)
-     VALUES (?,?,?,?,?,?)
+    `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, candles, updated_at)
+     VALUES (?,?,?,?,?,?,?)
      ON CONFLICT(account_id) DO UPDATE SET positions=excluded.positions, balance=excluded.balance,
-       equity=excluded.equity, profit=excluded.profit, updated_at=excluded.updated_at`,
-  ).run(id, json, balance, equity, profit, now)
+       equity=excluded.equity, profit=excluded.profit, candles=excluded.candles, updated_at=excluded.updated_at`,
+  ).run(id, json, balance, equity, profit, candlesJson, now)
   return true
 }
 
@@ -479,13 +510,13 @@ async function getPositionsMap(ids) {
   if (!ids.length) return map
   if (pgPool) {
     const result = await pgPool.query(
-      'SELECT account_id, positions, balance, equity, profit, updated_at FROM mt5_positions WHERE account_id = ANY($1)',
+      'SELECT account_id, positions, balance, equity, profit, candles, updated_at FROM mt5_positions WHERE account_id = ANY($1)',
       [ids],
     )
     for (const row of result.rows) map.set(row.account_id, row)
     return map
   }
-  const stmt = db.prepare('SELECT account_id, positions, balance, equity, profit, updated_at FROM mt5_positions WHERE account_id = ?')
+  const stmt = db.prepare('SELECT account_id, positions, balance, equity, profit, candles, updated_at FROM mt5_positions WHERE account_id = ?')
   for (const id of ids) {
     const row = stmt.get(id)
     if (row) map.set(row.account_id, row)
@@ -694,18 +725,39 @@ async function tgSend(method, payload, timeoutMs = 15000) {
   return data.result
 }
 
-async function sendTradeWidget(account, pos) {
-  const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
-  const caption = tradeCaption({
-    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
-    isCopy: isCopyPosition(pos),
+async function tgSendAnimation(chatId, gifBuffer, caption, keyboard) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const form = new FormData()
+  form.append('chat_id', String(chatId))
+  form.append('caption', caption.slice(0, 1024))
+  form.append('reply_markup', JSON.stringify(keyboard))
+  form.append('animation', new Blob([gifBuffer], { type: 'image/gif' }), 'chart.gif')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendAnimation`, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(30000),
   })
-  const keyboard = tradeKeyboard(account.id, account.role)
-  const photo = buildChartUrl({
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(`Telegram sendAnimation: ${data.description ?? response.status}`)
+  return data.result
+}
+
+async function sendTradeWidget(account, pos, candles) {
+  const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
+  const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     current: pos.price_current, sl: pos.sl, tp: pos.tp,
-  })
+  }
+  const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: isCopyPosition(pos) })
+  const keyboard = tradeKeyboard(account.id, account.role)
+  // Haqiqiy M1 shamlar bo'lsa — qimirlaydigan GIF vijet; bo'lmasa eski statik grafik.
+  if (Array.isArray(candles) && candles.length >= 10) {
+    try {
+      const gif = await buildAnimatedChartGif(trade, candles)
+      try { await tgSendAnimation(account.user_id, gif, caption, keyboard); return } catch (error) { console.error('[bot] animatsiya yuborilmadi:', error.message) }
+    } catch (error) { console.error('[bot] gif tayyorlanmadi:', error.message) }
+  }
+  const photo = buildChartUrl(trade, candles)
   try {
     await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
   } catch {
@@ -713,13 +765,13 @@ async function sendTradeWidget(account, pos) {
   }
 }
 
-async function notifyNewPositions(accountId, positions) {
+async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   if (!BOT_TOKEN || !positions.length) return
   try {
     const account = await getAccountBasic(accountId)
     if (!account) return
     for (const pos of positions) {
-      await sendTradeWidget(account, pos).catch((error) => console.error('[bot] vijdet yuborilmadi:', error.message))
+      await sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => console.error('[bot] vijdet yuborilmadi:', error.message))
     }
   } catch (error) {
     console.error('[bot] notify xato:', error.message)
@@ -1100,6 +1152,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req)
       const positions = cleanPositions(body.positions)
       if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
+      const candles = cleanCandles(body.candles)
+      const candlesJson = JSON.stringify(candles)
       const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
       const previous = await getPositionsMap([agentPositionsMatch[1]])
       const previousRow = previous.get(agentPositionsMatch[1])
@@ -1107,12 +1161,13 @@ const server = http.createServer(async (req, res) => {
       const updated = await setAccountPositions(
         agentPositionsMatch[1], positions,
         numOrNull(body.balance), numOrNull(body.equity), numOrNull(body.profit),
+        candlesJson,
       )
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       // Birinchi yozuv baseline hisoblanadi (eski bitimlarga xabar ketmaydi). Keyingi yangi ticketlar — bot vijdeti.
       if (previousTickets) {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
-        if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh)
+        if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh, candles)
       }
       return send(res, 200, { ok: true, count: positions.length })
     }
