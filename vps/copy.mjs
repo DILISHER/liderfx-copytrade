@@ -14,11 +14,19 @@ export function roundLot(volume, step = 0.01, min = 0.01, max = 5) {
 
 // Follower loti: treyder loti * (follower balansi / treyder balansi).
 // Shu bilan kichik balans kichik lot oladi, proporsiya saqlanadi.
+// lot rejimlari:
+//  proportional - treyder loti * (follower balansi / treyder balansi)
+//  fixed        - har doim bir xil lot (value)
+//  percent      - treyder lotining foizi (value=50 -> yarmi, 100 -> teng)
 export function copyLot(traderVolume, traderBalance, followerBalance, options = {}) {
-  const { step = 0.01, min = 0.01, max = 5, fixedLot = 0, multiplier = 0 } = options
-  if (fixedLot > 0) return roundLot(fixedLot, step, min, max)
+  const { step = 0.01, min = 0.01, max = 5, fixedLot = 0, multiplier = 0, mode = 'proportional', value = 0 } = options
   const base = Number(traderVolume)
+  // Env orqali berilgan eski sozlamalar ustuvor (test va favqulodda holat).
+  if (fixedLot > 0) return roundLot(fixedLot, step, min, max)
   if (Number.isFinite(multiplier) && multiplier > 0) return roundLot(base * multiplier, step, min, max)
+  const amount = Number(value)
+  if (mode === 'fixed' && Number.isFinite(amount) && amount > 0) return roundLot(amount, step, min, max)
+  if (mode === 'percent' && Number.isFinite(amount) && amount > 0) return roundLot(base * (amount / 100), step, min, max)
   const tb = Number(traderBalance)
   const fb = Number(followerBalance)
   if (!Number.isFinite(tb) || tb <= 0 || !Number.isFinite(fb) || fb <= 0) return roundLot(base, step, min, max)

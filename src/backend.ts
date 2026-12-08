@@ -81,6 +81,11 @@ export interface Mt5Account {
   accountType: 'demo' | 'live' | 'prop'
   status: 'pending' | 'deployed' | 'error' | 'stopped'
   statusMessage: string | null
+  lotMode: 'proportional' | 'fixed' | 'percent'
+  lotValue: number
+  maxLot: number
+  balance: number | null
+  currency: string | null
   createdAt: string
   updatedAt: string
 }
@@ -108,6 +113,20 @@ export async function linkMt5Account(input: { login: string; server: string; pas
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisob ulanmadi')
   return data.account as Mt5Account
+}
+
+export async function setMt5AccountSettings(
+  id: string,
+  settings: { lotMode: 'proportional' | 'fixed' | 'percent'; lotValue: number; maxLot: number },
+): Promise<void> {
+  if (!API_BASE) throw new Error('Backend sozlanmagan')
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify(settings),
+  })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Sozlama saqlanmadi')
 }
 
 export async function unlinkMt5Account(id: string): Promise<void> {

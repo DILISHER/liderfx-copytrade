@@ -18,6 +18,13 @@ test('copyLot: balansga proporsional', () => {
   assert.equal(copyLot(0.1, 10000, 2000, { fixedLot: 0.05 }), 0.05)
   // multiplier
   assert.equal(copyLot(0.1, 10000, 2000, { multiplier: 2 }), 0.2)
+  // belgilangan lot
+  assert.equal(copyLot(0.25, 10000, 2000, { mode: 'fixed', value: 0.07 }), 0.07)
+  // treyder lotining foizi
+  assert.equal(copyLot(0.3, 10000, 2000, { mode: 'percent', value: 50 }), 0.15)
+  assert.equal(copyLot(0.3, 10000, 2000, { mode: 'percent', value: 100 }), 0.3)
+  // shaxsiy maksimal lot chegarasi
+  assert.equal(copyLot(0.1, 1000, 100000, { max: 2 }), 2)
 })
 
 test('comment: ticket qaytadi', () => {

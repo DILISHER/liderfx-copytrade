@@ -6,7 +6,7 @@ import { mkdirSync, createReadStream, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
-import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput } from './mt5-accounts.mjs'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -66,6 +66,11 @@ const sqliteSchema = `
     secret TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     status_message TEXT,
+    lot_mode TEXT NOT NULL DEFAULT 'proportional',
+    lot_value REAL NOT NULL DEFAULT 0,
+    max_lot REAL NOT NULL DEFAULT 5,
+    balance REAL,
+    currency TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
@@ -101,6 +106,11 @@ const postgresSchema = `
     secret TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     status_message TEXT,
+    lot_mode TEXT NOT NULL DEFAULT 'proportional',
+    lot_value REAL NOT NULL DEFAULT 0,
+    max_lot REAL NOT NULL DEFAULT 5,
+    balance REAL,
+    currency TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
@@ -119,6 +129,28 @@ if (usePostgres) {
   db = new DatabaseSync(DB_PATH)
   db.exec(sqliteSchema)
 }
+
+// Eski bazaga yangi ustunlarni qo'shamiz (migratsiya).
+async function ensureAccountColumns() {
+  const columns = [
+    ['lot_mode', "TEXT NOT NULL DEFAULT 'proportional'"],
+    ['lot_value', 'REAL NOT NULL DEFAULT 0'],
+    ['max_lot', 'REAL NOT NULL DEFAULT 5'],
+    ['balance', 'REAL'],
+    ['currency', 'TEXT'],
+  ]
+  if (pgPool) {
+    for (const [name, definition] of columns) {
+      await pgPool.query(`ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS ${name} ${definition}`)
+    }
+    return
+  }
+  const existing = new Set(db.prepare('PRAGMA table_info(mt5_accounts)').all().map((row) => row.name))
+  for (const [name, definition] of columns) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE mt5_accounts ADD COLUMN ${name} ${definition}`)
+  }
+}
+await ensureAccountColumns()
 
 const upsertUserSql = `
   INSERT INTO users (id, username, first_name, last_name, photo_url, language_code, updated_at)
@@ -184,7 +216,7 @@ async function putState(userId, key, value) {
   `).run(userId, key, value, now)
 }
 
-const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, created_at, updated_at'
+const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, created_at, updated_at'
 
 function publicAccount(row) {
   return {
@@ -196,6 +228,11 @@ function publicAccount(row) {
     accountType: row.account_type,
     status: row.status,
     statusMessage: row.status_message ?? null,
+    lotMode: row.lot_mode ?? 'proportional',
+    lotValue: Number(row.lot_value ?? 0),
+    maxLot: Number(row.max_lot ?? 5),
+    balance: row.balance == null ? null : Number(row.balance),
+    currency: row.currency ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -252,6 +289,31 @@ async function deleteMt5Account(userId, id) {
   return result.changes > 0
 }
 
+async function getAccountSettings(userId, id) {
+  if (pgPool) {
+    const result = await pgPool.query(
+      'SELECT lot_mode, lot_value, max_lot FROM mt5_accounts WHERE id = $1 AND user_id = $2',
+      [id, userId],
+    )
+    return result.rows[0] ?? null
+  }
+  return db.prepare('SELECT lot_mode, lot_value, max_lot FROM mt5_accounts WHERE id = ? AND user_id = ?').get(id, userId) ?? null
+}
+
+async function setMt5AccountSettings(userId, id, settings) {
+  const now = new Date().toISOString()
+  if (pgPool) {
+    const result = await pgPool.query(
+      'UPDATE mt5_accounts SET lot_mode = $1, lot_value = $2, max_lot = $3, updated_at = $4 WHERE id = $5 AND user_id = $6',
+      [settings.lotMode, settings.lotValue, settings.maxLot, now, id, userId],
+    )
+    return result.rowCount > 0
+  }
+  const result = db.prepare('UPDATE mt5_accounts SET lot_mode = ?, lot_value = ?, max_lot = ?, updated_at = ? WHERE id = ? AND user_id = ?')
+    .run(settings.lotMode, settings.lotValue, settings.maxLot, now, id, userId)
+  return result.changes > 0
+}
+
 async function setMt5AccountRole(userId, id, role) {
   const now = new Date().toISOString()
   if (pgPool) {
@@ -281,21 +343,32 @@ async function listAccountsForAgent() {
       accountType: row.account_type,
       status: row.status,
       statusMessage: row.status_message ?? null,
+      lotMode: row.lot_mode ?? 'proportional',
+      lotValue: Number(row.lot_value ?? 0),
+      maxLot: Number(row.max_lot ?? 5),
+      balance: row.balance == null ? null : Number(row.balance),
+      currency: row.currency ?? null,
       password,
     }
   })
 }
 
-async function setAccountStatus(id, status, message) {
+async function setAccountStatus(id, status, message, balance = null, currency = null) {
   const now = new Date().toISOString()
   if (pgPool) {
     const result = await pgPool.query(
-      'UPDATE mt5_accounts SET status = $1, status_message = $2, updated_at = $3 WHERE id = $4',
-      [status, message ?? null, now, id],
+      `UPDATE mt5_accounts SET status = $1, status_message = $2, updated_at = $3,
+         balance = COALESCE($4, balance), currency = COALESCE($5, currency)
+       WHERE id = $6`,
+      [status, message ?? null, now, balance, currency, id],
     )
     return result.rowCount > 0
   }
-  const result = db.prepare('UPDATE mt5_accounts SET status = ?, status_message = ?, updated_at = ? WHERE id = ?').run(status, message ?? null, now, id)
+  const result = db.prepare(
+    `UPDATE mt5_accounts SET status = ?, status_message = ?, updated_at = ?,
+       balance = COALESCE(?, balance), currency = COALESCE(?, currency)
+     WHERE id = ?`,
+  ).run(status, message ?? null, now, balance, currency, id)
   return result.changes > 0
 }
 
@@ -550,6 +623,57 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Mini App statik fayllari (Render backend o'zi ham sayt bo'lib xizmat qiladi).
+    // Netlify ishlamay qolsa ham telefon ochadigan manzil bo'lib turadi.
+    if ((req.method === 'GET' || req.method === 'HEAD') && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/downloads/')) {
+      const DIST = join(process.cwd(), 'dist')
+      const MIME = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'text/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp',
+        '.ico': 'image/x-icon',
+        '.woff': 'font/woff',
+        '.woff2': 'font/woff2',
+      }
+      const extOf = (value) => {
+        const base = value.split('/').pop() || ''
+        const dot = base.lastIndexOf('.')
+        return dot >= 0 ? base.slice(dot).toLowerCase() : ''
+      }
+      const safeJoin = (relative) => {
+        const full = join(DIST, relative)
+        return full.startsWith(DIST) ? full : null
+      }
+      let file = safeJoin(url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, ''))
+      let known = false
+      if (file) {
+        try { known = statSync(file).isFile() } catch { known = false }
+      }
+      if (!known && !extOf(url.pathname)) {
+        // SPA route: index.html qaytaramiz.
+        file = safeJoin('index.html')
+        known = file ? (() => { try { return statSync(file).isFile() } catch { return false } })() : false
+      }
+      if (known && file) {
+        const info = statSync(file)
+        const ext = extOf(file)
+        res.writeHead(200, {
+          'Content-Type': MIME[ext] || 'application/octet-stream',
+          'Content-Length': info.size,
+          'Cache-Control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
+        })
+        if (req.method === 'HEAD') return res.end()
+        createReadStream(file).pipe(res)
+        return
+      }
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/auth/telegram') {
       if (!BOT_TOKEN) return send(res, 503, { ok: false, error: 'BOT_TOKEN sozlanmagan' })
       if (!SESSION_SECRET) return send(res, 503, { ok: false, error: 'SESSION_SECRET sozlanmagan' })
@@ -620,7 +744,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req)
       const status = String(body.status ?? '')
       if (!['pending', 'deployed', 'error', 'stopped'].includes(status)) return send(res, 400, { ok: false, error: 'status yaroqsiz' })
-      const updated = await setAccountStatus(agentStatusMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 500) : null)
+      const balance = Number.isFinite(Number(body.balance)) ? Number(body.balance) : null
+      const currency = typeof body.currency === 'string' && body.currency ? body.currency.slice(0, 8) : null
+      const updated = await setAccountStatus(agentStatusMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 500) : null, balance, currency)
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       return send(res, 200, { ok: true })
     }
@@ -645,9 +771,27 @@ const server = http.createServer(async (req, res) => {
     const mt5AccountMatch = url.pathname.match(/^\/api\/mt5\/accounts\/([A-Za-z0-9-]+)$/)
     if (req.method === 'PATCH' && mt5AccountMatch) {
       const body = await readJson(req)
-      const role = String(body.role ?? '')
-      if (!['trader', 'copier'].includes(role)) return send(res, 400, { ok: false, error: 'role yaroqsiz' })
-      const updated = await setMt5AccountRole(userId, mt5AccountMatch[1], role)
+      const hasRole = Object.prototype.hasOwnProperty.call(body, 'role')
+      const hasSettings = ['lotMode', 'lotValue', 'maxLot'].some((key) => Object.prototype.hasOwnProperty.call(body, key))
+      if (!hasRole && !hasSettings) return send(res, 400, { ok: false, error: 'O‘zgartirish uchun maydon yo‘q' })
+      let updated = false
+      if (hasRole) {
+        const role = String(body.role ?? '')
+        if (!['trader', 'copier'].includes(role)) return send(res, 400, { ok: false, error: 'role yaroqsiz' })
+        updated = await setMt5AccountRole(userId, mt5AccountMatch[1], role) || updated
+      }
+      if (hasSettings) {
+        const current = await getAccountSettings(userId, mt5AccountMatch[1])
+        if (!current) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        const merged = {
+          lotMode: Object.prototype.hasOwnProperty.call(body, 'lotMode') ? body.lotMode : current.lot_mode,
+          lotValue: Object.prototype.hasOwnProperty.call(body, 'lotValue') ? body.lotValue : current.lot_value,
+          maxLot: Object.prototype.hasOwnProperty.call(body, 'maxLot') ? body.maxLot : current.max_lot,
+        }
+        const checked = validateCopySettings(merged)
+        if (!checked.ok) return send(res, 400, { ok: false, error: checked.error })
+        updated = await setMt5AccountSettings(userId, mt5AccountMatch[1], checked.value) || updated
+      }
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       return send(res, 200, { ok: true })
     }

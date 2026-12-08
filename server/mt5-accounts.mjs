@@ -52,3 +52,26 @@ export function validateAccountInput(body = {}) {
 
   return { ok: true, value: { login, server, password, role, accountType } }
 }
+
+export function validateCopySettings(body = {}) {
+  const lotMode = String(body.lotMode ?? 'proportional').trim().toLowerCase()
+  const lotValue = Number(body.lotValue ?? 0)
+  const maxLot = Number(body.maxLot ?? 5)
+
+  if (!['proportional', 'fixed', 'percent'].includes(lotMode)) {
+    return { ok: false, error: 'lotMode: proportional, fixed yoki percent' }
+  }
+  if (!Number.isFinite(lotValue) || lotValue < 0 || lotValue > 500) {
+    return { ok: false, error: 'lotValue 0-500 oralig‘ida bo‘lishi kerak' }
+  }
+  if (!Number.isFinite(maxLot) || maxLot < 0.01 || maxLot > 1000) {
+    return { ok: false, error: 'maxLot 0.01-1000 oralig‘ida bo‘lishi kerak' }
+  }
+  if (lotMode === 'fixed' && lotValue < 0.01) {
+    return { ok: false, error: 'Belgilangan lot kamida 0.01 bo‘lishi kerak' }
+  }
+  if (lotMode === 'percent' && (lotValue <= 0 || lotValue > 500)) {
+    return { ok: false, error: 'Foiz 1-500 oralig‘ida bo‘lishi kerak' }
+  }
+  return { ok: true, value: { lotMode, lotValue, maxLot } }
+}

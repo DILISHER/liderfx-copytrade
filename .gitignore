@@ -8,3 +8,6 @@ npm-debug.log*
 server/data/
 
 tsconfig.tsbuildinfo
+
+__pycache__/
+*.pyc

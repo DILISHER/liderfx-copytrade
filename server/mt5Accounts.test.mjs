@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput } from './mt5-accounts.mjs'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
 
 const KEY = deriveAccountKey('test-session-secret-0123456789')
 
@@ -37,4 +37,21 @@ test('account input validatsiyasi', () => {
   assert.equal(validateAccountInput({ login: 'abc', server: 'x', password: '1' }).ok, false)
   assert.equal(validateAccountInput({ login: '51234567', server: 'Broker', password: 'secret123', role: 'admin' }).ok, false)
   assert.equal(validateAccountInput({ login: '51234567', server: 'Broker', password: 'secret123', accountType: 'real' }).ok, false)
+})
+
+test('copy sozlamalari validatsiyasi', () => {
+  const proportional = validateCopySettings({ lotMode: 'proportional', lotValue: 0, maxLot: 5 })
+  assert.equal(proportional.ok, true)
+
+  const fixed = validateCopySettings({ lotMode: 'fixed', lotValue: 0.07, maxLot: 2 })
+  assert.equal(fixed.ok, true)
+  assert.equal(fixed.value.lotValue, 0.07)
+
+  const percent = validateCopySettings({ lotMode: 'percent', lotValue: 50, maxLot: 5 })
+  assert.equal(percent.ok, true)
+
+  assert.equal(validateCopySettings({ lotMode: 'fixed', lotValue: 0, maxLot: 5 }).ok, false)
+  assert.equal(validateCopySettings({ lotMode: 'percent', lotValue: 0, maxLot: 5 }).ok, false)
+  assert.equal(validateCopySettings({ lotMode: 'nonsense', lotValue: 1, maxLot: 5 }).ok, false)
+  assert.equal(validateCopySettings({ lotMode: 'fixed', lotValue: 1, maxLot: 0 }).ok, false)
 })

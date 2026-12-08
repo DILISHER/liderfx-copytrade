@@ -48,6 +48,7 @@ server = env("MT5_SERVER")
 terminal = env("MT5_TERMINAL")
 portable = env("MT5_PORTABLE", "1") == "1"
 action = env("WORKER_ACTION", "account")
+stream_ms = max(100, int(env("MT5_STREAM_MS", "300")))
 symbol_wanted = env("MT5_SYMBOL", "EURUSD")
 lot = float(env("MT5_LOT", "0.01"))
 
@@ -332,9 +333,15 @@ def stream_loop():
             "magic": p.magic,
             "comment": p.comment,
         } for p in positions]
-        emit({"type": "positions", "positions": snapshot})
+        info = mt5.account_info()
+        emit({
+            "type": "positions",
+            "positions": snapshot,
+            "balance": float(info.balance) if info else None,
+            "equity": float(info.equity) if info else None,
+        })
 
-        deadline = time.time() + 1.0
+        deadline = time.time() + (stream_ms / 1000.0)
         while True:
             remaining = deadline - time.time()
             if remaining <= 0:

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
+import { CopySettings } from './CopySettings'
 import { getBackendSession, linkMt5Account, listMt5Accounts, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
@@ -155,23 +156,36 @@ export function Mt5AccountLink() {
           ) : (
             <div>
               {accounts.map((account) => (
-                <div className="mt5-account" key={account.id}>
-                  <div>
-                    <div className="mt5-account-title">
-                      {account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType.toUpperCase()}
-                      <span className={`mt5-status ${STATUS_CLASS[account.status]}`}>{STATUS_LABEL[account.status]}</span>
+                <div className="mt5-account-block" key={account.id}>
+                  <div className="mt5-account">
+                    <div>
+                      <div className="mt5-account-title">
+                        {account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType.toUpperCase()}
+                        <span className={`mt5-status ${STATUS_CLASS[account.status]}`}>{STATUS_LABEL[account.status]}</span>
+                      </div>
+                      <small>{account.loginMasked} · {account.server}</small>
+                      {account.balance != null && (
+                        <small>Balans: {Number(account.balance).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} {account.currency || ''}</small>
+                      )}
+                      {account.statusMessage && <small>{account.statusMessage}</small>}
                     </div>
-                    <small>{account.loginMasked} · {account.server}</small>
-                    {account.statusMessage && <small>{account.statusMessage}</small>}
+                    <div className="mt5-account-actions">
+                      <button className="btn-outline" type="button" disabled={busy} onClick={() => changeRole(account)}>
+                        <Icon name="copy" size={13} /> {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
+                      </button>
+                      <button className="btn-outline" type="button" disabled={busy} onClick={() => remove(account.id)}>
+                        <Icon name="close" size={13} /> O‘chirish
+                      </button>
+                    </div>
                   </div>
-                  <div className="mt5-account-actions">
-                    <button className="btn-outline" type="button" disabled={busy} onClick={() => changeRole(account)}>
-                      <Icon name="copy" size={13} /> {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
-                    </button>
-                    <button className="btn-outline" type="button" disabled={busy} onClick={() => remove(account.id)}>
-                      <Icon name="close" size={13} /> O‘chirish
-                    </button>
-                  </div>
+                  {account.role === 'copier' && (
+                    <CopySettings
+                      key={`${account.id}-${account.lotMode}-${account.lotValue}-${account.maxLot}`}
+                      account={account}
+                      traderBalance={accounts.find((item) => item.role === 'trader')?.balance ?? null}
+                      onSaved={refresh}
+                    />
+                  )}
                 </div>
               ))}
               {!accounts.some((account) => account.role === 'trader') && (

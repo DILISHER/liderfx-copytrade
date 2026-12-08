@@ -102,11 +102,11 @@ async function api(pathname, options = {}) {
   return data
 }
 
-async function reportStatus(id, status, message) {
+async function reportStatus(id, status, message, extra = {}) {
   try {
     await api(`/api/agent/accounts/${encodeURIComponent(id)}/status`, {
       method: 'POST',
-      body: { status, message },
+      body: { status, message, ...extra },
     })
   } catch (error) {
     log(`  status yuborilmadi (${status}):`, error.message)
@@ -420,7 +420,9 @@ async function sync() {
       const check = await verifyAccount(account, terminalPath, useSingle ? '0' : '1')
       if (check && check.ok) {
         const info = check.account || {}
-        await reportStatus(account.id, 'deployed', `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`)
+        await reportStatus(account.id, 'deployed',
+          `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`,
+          { balance: Number(info.balance) || null, currency: info.currency || null })
         log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
         startWorker(account, terminalPath, useSingle ? '0' : '1')
       } else {
@@ -669,9 +671,14 @@ function startWorker(account, terminalPath, portable) {
         tradeFlagRestarts = 0
         state.ready = true
         state.balance = Number(message.account?.balance) || 0
+        state.currency = message.account?.currency || ''
         log(`  ${account.login}: copy engine tayyor (${message.account?.currency} ${message.account?.balance})`)
+        reportStatus(account.id, 'deployed',
+          `MT5 ulandi · ${account.login} · ${message.account?.currency || ''} ${Math.round(Number(message.account?.balance) || 0)}`,
+          { balance: Number(message.account?.balance) || null, currency: message.account?.currency || null })
       } else if (message.type === 'positions') {
         state.positions = Array.isArray(message.positions) ? message.positions : []
+        if (Number.isFinite(Number(message.balance))) state.balance = Number(message.balance)
       } else if (message.type === 'result') {
         const key = sent.get(message.id)
         if (key) sent.delete(message.id)
@@ -721,7 +728,7 @@ function shouldSend(key) {
     }
   }
   const last = pending.get(key) || 0
-  if (Date.now() - last < 6000) return false
+  if (Date.now() - last < 3000) return false
   pending.set(key, Date.now())
   return true
 }
@@ -748,10 +755,16 @@ function copyTick() {
     }
     for (const copier of copiers) {
       if (copier.account.accountType !== 'demo' && !ALLOW_LIVE) continue
+      const lot = {
+        ...COPY_LOT,
+        max: Number(copier.account.maxLot) > 0 ? Number(copier.account.maxLot) : COPY_LOT.max,
+        mode: copier.account.lotMode || 'proportional',
+        value: Number(copier.account.lotValue) || 0,
+      }
       const actions = planActions(trader.positions, copier.positions, {
         traderBalance: trader.balance,
         followerBalance: copier.balance,
-        lot: COPY_LOT,
+        lot,
       })
       for (const action of actions) {
         const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
@@ -831,7 +844,7 @@ async function main() {
   process.on('SIGINT', () => stop('SIGINT'))
   process.on('SIGTERM', () => stop('SIGTERM'))
 
-  const copyTimer = setInterval(copyTick, 1000)
+  const copyTimer = setInterval(copyTick, Number(process.env.MT5_COPY_INTERVAL_MS || 300))
   if (typeof copyTimer.unref === 'function') copyTimer.unref()
 
   do {
