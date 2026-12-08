@@ -180,7 +180,7 @@ export function Mt5AccountLink() {
                   </div>
                   {account.role === 'copier' && (
                     <CopySettings
-                      key={`${account.id}-${account.lotMode}-${account.lotValue}-${account.maxLot}`}
+                      key={account.id}
                       account={account}
                       traderBalance={accounts.find((item) => item.role === 'trader')?.balance ?? null}
                       onSaved={refresh}
