@@ -1,0 +1,110 @@
+// Treyder pozitsiyalarini followerda takrorlash qoidalari.
+// Bu fayl MT5 ga bog'lanmaydi: faqat hisob-kitob va qaror. Shu sabab testlanadi.
+
+export const COPY_MAGIC = 770077
+export const COMMENT_PREFIX = 'LF:'
+
+export function roundLot(volume, step = 0.01, min = 0.01, max = 5) {
+  const value = Number(volume)
+  if (!Number.isFinite(value) || value <= 0) return min
+  const steps = Math.round(value / step)
+  const rounded = steps * step
+  return Math.min(max, Math.max(min, Number(rounded.toFixed(2))))
+}
+
+// Follower loti: treyder loti * (follower balansi / treyder balansi).
+// Shu bilan kichik balans kichik lot oladi, proporsiya saqlanadi.
+export function copyLot(traderVolume, traderBalance, followerBalance, options = {}) {
+  const { step = 0.01, min = 0.01, max = 5, fixedLot = 0, multiplier = 0 } = options
+  if (fixedLot > 0) return roundLot(fixedLot, step, min, max)
+  const base = Number(traderVolume)
+  if (Number.isFinite(multiplier) && multiplier > 0) return roundLot(base * multiplier, step, min, max)
+  const tb = Number(traderBalance)
+  const fb = Number(followerBalance)
+  if (!Number.isFinite(tb) || tb <= 0 || !Number.isFinite(fb) || fb <= 0) return roundLot(base, step, min, max)
+  return roundLot(base * (fb / tb), step, min, max)
+}
+
+export function commentFor(traderTicket) {
+  return `${COMMENT_PREFIX}${traderTicket}`
+}
+
+export function traderTicketFromComment(comment) {
+  if (typeof comment !== 'string' || !comment.startsWith(COMMENT_PREFIX)) return null
+  const ticket = Number(comment.slice(COMMENT_PREFIX.length))
+  return Number.isFinite(ticket) && ticket > 0 ? ticket : null
+}
+
+function priceChanged(a, b) {
+  return Math.abs(Number(a || 0) - Number(b || 0)) > 1e-8
+}
+
+// planActions: sof funksiya.
+// traderPositions  - treyder terminalidagi ochiq pozitsiyalar
+// followerPositions - follower terminalidagi ochiq pozitsiyalar
+// ctx: { traderBalance, followerBalance, lot: {step,min,max,fixedLot,multiplier}, allowLive }
+export function planActions(traderPositions, followerPositions, ctx = {}) {
+  const actions = []
+  const trader = Array.isArray(traderPositions) ? traderPositions : []
+  const follower = Array.isArray(followerPositions) ? followerPositions : []
+
+  const followerByTicket = new Map()
+  for (const position of follower) {
+    const ticket = traderTicketFromComment(position.comment)
+    if (ticket) followerByTicket.set(ticket, position)
+  }
+
+  const traderTickets = new Set()
+  for (const position of trader) {
+    // O'zimiz ochgan nusxalarni qayta ko'chirmaymiz (aylanma bo'lmasin).
+    if (Number(position.magic) === COPY_MAGIC) continue
+    const ticket = Number(position.ticket)
+    if (!Number.isFinite(ticket)) continue
+    traderTickets.add(ticket)
+
+    const existing = followerByTicket.get(ticket)
+    if (!existing) {
+      actions.push({
+        type: 'open',
+        traderTicket: ticket,
+        symbol: position.symbol,
+        side: Number(position.type) === 0 ? 'buy' : 'sell',
+        volume: copyLot(position.volume, ctx.traderBalance, ctx.followerBalance, ctx.lot || {}),
+        traderVolume: Number(position.volume),
+        sl: Number(position.sl) || 0,
+        tp: Number(position.tp) || 0,
+        comment: commentFor(ticket),
+      })
+      continue
+    }
+
+    const targetSl = Number(position.sl) || 0
+    const targetTp = Number(position.tp) || 0
+    if (priceChanged(existing.sl, targetSl) || priceChanged(existing.tp, targetTp)) {
+      actions.push({
+        type: 'modify',
+        traderTicket: ticket,
+        followerTicket: Number(existing.ticket),
+        symbol: existing.symbol,
+        sl: targetSl,
+        tp: targetTp,
+      })
+    }
+  }
+
+  for (const position of follower) {
+    const ticket = traderTicketFromComment(position.comment)
+    if (!ticket) continue
+    if (!traderTickets.has(ticket)) {
+      actions.push({
+        type: 'close',
+        traderTicket: ticket,
+        followerTicket: Number(position.ticket),
+        symbol: position.symbol,
+        volume: Number(position.volume),
+      })
+    }
+  }
+
+  return actions
+}

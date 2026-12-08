@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { planActions, COPY_MAGIC } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -41,6 +42,17 @@ const TERMINAL = process.env.MT5_TERMINAL || ''
 const POLL_MS = Number(process.env.LIDERFX_POLL_MS || 15000)
 const KEEP_ALIVE = process.env.LIDERFX_KEEP_ALIVE !== '0'
 const SINGLE = process.env.MT5_SINGLE === '1'
+const COPY_ENABLED = process.env.MT5_COPY_ENABLED !== '0'
+const COPY_DRY = process.env.MT5_COPY_DRYRUN === '1'
+const ALLOW_LIVE = process.env.MT5_ALLOW_LIVE === '1'
+const PAUSE_FILE = path.join(path.dirname(envFile), 'PAUSE')
+const COPY_LOT = {
+  step: Number(process.env.MT5_COPY_STEP || 0.01),
+  min: Number(process.env.MT5_COPY_MIN || 0.01),
+  max: Number(process.env.MT5_COPY_MAX || 5),
+  fixedLot: Number(process.env.MT5_COPY_FIXED_LOT || 0),
+  multiplier: Number(process.env.MT5_COPY_MULT || 0),
+}
 const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
   path.join(process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir(), 'LiderFX', 'terminals')
 
@@ -187,7 +199,7 @@ async function sync() {
   log(`backend: ${accounts.length} ta hisob`)
 
   const seen = new Set()
-  for (const account of accounts) {
+  for (const [index, account] of accounts.entries()) {
     seen.add(account.id)
     if (!account.password) {
       log(`  ${account.login}: parol ochilmadi, o‘tkazib yuborildi`)
@@ -195,6 +207,10 @@ async function sync() {
       continue
     }
     if (running.has(account.id)) {
+      if (!workers.has(account.id) && account.status === 'deployed') {
+        const workerTerminal = index === 0 ? TERMINAL : terminalExe(path.join(TERMINALS_DIR, account.id))
+        startWorker(account, workerTerminal, index === 0 ? '0' : '1')
+      }
       log(`  ${account.login}: allaqachon ishlayapti`)
       continue
     }
@@ -204,7 +220,7 @@ async function sync() {
     lastAttempt.set(account.id, Date.now())
     log(`  ${account.login} (${account.role}, ${account.accountType}): ishga tushirilmoqda`)
     try {
-      const useSingle = SINGLE && accounts.length === 1 && Boolean(TERMINAL)
+      const useSingle = index === 0 && Boolean(TERMINAL)
       let terminalPath = ''
       let handle = null
 
@@ -227,6 +243,7 @@ async function sync() {
         const info = check.account || {}
         await reportStatus(account.id, 'deployed', `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`)
         log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
+        startWorker(account, terminalPath, useSingle ? '0' : '1')
       } else {
         const message = check ? check.error || 'terminal tasdiqlanmadi' : 'Python yo‘q, tasdiqlash o‘tkazib yuborildi'
         await reportStatus(account.id, check ? 'error' : 'deployed', `MT5: ${message}`)
@@ -236,6 +253,13 @@ async function sync() {
       log(`  ${account.login}: xato —`, error.message)
       await reportStatus(account.id, 'error', error.message.slice(0, 300))
     }
+  }
+
+  for (const [id, state] of workers) {
+    if (seen.has(id)) continue
+    log(`  hisob o‘chirilgan, copy engine yopilmoqda: ${state.account.login}`)
+    try { state.child?.kill() } catch {}
+    workers.delete(id)
   }
 
   // Telefonda o'chirilgan hisoblarning terminalini yopamiz.
@@ -379,6 +403,142 @@ async function verifyAccount(account, terminalPath, portable = '1') {
   return last || { ok: false, error: 'terminal tasdiqlanmadi' }
 }
 
+
+// ---- Copy engine: har bir hisob uchun doimiy Python worker ----
+const workers = new Map() // accountId -> { child, account, positions, balance, ready }
+const pending = new Map() // "accountId:key" -> timestamp
+const failures = new Map() // key -> ketma-ket xatolar soni
+const sent = new Map() // command id -> key
+
+function startWorker(account, terminalPath, portable) {
+  if (workers.has(account.id)) return workers.get(account.id)
+  const python = findPython()
+  if (!python) {
+    log(`  ${account.login}: Python yo‘q, copy engine o‘chirilgan`)
+    return null
+  }
+  const child = spawn(python, ['-u', path.join(process.cwd(), 'vps', 'mt5_worker.py')], {
+    env: {
+      ...process.env,
+      MT5_LOGIN: String(account.login),
+      MT5_PASSWORD: account.password || '',
+      MT5_SERVER: account.server,
+      MT5_TERMINAL: terminalPath || '',
+      MT5_PORTABLE: portable,
+      WORKER_ACTION: 'stream',
+    },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+
+  const state = { child, account, positions: [], balance: 0, ready: false }
+  workers.set(account.id, state)
+
+  let buffer = ''
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk
+    let index
+    while ((index = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, index).trim()
+      buffer = buffer.slice(index + 1)
+      if (!line) continue
+      let message
+      try { message = JSON.parse(line) } catch { continue }
+      if (message.type === 'ready') {
+        state.ready = true
+        state.balance = Number(message.account?.balance) || 0
+        log(`  ${account.login}: copy engine tayyor (${message.account?.currency} ${message.account?.balance})`)
+      } else if (message.type === 'positions') {
+        state.positions = Array.isArray(message.positions) ? message.positions : []
+      } else if (message.type === 'result') {
+        const key = sent.get(message.id)
+        if (key) sent.delete(message.id)
+        if (!message.ok) {
+          log(`  ${account.login}: amal xatosi — ${message.error || message.comment} (${message.retcode ?? ''})`)
+          if (key) {
+            const count = (failures.get(key) || 0) + 1
+            failures.set(key, count)
+            if (count === 3) log(`  ${account.login}: ${key} — 3 marta xato, takrorlash to‘xtatildi`)
+          }
+        } else if (key) {
+          failures.delete(key)
+        }
+      }
+    }
+  })
+  child.stderr.on('data', (chunk) => {
+    const text = String(chunk).trim()
+    if (text) log(`  ${account.login}: worker — ${text.slice(0, 200)}`)
+  })
+  child.on('exit', (code) => {
+    log(`  ${account.login}: copy engine to‘xtadi (kod ${code})`)
+    workers.delete(account.id)
+  })
+  return state
+}
+
+function sendCommand(accountId, command, key) {
+  const state = workers.get(accountId)
+  if (!state?.child?.stdin?.writable) return false
+  command.id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  if (key) sent.set(command.id, key)
+  state.child.stdin.write(JSON.stringify(command) + '\n')
+  return true
+}
+
+function shouldSend(key) {
+  if ((failures.get(key) || 0) >= 3) return false
+  const last = pending.get(key) || 0
+  if (Date.now() - last < 6000) return false
+  pending.set(key, Date.now())
+  return true
+}
+
+function copyTick() {
+  if (!COPY_ENABLED) return
+  if (fs.existsSync(PAUSE_FILE)) return
+  const accounts = [...workers.values()].filter((state) => state.ready)
+  const traders = accounts.filter((state) => state.account.role === 'trader')
+  const copiers = accounts.filter((state) => state.account.role === 'copier')
+  if (!traders.length || !copiers.length) return
+
+  for (const trader of traders) {
+    if (trader.account.accountType !== 'demo' && !ALLOW_LIVE) {
+      log('Live hisob: MT5_ALLOW_LIVE=1 bo‘lmaguncha ko‘chirilmaydi')
+      continue
+    }
+    for (const copier of copiers) {
+      if (copier.account.accountType !== 'demo' && !ALLOW_LIVE) continue
+      const actions = planActions(trader.positions, copier.positions, {
+        traderBalance: trader.balance,
+        followerBalance: copier.balance,
+        lot: COPY_LOT,
+      })
+      for (const action of actions) {
+        const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
+        if (!shouldSend(key)) continue
+        const label = `${action.type} ${action.symbol} ${action.traderTicket}`
+        if (COPY_DRY) {
+          log(`  [copy dry] ${label} -> ${copier.account.login}`)
+          continue
+        }
+        if (action.type === 'open') {
+          sendCommand(copier.account.id, {
+            cmd: 'open', symbol: action.symbol, side: action.side, volume: action.volume,
+            sl: action.sl, tp: action.tp, comment: action.comment,
+          }, key)
+          log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
+        } else if (action.type === 'modify') {
+          sendCommand(copier.account.id, { cmd: 'modify', ticket: action.followerTicket, sl: action.sl, tp: action.tp }, key)
+          log(`  [copy] modify SL/TP ${label} -> ${copier.account.login}`)
+        } else if (action.type === 'close') {
+          sendCommand(copier.account.id, { cmd: 'close', ticket: action.followerTicket }, key)
+          log(`  [copy] close ${label} -> ${copier.account.login}`)
+        }
+      }
+    }
+  }
+}
+
 async function main() {
   if (!TOKEN) {
     console.error('MT5_AGENT_TOKEN yo‘q. Render env dagi token bilan bir xil bo‘lishi kerak.')
@@ -415,11 +575,17 @@ async function main() {
     for (const [, handle] of running) {
       try { handle.child?.kill() } catch {}
     }
+    for (const [, state] of workers) {
+      try { state.child?.kill() } catch {}
+    }
     releaseLock()
     process.exit(0)
   }
   process.on('SIGINT', () => stop('SIGINT'))
   process.on('SIGTERM', () => stop('SIGTERM'))
+
+  const copyTimer = setInterval(copyTick, 1000)
+  if (typeof copyTimer.unref === 'function') copyTimer.unref()
 
   do {
     try {

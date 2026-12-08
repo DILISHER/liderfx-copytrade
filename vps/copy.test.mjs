@@ -1,0 +1,77 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, COPY_MAGIC } from './copy.mjs'
+
+test('roundLot: qadam va chegaralar', () => {
+  assert.equal(roundLot(0.014), 0.01)
+  assert.equal(roundLot(0.016), 0.02)
+  assert.equal(roundLot(0), 0.01)
+  assert.equal(roundLot(99, 0.01, 0.01, 5), 5)
+})
+
+test('copyLot: balansga proporsional', () => {
+  // treyder 10 000, follower 2 000 -> 0.10 * 0.2 = 0.02
+  assert.equal(copyLot(0.1, 10000, 2000), 0.02)
+  // follower katta -> 0.10 * 2 = 0.20
+  assert.equal(copyLot(0.1, 10000, 20000), 0.2)
+  // fixedLot ustuvor
+  assert.equal(copyLot(0.1, 10000, 2000, { fixedLot: 0.05 }), 0.05)
+  // multiplier
+  assert.equal(copyLot(0.1, 10000, 2000, { multiplier: 2 }), 0.2)
+})
+
+test('comment: ticket qaytadi', () => {
+  assert.equal(commentFor(123456), 'LF:123456')
+  assert.equal(traderTicketFromComment('LF:123456'), 123456)
+  assert.equal(traderTicketFromComment('boshqa'), null)
+  assert.equal(traderTicketFromComment(''), null)
+})
+
+const traderPos = (ticket, over = {}) => ({
+  ticket, symbol: 'EURUSD', type: 0, volume: 0.1, price_open: 1.1,
+  sl: 1.09, tp: 1.12, magic: 0, comment: '', ...over,
+})
+
+test('planActions: yangi pozitsiya -> open', () => {
+  const actions = planActions([traderPos(1001)], [], { traderBalance: 10000, followerBalance: 5000 })
+  assert.equal(actions.length, 1)
+  assert.equal(actions[0].type, 'open')
+  assert.equal(actions[0].volume, 0.05)
+  assert.equal(actions[0].comment, 'LF:1001')
+})
+
+test('planActions: mavjud nusxa -> takror open yoq', () => {
+  const follower = [{ ticket: 9001, symbol: 'EURUSD', comment: 'LF:1001', sl: 1.09, tp: 1.12 }]
+  const actions = planActions([traderPos(1001)], follower, {})
+  assert.equal(actions.length, 0)
+})
+
+test('planActions: SL/TP ozgardi -> modify', () => {
+  const follower = [{ ticket: 9001, symbol: 'EURUSD', comment: 'LF:1001', sl: 1.09, tp: 1.12 }]
+  const actions = planActions([traderPos(1001, { sl: 1.085, tp: 1.15 })], follower, {})
+  assert.equal(actions.length, 1)
+  assert.equal(actions[0].type, 'modify')
+  assert.equal(actions[0].sl, 1.085)
+  assert.equal(actions[0].tp, 1.15)
+})
+
+test('planActions: treyder yopdi -> close', () => {
+  const follower = [{ ticket: 9001, symbol: 'EURUSD', comment: 'LF:1001', sl: 1.09, tp: 1.12 }]
+  const actions = planActions([], follower, {})
+  assert.equal(actions.length, 1)
+  assert.equal(actions[0].type, 'close')
+  assert.equal(actions[0].followerTicket, 9001)
+})
+
+test('planActions: oz magicli pozitsiya kopyalanmaydi', () => {
+  const actions = planActions([traderPos(1001, { magic: COPY_MAGIC })], [], {})
+  assert.equal(actions.length, 0)
+})
+
+test('planActions: ikki treyder pozitsiyasi', () => {
+  const positions = [traderPos(1), traderPos(2, { symbol: 'XAUUSD', type: 1 })]
+  const actions = planActions(positions, [], { traderBalance: 1000, followerBalance: 1000 })
+  assert.equal(actions.length, 2)
+  assert.equal(actions[0].volume, 0.1)
+  assert.equal(actions[1].side, 'sell')
+})

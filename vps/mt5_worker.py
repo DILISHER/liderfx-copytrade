@@ -16,6 +16,9 @@ Chiqish: har qator - bitta JSON.
 import json
 import os
 import sys
+import time
+import queue
+import threading
 
 MAGIC = 770077
 
@@ -109,6 +112,206 @@ emit({"ok": True, "stage": "account", "account": summary})
 if action in ("account", "check"):
     mt5.shutdown()
     sys.exit(0)
+
+
+def resolve_symbol(name):
+    if mt5.symbol_info(name) is not None:
+        return name
+    wanted = str(name).upper()
+    candidates = [s.name for s in (mt5.symbols_get() or []) if wanted in s.name.upper()]
+    if not candidates:
+        return None
+    candidates.sort(key=len)
+    return candidates[0]
+
+
+def filling_for(symbol):
+    si = mt5.symbol_info(symbol)
+    if si is None:
+        return mt5.ORDER_FILLING_IOC
+    if si.filling_mode & 2:
+        return mt5.ORDER_FILLING_IOC
+    if si.filling_mode & 1:
+        return mt5.ORDER_FILLING_FOK
+    return mt5.ORDER_FILLING_RETURN
+
+
+def send_result(command_id, payload):
+    emit({"type": "result", "id": command_id, **payload})
+
+
+def do_open(command_id, command):
+    symbol = resolve_symbol(command.get("symbol", ""))
+    if not symbol:
+        send_result(command_id, {"ok": False, "error": f"symbol topilmadi: {command.get('symbol')}"})
+        return
+    mt5.symbol_select(symbol, True)
+    tick = mt5.symbol_info_tick(symbol)
+    if tick is None:
+        send_result(command_id, {"ok": False, "error": f"tick yoq: {symbol}"})
+        return
+    side = str(command.get("side", "buy")).lower()
+    request = {
+        "action": mt5.TRADE_ACTION_DEAL,
+        "symbol": symbol,
+        "volume": float(command.get("volume", 0.01)),
+        "type": mt5.ORDER_TYPE_BUY if side == "buy" else mt5.ORDER_TYPE_SELL,
+        "price": tick.ask if side == "buy" else tick.bid,
+        "deviation": 30,
+        "magic": MAGIC,
+        "comment": str(command.get("comment", "LiderFX"))[:31],
+        "type_time": mt5.ORDER_TIME_GTC,
+        "type_filling": filling_for(symbol),
+    }
+    if float(command.get("sl") or 0) > 0:
+        request["sl"] = float(command["sl"])
+    if float(command.get("tp") or 0) > 0:
+        request["tp"] = float(command["tp"])
+    result = mt5.order_send(request)
+    if result is None:
+        send_result(command_id, {"ok": False, "error": f"order_send None: {mt5.last_error()}"})
+        return
+    ok = result.retcode == mt5.TRADE_RETCODE_DONE
+    send_result(command_id, {
+        "ok": ok,
+        "ticket": result.order,
+        "price": result.price,
+        "retcode": result.retcode,
+        "comment": result.comment,
+        "volume": request["volume"],
+        "symbol": symbol,
+    })
+
+
+def do_close(command_id, command):
+    ticket = int(command.get("ticket", 0))
+    positions = mt5.positions_get(ticket=ticket) or []
+    if not positions:
+        send_result(command_id, {"ok": True, "note": "position allaqachon yopilgan"})
+        return
+    position = positions[0]
+    tick = mt5.symbol_info_tick(position.symbol)
+    if tick is None:
+        send_result(command_id, {"ok": False, "error": f"tick yoq: {position.symbol}"})
+        return
+    is_buy = position.type == mt5.POSITION_TYPE_BUY
+    request = {
+        "action": mt5.TRADE_ACTION_DEAL,
+        "symbol": position.symbol,
+        "volume": position.volume,
+        "type": mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY,
+        "position": position.ticket,
+        "price": tick.bid if is_buy else tick.ask,
+        "deviation": 30,
+        "magic": MAGIC,
+        "comment": "LiderFX close",
+        "type_time": mt5.ORDER_TIME_GTC,
+        "type_filling": filling_for(position.symbol),
+    }
+    result = mt5.order_send(request)
+    if result is None:
+        send_result(command_id, {"ok": False, "error": f"order_send None: {mt5.last_error()}"})
+        return
+    send_result(command_id, {
+        "ok": result.retcode == mt5.TRADE_RETCODE_DONE,
+        "retcode": result.retcode,
+        "comment": result.comment,
+        "ticket": position.ticket,
+    })
+
+
+def do_modify(command_id, command):
+    ticket = int(command.get("ticket", 0))
+    positions = mt5.positions_get(ticket=ticket) or []
+    if not positions:
+        send_result(command_id, {"ok": False, "error": "position topilmadi"})
+        return
+    position = positions[0]
+    request = {
+        "action": mt5.TRADE_ACTION_SLTP,
+        "symbol": position.symbol,
+        "position": position.ticket,
+        "sl": float(command.get("sl") or 0),
+        "tp": float(command.get("tp") or 0),
+    }
+    result = mt5.order_send(request)
+    if result is None:
+        send_result(command_id, {"ok": False, "error": f"order_send None: {mt5.last_error()}"})
+        return
+    send_result(command_id, {
+        "ok": result.retcode == mt5.TRADE_RETCODE_DONE,
+        "retcode": result.retcode,
+        "comment": result.comment,
+        "ticket": position.ticket,
+    })
+
+
+def handle_command(line):
+    try:
+        command = json.loads(line)
+    except Exception:
+        return
+    command_id = command.get("id")
+    kind = command.get("cmd")
+    try:
+        if kind == "open":
+            do_open(command_id, command)
+        elif kind == "close":
+            do_close(command_id, command)
+        elif kind == "modify":
+            do_modify(command_id, command)
+        elif kind == "ping":
+            send_result(command_id, {"ok": True})
+        else:
+            send_result(command_id, {"ok": False, "error": f"nomalum cmd: {kind}"})
+    except Exception as exc:  # noqa: BLE001
+        send_result(command_id, {"ok": False, "error": str(exc)})
+
+
+def stream_loop():
+    inbox = queue.Queue()
+
+    def reader():
+        for line in sys.stdin:
+            line = line.strip()
+            if line:
+                inbox.put(line)
+
+    threading.Thread(target=reader, daemon=True).start()
+    emit({"type": "ready", "login": login, "account": summary})
+    while True:
+        positions = mt5.positions_get() or []
+        snapshot = [{
+            "ticket": p.ticket,
+            "symbol": p.symbol,
+            "type": 0 if p.type == mt5.POSITION_TYPE_BUY else 1,
+            "volume": p.volume,
+            "price_open": p.price_open,
+            "sl": p.sl,
+            "tp": p.tp,
+            "profit": p.profit,
+            "magic": p.magic,
+            "comment": p.comment,
+        } for p in positions]
+        emit({"type": "positions", "positions": snapshot})
+
+        deadline = time.time() + 1.0
+        while True:
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                break
+            try:
+                line = inbox.get(timeout=remaining)
+            except queue.Empty:
+                break
+            handle_command(line)
+
+
+if action == "stream":
+    try:
+        stream_loop()
+    finally:
+        mt5.shutdown()
 
 # --- symbol topish (broker suffix qo'shishi mumkin: EURUSD.a) ---
 symbol = symbol_wanted

@@ -96,3 +96,22 @@ Test: `npm run smoke:agent` (11 tekshiruv, dry-run).
 ## Hozirgi holat
 
 Hisob ulash va shifrlash **ishlaydi** (`smoke:mt5:accounts`). PC agent ham ishlaydi (`smoke:agent`): hisobni olib terminal ochadi. EA `OrderSend` hali yozilmagan, shuning uchun hozir order ochilmaydi.
+
+## Copy engine (treyder -> follower)
+
+Agent har bir hisob uchun doimiy Python worker ochadi (`vps/mt5_worker.py`,
+`WORKER_ACTION=stream`). Worker har soniyada pozitsiyalarni yuboradi, agent esa
+`vps/copy.mjs` qoidalari bilan farqni hisoblab followerga buyruq beradi.
+
+- Lot: `treyder loti x (follower balansi / treyder balansi)`, 0.01–5 qadam 0.01.
+  Boshqa rejimlar: `MT5_COPY_FIXED_LOT`, `MT5_COPY_MULT`.
+- Har bir nusxaga `LF:<treyder ticket>` comment yoziladi — shu bilan qayta
+  ochilish va dublikat oldini olinadi (holat faylsiz, stateless).
+- SL/TP o'zgarishi `TRADE_ACTION_SLTP` bilan ko'chadi.
+- Treyder pozitsiyasi yopilsa, follower pozitsiyasi ham yopiladi.
+- `magic = 770077` bo'lgan pozitsiyalar qayta ko'chirilmaydi (aylanma yo'q).
+- Xato 3 marta takrorlansa, o'sha amal to'xtatiladi.
+- Demo-only: live hisob uchun `MT5_ALLOW_LIVE=1` shart.
+- Kill switch: `%LOCALAPPDATA%\LiderFX\PAUSE` fayli yoki `MT5_COPY_ENABLED=0`.
+
+Testlar: `npm run test:backend` (lot, diff, close, modify — 17 tekshiruv).

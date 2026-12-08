@@ -17,6 +17,7 @@ const files = [
   ['windows/7-PYTHON.bat', 'windows/7-PYTHON.bat'],
   ['windows/8-TEST-ORDER.bat', 'windows/8-TEST-ORDER.bat'],
   ['vps/mt5_worker.py', 'vps/mt5_worker.py'],
+  ['vps/copy.mjs', 'vps/copy.mjs'],
   ['scripts/install-python.ps1', 'scripts/install-python.ps1'],
   ['windows/start-relay.bat', 'windows/4-RELAY.bat'],
   ['windows/setup-ea.bat', 'windows/5-EA.bat'],
@@ -59,6 +60,16 @@ Telefon o'zgarmaydi: treyder ham, copier ham faqat Mini App.
    - Rol, Demo, login, server, parol.
    - 15 soniya ichida holat "Ishlayapti".
    - Kompyuterda shu hisob uchun alohida MT5 oynasi ochiladi.
+
+Copy engine (avtomatik)
+-----------------------
+Ikkita hisob ulangach (bitta Treyder, bitta Follower) agent ikkala terminalga
+ulanadi va treyder pozitsiyalarini followerda takrorlaydi:
+  - lot = treyder loti x (follower balansi / treyder balansi), 0.01-5
+  - SL/TP o'zgarishi ham ko'chadi
+  - treyder yopsa - follower ham yopadi
+  - faqat demo hisob (live uchun MT5_ALLOW_LIVE=1 kerak)
+  - to'xtatish: %LOCALAPPDATA%\LiderFX\PAUSE faylini yarating
 
 Boshqa fayllar
 --------------
