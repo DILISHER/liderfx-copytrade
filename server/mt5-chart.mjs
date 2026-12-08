@@ -1,13 +1,12 @@
-// MT5 terminali skrinshotiga o'xshagan shamli grafik (dark tema, PNG).
-// QuickChart chizig'i o'rniga: yuqori/lowdan shamlar, o'ngda narx o'qi va teglar,
-// Entry/SL/TP chiziqlari. Sof JS + pngjs, tarmoqqa chiqmaydi.
+// Telefonda olingan MT5 skrinshotiga o'xshagan shamli grafik (portret, dark tema, PNG).
+// Yuqorida simvol + joriy narx/foyda, pastda taymfreym paneli (1m faol), o'ngda narx o'qi va teglar.
 import pngjsPkg from 'pngjs'
 import { cleanCandleRows } from './bot.mjs'
 
 const { PNG } = pngjsPkg
 
-const W = 800
-const H = 450
+const W = 648
+const H = 1152
 
 // 5x7 piksel shrifti (katta harflar + raqamlar + belgilar). Satrlar '/' bilan ajratilgan.
 const FONT_SRC = {
@@ -47,6 +46,7 @@ const FONT_SRC = {
   X: '10001/01010/00100/00100/00100/01010/10001',
   Y: '10001/01010/00100/00100/00100/00100/00100',
   Z: '11111/00001/00010/00100/01000/10000/11111',
+  m: '00000/00000/11010/10101/10101/10101/10101',
   '.': '00000/00000/00000/00000/00000/00110/00110',
   ':': '00000/00110/00110/00000/00110/00110/00000',
   '-': '00000/00000/00000/11111/00000/00000/00000',
@@ -65,11 +65,14 @@ for (const [ch, rows] of Object.entries(FONT_SRC)) {
 
 const COL = {
   bg: [10, 10, 10],
+  bar: [20, 20, 20],
   grid: [38, 38, 38],
   axis: [46, 46, 46],
   axisText: [190, 190, 190],
   timeText: [150, 150, 150],
-  title: [230, 230, 230],
+  title: [235, 235, 235],
+  tfOff: [155, 155, 155],
+  tfOnBg: [46, 125, 50],
   up: [0, 200, 83],
   upBorder: [0, 230, 118],
   down: [229, 57, 53],
@@ -80,6 +83,8 @@ const COL = {
   black: [0, 0, 0],
   white: [255, 255, 255],
 }
+
+const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1H', '4H', '1D', '1W', '1M']
 
 function digitsFor(price) {
   const v = Math.abs(Number(price) || 0)
@@ -96,8 +101,12 @@ export function renderMt5Chart(trade, candles) {
   const current = Number(trade.current) || rows[rows.length - 1].c
   const sl = Number(trade.sl) || 0
   const tp = Number(trade.tp) || 0
+  const profit = Number(trade.profit)
   const digits = digitsFor(entry || current)
   const fmt = (v) => Number(v).toFixed(digits)
+  const side = String(trade.side || 'BUY').toUpperCase()
+  const inProfit = side === 'SELL' ? current <= entry : current >= entry
+  const curColor = inProfit ? COL.upBorder : COL.downBorder
 
   const png = new PNG({ width: W, height: H })
   const data = png.data
@@ -109,14 +118,17 @@ export function renderMt5Chart(trade, candles) {
   const fillRect = (x0, y0, w, h, color) => {
     for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) setPx(x, y, color)
   }
+  const hLine = (x0, x1, y, color) => { for (let x = x0; x <= x1; x++) setPx(x, y, color) }
+  const vLine = (x, y0, y1, color) => { for (let y = y0; y <= y1; y++) setPx(x, y, color) }
   const textWidth = (text, scale) => text.length * 6 * scale - scale
   const drawText = (raw, x, y, scale, color, align = 'left') => {
-    const text = String(raw).toUpperCase()
+    const text = String(raw)
     let cx = x
     if (align === 'right') cx = x - textWidth(text, scale)
     if (align === 'center') cx = Math.round(x - textWidth(text, scale) / 2)
     for (let ci = 0; ci < text.length; ci++) {
-      const glyph = FONT[text[ci]] || FONT[' ']
+      const ch = text[ci]
+      const glyph = FONT[ch] || FONT[ch.toUpperCase()] || FONT[' ']
       for (let row = 0; row < 7; row++) {
         for (let col = 0; col < 5; col++) {
           if (glyph[row] & (1 << (4 - col))) {
@@ -128,20 +140,23 @@ export function renderMt5Chart(trade, candles) {
     return textWidth(text, scale)
   }
 
-  // Fon
+  // Fon + yuqori panel (telefondagi MT5 kabi)
   fillRect(0, 0, W, H, COL.bg)
-
-  // Sarlavha (MT5 kabi chap tepada) + OHLC afsonasi
-  drawText(`${trade.symbol},M1`, 10, 8, 3, COL.title)
-  const last = rows[rows.length - 1]
-  const lastColor = last.c >= last.o ? COL.upBorder : COL.downBorder
-  drawText(`O ${fmt(last.o)}  H ${fmt(last.h)}  L ${fmt(last.l)}  C ${fmt(last.c)}`, 10, 36, 2, lastColor)
+  const symbolText = String(trade.symbol || '').toUpperCase()
+  const symW = drawText(symbolText, 14, 14, 4, COL.title)
+  drawText('M1', 36 + symW, 14, 4, COL.timeText)
+  drawText(fmt(current), W - 14, 12, 4, curColor, 'right')
+  if (Number.isFinite(profit)) {
+    const profitColor = profit >= 0 ? COL.upBorder : COL.downBorder
+    drawText(`${profit >= 0 ? '+' : ''}${profit.toFixed(2)}`, W - 14, 46, 2, profitColor, 'right')
+  }
+  hLine(0, W - 1, 70, COL.axis)
 
   // Plot maydoni
   const x0 = 6
-  const x1 = W - 106
-  const y0 = 62
-  const y1 = H - 38
+  const x1 = W - 108
+  const y0 = 78
+  const y1 = H - 112
   const plotW = x1 - x0
   const plotH = y1 - y0
 
@@ -157,28 +172,29 @@ export function renderMt5Chart(trade, candles) {
   mn -= pad; mx += pad
   const Y = (v) => Math.round(y1 - ((v - mn) / (mx - mn)) * plotH)
   const slot = plotW / rows.length
-  const bodyW = Math.max(3, Math.min(22, Math.round(slot * 0.62)))
+  const bodyW = Math.max(3, Math.min(20, Math.round(slot * 0.62)))
   const X = (i) => Math.round(x0 + slot * i + slot / 2)
 
   // Gorizontal setka + narx yorliqlari (o'ng o'q)
-  for (let i = 0; i <= 6; i++) {
-    const price = mn + ((mx - mn) * i) / 6
+  for (let i = 0; i <= 8; i++) {
+    const price = mn + ((mx - mn) * i) / 8
     const y = Y(price)
-    for (let x = x0; x <= x1; x++) setPx(x, y, COL.grid)
+    hLine(x0, x1, y, COL.grid)
     drawText(fmt(price), W - 6, y - 7, 2, COL.axisText, 'right')
   }
   // Vertikal setka + vaqt yorliqlari
-  const step = Math.max(1, Math.ceil(rows.length / 6))
+  const step = Math.max(1, Math.ceil(rows.length / 5))
   for (let i = 0; i < rows.length; i += step) {
     const x = X(i)
-    for (let y = y0; y <= y1; y++) setPx(x, y, COL.grid)
+    vLine(x, y0, y1, COL.grid)
     const d = new Date(rows[i].ts * 1000)
     const label = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
-    drawText(label, Math.max(30, Math.min(x, x1 - 24)), y1 + 10, 2, COL.timeText, 'center')
+    drawText(label, Math.max(30, Math.min(x, x1 - 24)), y1 + 12, 2, COL.timeText, 'center')
   }
   // Plot chegarasi
-  for (let x = x0; x <= x1; x++) { setPx(x, y0, COL.axis); setPx(x, y1, COL.axis) }
-  for (let y = y0; y <= y1; y++) setPx(x1, y, COL.axis)
+  hLine(x0, x1, y0, COL.axis)
+  hLine(x0, x1, y1, COL.axis)
+  vLine(x1, y0, y1, COL.axis)
 
   // Shamlar
   rows.forEach((row, i) => {
@@ -187,12 +203,13 @@ export function renderMt5Chart(trade, candles) {
     const edge = up ? COL.upBorder : COL.downBorder
     const cx = X(i)
     const yH = Y(row.h); const yL = Y(row.l)
-    for (let y = yH; y <= yL; y++) { setPx(cx, y, edge); if (bodyW > 6) setPx(cx - 1, y, edge) }
+    for (let y = yH; y <= yL; y++) setPx(cx, y, edge)
+    if (bodyW > 6) { for (let y = yH; y <= yL; y++) setPx(cx - 1, y, edge) }
     const yTop = Y(Math.max(row.o, row.c))
     const yBot = Y(Math.min(row.o, row.c))
-    fillRect(cx - Math.floor(bodyW / 2), yTop, bodyW, Math.max(2, yBot - yTop + 1), body)
-    // tana chegarasi
-    for (let x = cx - Math.floor(bodyW / 2); x < cx - Math.floor(bodyW / 2) + bodyW; x++) {
+    const bx = cx - Math.floor(bodyW / 2)
+    fillRect(bx, yTop, bodyW, Math.max(2, yBot - yTop + 1), body)
+    for (let x = bx; x < bx + bodyW; x++) {
       setPx(x, yTop, edge); setPx(x, Math.max(yTop, yBot), edge)
     }
   })
@@ -219,21 +236,28 @@ export function renderMt5Chart(trade, candles) {
   tag(tp, COL.tpLine, COL.white)
   tag(sl, COL.slLine, COL.white)
   tag(entry, [232, 232, 232], COL.black)
-
-  // Joriy narx chizig'i (MT5dagi kabi) + o'q tegi
-  const side = String(trade.side || 'BUY').toUpperCase()
-  const inProfit = side === 'SELL' ? current <= entry : current >= entry
-  const curColor = inProfit ? COL.upBorder : COL.downBorder
   dashedLine(current, curColor)
   tag(current, inProfit ? COL.up : COL.down, COL.white)
 
-  // Bitim yorlig'i (Entry chizig'i chapida)
+  // Bitim yorlig'i
   if (entry) {
     const label = `${side} ${numLabel(trade.volume)}`
-    const labelY = Math.max(y0 + 4, Y(entry) - 26)
+    const labelY = Math.max(y0 + 4, Y(entry) - 30)
     fillRect(x0 + 5, labelY - 3, textWidth(label, 2) + 8, 20, COL.bg)
     drawText(label, x0 + 9, labelY, 2, COL.white)
   }
+
+  // Pastki taymfreym paneli (telefondagi MT5 kabi): 1m faol
+  const barY = H - 56
+  fillRect(0, barY, W, 56, COL.bar)
+  hLine(0, W - 1, barY, COL.axis)
+  const slotW = W / TIMEFRAMES.length
+  TIMEFRAMES.forEach((label, i) => {
+    const sx = Math.round(i * slotW)
+    const cx = Math.round(sx + slotW / 2)
+    if (i === 0) fillRect(sx + 6, barY + 6, Math.round(slotW) - 12, 44, COL.tfOnBg)
+    drawText(label, cx, barY + 18, 3, i === 0 ? COL.white : COL.tfOff, 'center')
+  })
 
   return PNG.sync.write(png)
 }

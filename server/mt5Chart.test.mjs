@@ -23,8 +23,8 @@ test('MT5 grafik: PNG imzosi, o‘lchami va sham ranglari bor', () => {
   assert.equal(buf[0], 0x89)
   assert.equal(buf.toString('ascii', 1, 4), 'PNG')
   const png = PNG.sync.read(buf)
-  assert.equal(png.width, 800)
-  assert.equal(png.height, 450)
+  assert.equal(png.width, 648)
+  assert.equal(png.height, 1152)
   let green = 0
   let red = 0
   let dark = 0

@@ -755,7 +755,7 @@ function startLiveWidget(account, pos, messageId, mode = 'photo', keyboard = nul
     ticket: Number(pos.ticket), startedAt: Date.now(), failures: 0, running: false, timer: null,
     lastStateJson: null, lastKey: null, lastPhoto: null, lastCaption: '', isCopy: isCopyPosition(pos),
   })
-  scheduleWidgetTick(key, 15000)
+  scheduleWidgetTick(key, mode === 'photo' ? 5000 : 3000)
 }
 
 async function tickLiveWidget(key) {
@@ -826,16 +826,16 @@ async function tickLiveWidget(key) {
       }
     }
     job.failures = 0
-    scheduleWidgetTick(key, 15000)
+    scheduleWidgetTick(key, job.mode === 'photo' ? 5000 : 3000)
   } catch (error) {
     const message = String(error.message || '')
     if (message.includes('message is not modified')) {
       job.failures = 0
-      scheduleWidgetTick(key, 15000)
+      scheduleWidgetTick(key, job.mode === 'photo' ? 5000 : 3000)
     } else {
       job.failures++
       if (job.failures >= 8) { stopLiveWidget(key); return }
-      scheduleWidgetTick(key, Math.min(120000, 15000 * Math.pow(2, job.failures)))
+      scheduleWidgetTick(key, Math.min(120000, (job.mode === 'photo' ? 5000 : 3000) * Math.pow(2, job.failures)))
     }
   } finally {
     const current = liveWidgets.get(key)
