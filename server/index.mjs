@@ -2,8 +2,8 @@
 // Node 22+, maxfiy kalitlar faqat env. Real pul/birja API ishlatilmaydi.
 import http from 'node:http'
 import crypto from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { mkdirSync, createReadStream, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput } from './mt5-accounts.mjs'
@@ -510,6 +510,25 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return send(res, 200, { ok: true })
+    }
+
+    // Windows to'plami: Netlify'ga bog'liq bo'lmasin.
+    if (req.method === 'GET' && (url.pathname === '/downloads/liderfx-mt5-windows.zip' || url.pathname === '/liderfx-mt5-windows.zip')) {
+      const file = join(process.cwd(), 'downloads', 'liderfx-mt5-windows.zip')
+      try {
+        const info = statSync(file)
+        res.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'Content-Length': info.size,
+          'Content-Disposition': 'attachment; filename="liderfx-mt5-windows.zip"',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store',
+        })
+        createReadStream(file).pipe(res)
+        return
+      } catch {
+        return send(res, 404, { ok: false, error: 'Fayl topilmadi' })
+      }
     }
 
     if (req.method === 'POST' && url.pathname === '/api/auth/telegram') {

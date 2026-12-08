@@ -200,6 +200,72 @@ async function sync() {
   }
 }
 
+
+function argValue(name) {
+  const index = args.indexOf(name)
+  return index >= 0 ? (args[index + 1] ?? '') : null
+}
+
+function findPython() {
+  const candidates = [
+    process.env.MT5_PYTHON,
+    'python',
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python312', 'python.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Python312', 'python.exe'),
+  ].filter(Boolean)
+  for (const candidate of candidates) {
+    if (candidate === 'python') return candidate
+    if (fs.existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+async function runTestOrder(which) {
+  const data = await api('/api/agent/accounts')
+  const accounts = Array.isArray(data.accounts) ? data.accounts : []
+  let account = null
+  if (which && which !== 'auto') {
+    account = accounts.find((item) => String(item.login) === String(which)) || null
+  } else {
+    account = accounts.find((item) => item.role === 'copier') || accounts[0] || null
+  }
+  if (!account) {
+    log('Hisob topilmadi. Avval telefonda MT5 hisobni ulang.')
+    process.exit(1)
+  }
+
+  const portableExe = terminalExe(path.join(TERMINALS_DIR, account.id))
+  const terminal = fs.existsSync(portableExe) ? portableExe : TERMINAL
+  const python = findPython()
+  if (!python) {
+    log('Python topilmadi. windows\\7-PYTHON.bat ni ishga tushiring.')
+    process.exit(1)
+  }
+
+  log(`Sinov orderi: ${account.login} (${account.role}, ${account.accountType})`)
+  log(`Python: ${python}`)
+  log(`Terminal: ${terminal || '(avtomatik)'}`)
+  log('Order yuborilmoqda... (0.01 lot)')
+
+  const child = spawn(python, ['-u', path.join(process.cwd(), 'vps', 'mt5_worker.py')], {
+    env: {
+      ...process.env,
+      MT5_LOGIN: String(account.login),
+      MT5_PASSWORD: account.password || '',
+      MT5_SERVER: account.server,
+      MT5_TERMINAL: terminal || '',
+      MT5_PORTABLE: '1',
+      WORKER_ACTION: 'test-order',
+      MT5_SYMBOL: process.env.MT5_SYMBOL || 'EURUSD',
+      MT5_LOT: process.env.MT5_LOT || '0.01',
+    },
+    stdio: 'inherit',
+  })
+  const code = await new Promise((resolve) => child.on('exit', resolve))
+  log(code === 0 ? 'Sinov orderi yuborildi (yuqoridagi JSON).' : `Worker xato bilan tugadi (kod ${code}).`)
+  process.exit(code === 0 ? 0 : 1)
+}
+
 async function main() {
   if (!TOKEN) {
     console.error('MT5_AGENT_TOKEN yo‘q. Render env dagi token bilan bir xil bo‘lishi kerak.')
@@ -211,6 +277,12 @@ async function main() {
   log(`Rejim: ${DRY ? 'DRY-RUN (terminal ochilmaydi)' : 'HAQIQIY'}`)
   log(`Terminallar papkasi: ${TERMINALS_DIR}`)
   if (ONCE) log('Bir marta ishlaydi (--once)')
+
+  const testOrder = args.includes('--test-order') ? (argValue('--test-order') || 'auto') : null
+  if (testOrder) {
+    await runTestOrder(testOrder)
+    return
+  }
 
   if (!ONCE) {
     const other = acquireLock()

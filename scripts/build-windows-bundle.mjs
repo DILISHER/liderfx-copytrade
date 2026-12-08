@@ -7,15 +7,19 @@ import { execFileSync } from 'node:child_process'
 const root = path.resolve(import.meta.dirname, '..')
 const stage = path.join(root, 'dist', 'liderfx-mt5-windows')
 const zipPath = path.join(root, 'dist', 'liderfx-mt5-windows.zip')
+const downloadsDir = path.join(root, 'downloads')
 
 const files = [
   ['windows/1-OCHISH.bat', 'windows/1-OCHISH.bat'],
   ['windows/2-AGENT-LOG.bat', 'windows/2-AGENT-LOG.bat'],
   ['windows/3-TOXTATISH.bat', 'windows/3-TOXTATISH.bat'],
-  ['windows/4-TEKSHRISH.bat', 'windows/4-TEKSHRISH.bat'],
-  ['windows/start-agent.bat', 'windows/7-AGENT-QOLDA.bat'],
-  ['windows/start-relay.bat', 'windows/5-RELAY.bat'],
-  ['windows/setup-ea.bat', 'windows/6-EA.bat'],
+  ['windows/start-agent.bat', 'windows/6-AGENT-QOLDA.bat'],
+  ['windows/7-PYTHON.bat', 'windows/7-PYTHON.bat'],
+  ['windows/8-TEST-ORDER.bat', 'windows/8-TEST-ORDER.bat'],
+  ['vps/mt5_worker.py', 'vps/mt5_worker.py'],
+  ['scripts/install-python.ps1', 'scripts/install-python.ps1'],
+  ['windows/start-relay.bat', 'windows/4-RELAY.bat'],
+  ['windows/setup-ea.bat', 'windows/5-EA.bat'],
   ['vps/agent.mjs', 'vps/agent.mjs'],
   ['scripts/pc-wizard.ps1', 'scripts/pc-wizard.ps1'],
   ['scripts/relay-env.mjs', 'scripts/relay-env.mjs'],
@@ -60,10 +64,11 @@ Boshqa fayllar
 --------------
 2-AGENT-LOG.bat  - agent logini jonli ko'rish (xato bo'lsa shu yerdan)
 3-TOXTATISH.bat  - agentni to'xtatish
-4-TEKSHRISH.bat  - agent ishlayaptimi, xato qayerda (avval shu)
-5-RELAY.bat      - signal relay (ixtiyoriy, sinov uchun)
-6-EA.bat         - EA o'rnatish (ixtiyoriy)
-7-AGENT-QOLDA.bat- agentni qo'lda qayta ishga tushirish
+4-RELAY.bat      - signal relay (ixtiyoriy, sinov uchun)
+5-EA.bat         - EA o'rnatish (ixtiyoriy)
+6-AGENT-QOLDA.bat- agentni qo'lda qayta ishga tushirish (xato bo'lsa shu)
+7-PYTHON.bat     - Python + MetaTrader5 (order yuborish uchun, bir marta)
+8-TEST-ORDER.bat - follower hisobda 0.01 lot sinov orderi
 
 Muhim
 ------
@@ -82,6 +87,9 @@ for (const [from, to] of files) {
 fs.writeFileSync(path.join(stage, 'README.txt'), readme, 'utf8')
 fs.rmSync(zipPath, { force: true })
 execFileSync('zip', ['-qr', zipPath, 'liderfx-mt5-windows'], { cwd: path.join(root, 'dist') })
+
+fs.mkdirSync(downloadsDir, { recursive: true })
+fs.copyFileSync(zipPath, path.join(downloadsDir, 'liderfx-mt5-windows.zip'))
 
 const size = fs.statSync(zipPath).size
 console.log(`✅ ${path.relative(root, zipPath)} (${(size / 1024).toFixed(1)} KB)`)

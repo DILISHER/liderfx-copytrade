@@ -51,7 +51,7 @@ echo  ============================================
 if errorlevel 1 (
   echo   XATO. Yuqoridagi qatorlarni yuboring.
 ) else (
-  echo   OK. Endi windows\7-AGENT-QOLDA.bat ni ishga tushiring.
+  echo   OK. Endi windows\6-AGENT-QOLDA.bat ni ishga tushiring.
 )
 echo  ============================================
 echo.
