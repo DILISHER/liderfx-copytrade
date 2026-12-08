@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { deflateSync } from 'node:zlib'
 import {
-  buildChartUrl, buildFrameChartUrl, commandTypeForAction, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  buildChartUrl, buildChartWidgetHtml, buildWidgetState, commandTypeForAction, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -73,9 +74,28 @@ test('haqiqiy M1 grafik: Close/High/Low va HH:MM yorliqlar', () => {
   assert.match(config.options.plugins.title.text, /M1/)
 })
 
-test('animatsiya kadri: shamlar count bo‘yicha kesiladi', () => {
-  const candles = Array.from({ length: 60 }, (_, i) => [1733700000 + i * 60, 1, 1.01, 0.99, 1.005])
-  const url = buildFrameChartUrl({ symbol: 'X', side: 'SELL', volume: 1, entry: 1, sl: 1.01, tp: 0.99 }, candles, 25)
-  const config = JSON.parse(new URL(url).searchParams.get('c'))
-  assert.equal(config.data.labels.length, 25)
+
+test('vijet HTML: o‘lcham chegaralari va TelegramWidget API', () => {
+  const html = buildChartWidgetHtml()
+  assert.ok(Buffer.byteLength(html, 'utf8') <= 32768)
+  const compressed = deflateSync(html, { level: 9 }).length
+  assert.ok(compressed <= 4096, `zlib=${compressed}`)
+  assert.match(html, /TelegramWidget/)
+  assert.match(html, /chatDataChanged/)
+  assert.match(html, /<canvas/)
+  assert.match(html, /SAVE/)
+  assert.match(html, /XAVFSIZ/)
+})
+
+test('vijet holati: 1024 baytdan oshmaydi, narxlar bazadan tiklanadi', () => {
+  const candles = Array.from({ length: 60 }, (_, i) => [1733700000 + i * 60, 1.085 + i * 0.0001, 1.086 + i * 0.0001, 1.084 + i * 0.0001, 1.0855 + i * 0.0001])
+  const json = buildWidgetState({ symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, current: 1.091, sl: 1.08, tp: 1.095, profit: 120.5, ticket: 501, role: 'trader' }, candles)
+  assert.ok(Buffer.byteLength(json, 'utf8') <= 1024, `bytes=${Buffer.byteLength(json, 'utf8')}`)
+  const st = JSON.parse(json)
+  assert.equal(st.tk, 501)
+  assert.equal(st.r, 1)
+  assert.equal(st.side, 1)
+  assert.ok(Math.abs(st.bs + st.e / st.sc - 1.085) < 1e-9)
+  assert.ok(Math.abs(st.bs + st.sl / st.sc - 1.08) < 1e-9)
+  assert.ok(st.k.length >= 8 && st.k.length <= 36)
 })

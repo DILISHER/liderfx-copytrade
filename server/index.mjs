@@ -7,8 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
-import { buildChartUrl, tradeCaption, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
-import { buildAnimatedChartGif } from './chart-gif.mjs'
+import { buildChartUrl, buildChartWidgetHtml, buildWidgetState, tradeCaption, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -725,21 +724,84 @@ async function tgSend(method, payload, timeoutMs = 15000) {
   return data.result
 }
 
-async function tgSendAnimation(chatId, gifBuffer, caption, keyboard) {
-  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
-  const form = new FormData()
-  form.append('chat_id', String(chatId))
-  form.append('caption', caption.slice(0, 1024))
-  form.append('reply_markup', JSON.stringify(keyboard))
-  form.append('animation', new Blob([gifBuffer], { type: 'image/gif' }), 'chart.gif')
-  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendAnimation`, {
-    method: 'POST',
-    body: form,
-    signal: AbortSignal.timeout(30000),
+const WIDGET_HTML = buildChartWidgetHtml()
+
+// Jonli vijet: bitim ochiq turgancha har 3 soniyada yangi narx/shamlar yuborib turiladi.
+// Vijet canvasda chizadi va narxni silliq animatsiya qiladi (Bot API 10.4 sendWidget).
+const liveWidgets = new Map()
+
+function widgetKey(chatId, messageId) { return `${chatId}:${messageId}` }
+
+function scheduleWidgetTick(key, delay) {
+  const job = liveWidgets.get(key)
+  if (!job) return
+  job.timer = setTimeout(() => { void tickLiveWidget(key) }, delay)
+  if (typeof job.timer.unref === 'function') job.timer.unref()
+}
+
+function stopLiveWidget(key) {
+  const job = liveWidgets.get(key)
+  if (!job) return
+  clearTimeout(job.timer)
+  liveWidgets.delete(key)
+}
+
+function startLiveWidget(account, pos, messageId) {
+  const key = widgetKey(account.user_id, messageId)
+  if (liveWidgets.has(key)) return
+  liveWidgets.set(key, {
+    accountId: account.id, chatId: account.user_id, messageId,
+    ticket: Number(pos.ticket), startedAt: Date.now(), failures: 0, running: false, timer: null, lastStateJson: null,
   })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || !data.ok) throw new Error(`Telegram sendAnimation: ${data.description ?? response.status}`)
-  return data.result
+  scheduleWidgetTick(key, 3000)
+}
+
+async function tickLiveWidget(key) {
+  const job = liveWidgets.get(key)
+  if (!job || job.running) return
+  job.running = true
+  try {
+    if (Date.now() - job.startedAt > 30 * 60 * 1000) { stopLiveWidget(key); return }
+    const map = await getPositionsMap([job.accountId])
+    const row = map.get(job.accountId)
+    const positions = row ? parsePositionsJson(row.positions) : []
+    const pos = positions.find((item) => Number(item.ticket) === job.ticket)
+    let candlesMap = {}
+    try { candlesMap = row?.candles ? JSON.parse(row.candles) : {} } catch {}
+    if (!pos) {
+      if (job.lastStateJson) {
+        try {
+          const last = JSON.parse(job.lastStateJson)
+          last.closed = true
+          await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: JSON.stringify(last) })
+        } catch {}
+      }
+      stopLiveWidget(key)
+      return
+    }
+    const account = await getAccountBasic(job.accountId)
+    const stateJson = buildWidgetState({
+      symbol: pos.symbol, side: Number(pos.type) === 1 ? 'SELL' : 'BUY', volume: pos.volume,
+      entry: pos.price_open, current: pos.price_current, sl: pos.sl, tp: pos.tp,
+      profit: pos.profit, ticket: pos.ticket, role: account?.role,
+    }, candlesMap?.[pos.symbol])
+    job.lastStateJson = stateJson
+    await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: stateJson })
+    job.failures = 0
+    scheduleWidgetTick(key, 3000)
+  } catch (error) {
+    if (String(error.message || '').includes('message is not modified')) {
+      job.failures = 0
+      scheduleWidgetTick(key, 3000)
+    } else {
+      job.failures++
+      if (job.failures >= 8) { stopLiveWidget(key); return }
+      scheduleWidgetTick(key, Math.min(30000, 3000 * Math.pow(2, job.failures)))
+    }
+  } finally {
+    const current = liveWidgets.get(key)
+    if (current) current.running = false
+  }
 }
 
 async function sendTradeWidget(account, pos, candles) {
@@ -750,19 +812,66 @@ async function sendTradeWidget(account, pos, candles) {
   }
   const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: isCopyPosition(pos) })
   const keyboard = tradeKeyboard(account.id, account.role)
-  // Haqiqiy M1 shamlar bo'lsa — qimirlaydigan GIF vijet; bo'lmasa eski statik grafik.
-  if (Array.isArray(candles) && candles.length >= 10) {
-    try {
-      const gif = await buildAnimatedChartGif(trade, candles)
-      try { await tgSendAnimation(account.user_id, gif, caption, keyboard); return } catch (error) { console.error('[bot] animatsiya yuborilmadi:', error.message) }
-    } catch (error) { console.error('[bot] gif tayyorlanmadi:', error.message) }
+  // 1) Jonli HTML-vijdet (Bot API 10.4): real M1 shamlar + SAVE/XAVFSIZ tugmalari ichida.
+  try {
+    const stateJson = buildWidgetState({ ...trade, profit: pos.profit, ticket: pos.ticket, role: account.role }, candles)
+    const sent = await tgSend('sendWidget', {
+      chat_id: account.user_id, html: WIDGET_HTML, caption: caption.slice(0, 1024),
+      chat_data: stateJson, allow_queries: true,
+    })
+    if (sent?.message_id) { startLiveWidget(account, pos, sent.message_id); return }
+  } catch (error) {
+    console.error('[bot] vijet yuborilmadi, fotoga o‘tamiz:', error.message)
   }
+  // 2) Zaxira: statik real grafik foto + inline tugmalar (eski Telegramlar uchun).
   const photo = buildChartUrl(trade, candles)
   try {
     await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
   } catch {
     await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
   }
+}
+
+// Vijet so‘rovi: data = c/b/r + ticket. Egasi tekshiriladi, buyruq o‘sha hisobga ketadi.
+async function findAccountByTicket(userId, ticket) {
+  const rows = await listMt5Accounts(userId)
+  if (!rows.length) return null
+  const map = await getPositionsMap(rows.map((row) => row.id))
+  for (const row of rows) {
+    const posRow = map.get(row.id)
+    const positions = posRow ? parsePositionsJson(posRow.positions) : []
+    const pos = positions.find((item) => Number(item.ticket) === ticket)
+    if (pos) return { account: row, pos, posRow }
+  }
+  return null
+}
+
+async function handleWidgetQuery(query) {
+  const answer = async (payload) => {
+    await tgSend('answerWidgetQuery', { widget_query_id: query.id, data: JSON.stringify(payload) }).catch(() => {})
+  }
+  const match = String(query.data ?? '').match(/^([cbr])(\d{1,20})$/)
+  if (!match) return answer({ m: 'Nomaʼlum soʻrov' })
+  const [, action, ticketStr] = match
+  const ticket = Number(ticketStr)
+  const userId = query.from?.id
+  const found = userId ? await findAccountByTicket(userId, ticket) : null
+  if (action === 'r') {
+    if (!found) return answer({ closed: true, m: 'Bitim topilmadi' })
+    let candlesMap = {}
+    try { candlesMap = found.posRow?.candles ? JSON.parse(found.posRow.candles) : {} } catch {}
+    const stateJson = buildWidgetState({
+      symbol: found.pos.symbol, side: Number(found.pos.type) === 1 ? 'SELL' : 'BUY', volume: found.pos.volume,
+      entry: found.pos.price_open, current: found.pos.price_current, sl: found.pos.sl, tp: found.pos.tp,
+      profit: found.pos.profit, ticket, role: found.account.role,
+    }, candlesMap?.[found.pos.symbol])
+    return answer({ s: JSON.parse(stateJson) })
+  }
+  if (!found) return answer({ m: 'Hisob topilmadi' })
+  if (action === 'b' && found.account.role !== 'trader') return answer({ m: 'XAVFSIZ faqat treyderda' })
+  const type = action === 'c' ? 'close_all' : 'breakeven'
+  await createCommand(found.account.id, userId, type)
+  return answer({ m: type === 'close_all' ? '✅ Yopish buyrugʻi yuborildi' : '✅ XAVFSIZ yuborildi' })
 }
 
 async function notifyNewPositions(accountId, positions, candlesMap = {}) {
@@ -815,6 +924,7 @@ async function handleBotMessage(message) {
 }
 
 async function handleBotUpdate(update) {
+  if (update.widget_query) return handleWidgetQuery(update.widget_query)
   if (update.callback_query) return handleBotCallback(update.callback_query)
   if (update.message) return handleBotMessage(update.message)
   return undefined
@@ -823,7 +933,7 @@ async function handleBotUpdate(update) {
 async function botPollLoop() {
   while (true) {
     try {
-      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message'] }, 40000)
+      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message', 'widget_query'] }, 40000)
       for (const update of updates ?? []) {
         botOffset = update.update_id + 1
         await handleBotUpdate(update).catch((error) => console.error('[bot] update xato:', error.message))
