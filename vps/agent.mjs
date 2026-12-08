@@ -118,24 +118,150 @@ function terminalExe(dir) {
   return path.join(dir, name)
 }
 
+function metaquotesBase() {
+  return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'MetaQuotes', 'Terminal')
+}
+
+function readOrigin(dir) {
+  try {
+    const buf = fs.readFileSync(path.join(dir, 'origin.txt'))
+    let text = (buf[0] === 0xff && buf[1] === 0xfe) ? buf.slice(2).toString('utf16le') : buf.toString('utf8')
+    text = text.replace(/\u0000/g, '').trim().replace(/^</, '').replace(/>$/, '').trim()
+    return text || null
+  } catch { return null }
+}
+
+function normalizePath(value) {
+  return String(value || '').replace(/[\\/]+$/, '').toLowerCase()
+}
+
+// O'rnatilgan MT5 ma'lumot papkasi (servers.dat, common.ini shu yerda).
+function installedDataDir() {
+  const base = metaquotesBase()
+  let match = null
+  let newest = null
+  try {
+    for (const name of fs.readdirSync(base)) {
+      const dir = path.join(base, name)
+      const ini = path.join(dir, 'config', 'common.ini')
+      const origin = readOrigin(dir)
+      if (TERMINAL && origin && normalizePath(origin) === normalizePath(path.dirname(TERMINAL))) match = dir
+      if (fs.existsSync(ini)) {
+        const modified = fs.statSync(ini).mtimeMs
+        if (!newest || modified > newest.modified) newest = { dir, modified }
+      }
+    }
+  } catch {}
+  return match || (newest ? newest.dir : null)
+}
+
+// MCP server (127.0.0.1:22346) ikkinchi terminalda "bind error" beradi.
+// Uni har bir terminalning common.ini da o'chiramiz.
+function disableMcpInFile(file) {
+  try {
+    let text = ''
+    try {
+      const buf = fs.readFileSync(file)
+      if (buf[0] === 0xff && buf[1] === 0xfe) text = buf.slice(2).toString('utf16le')
+      else if (buf.includes(0)) text = buf.toString('utf16le').replace(/^\uFEFF/, '')
+      else text = buf.toString('utf8')
+    } catch {}
+    const banned = ['[mcp.metatrader]', '[mcp.metaeditor]']
+    const out = []
+    let skip = false
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim().toLowerCase()
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) skip = banned.includes(trimmed)
+      if (!skip) out.push(line)
+    }
+    while (out.length && !out[out.length - 1].trim()) out.pop()
+    out.push('', '[MCP.MetaTrader]', 'Enable=0', '', '[MCP.MetaEditor]', 'Enable=0', '')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const body = Buffer.from(out.join('\r\n'), 'utf16le')
+    fs.writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), body]))
+  } catch (error) {
+    log(`  common.ini yozilmadi (${file}):`, error.message)
+  }
+}
+
+function disableMcp(dataDir) {
+  if (!dataDir) return
+  disableMcpInFile(path.join(dataDir, 'config', 'common.ini'))
+}
+
+// Eng yangi servers.dat ni qo'llaymiz: o'rnatilgan terminal yangi demo server
+// (Exness-MT5TrialN) ro'yxatini olgan bo'lsa, nusxa ham ko'rsin.
 function seedServers(target) {
   const configDir = path.join(target, 'config')
   const destination = path.join(configDir, 'servers.dat')
-  if (fs.existsSync(destination)) return true
-  const base = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'MetaQuotes', 'Terminal')
   let best = null
   try {
-    for (const dir of fs.readdirSync(base)) {
-      const candidate = path.join(base, dir, 'config', 'servers.dat')
+    const candidates = []
+    const base = metaquotesBase()
+    for (const name of fs.readdirSync(base)) {
+      candidates.push(path.join(base, name, 'config', 'servers.dat'))
+    }
+    const local = path.join(TERMINALS_DIR)
+    if (fs.existsSync(local)) {
+      for (const name of fs.readdirSync(local)) candidates.push(path.join(local, name, 'config', 'servers.dat'))
+    }
+    for (const candidate of candidates) {
       if (!fs.existsSync(candidate)) continue
       const modified = fs.statSync(candidate).mtimeMs
       if (!best || modified > best.modified) best = { file: candidate, modified }
     }
   } catch {}
   if (!best) return false
-  fs.mkdirSync(configDir, { recursive: true })
-  fs.copyFileSync(best.file, destination)
+  try {
+    const current = fs.existsSync(destination) ? fs.statSync(destination).mtimeMs : 0
+    if (best.modified > current) {
+      fs.mkdirSync(configDir, { recursive: true })
+      fs.copyFileSync(best.file, destination)
+    }
+  } catch (error) {
+    log(`  servers.dat ko‘chirilmadi:`, error.message)
+    return false
+  }
   return true
+}
+
+function latestLogFile(dataDir) {
+  try {
+    const dir = path.join(dataDir, 'logs')
+    const files = fs.readdirSync(dir)
+      .filter((name) => name.endsWith('.log'))
+      .map((name) => ({ name, modified: fs.statSync(path.join(dir, name)).mtimeMs }))
+      .sort((a, b) => b.modified - a.modified)
+    return files.length ? path.join(dir, files[0].name) : null
+  } catch { return null }
+}
+
+// Terminal jurnalining oxirgi qatorlaridan aniq sababni ajratib olamiz.
+function explainTerminal(dataDir) {
+  if (!dataDir) return ''
+  const file = latestLogFile(dataDir)
+  if (!file) return ''
+  try {
+    const buf = fs.readFileSync(file)
+    let text
+    if (buf[0] === 0xff && buf[1] === 0xfe) text = buf.slice(2).toString('utf16le')
+    else if (buf.includes(0)) text = buf.toString('utf16le')
+    else text = buf.toString('utf8')
+    const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-400)
+    const joined = lines.join('\n').toLowerCase()
+    if (joined.includes('authorization failed') || joined.includes('invalid account') || joined.includes('account disabled')) {
+      return 'login/parol broker tomonidan rad etildi'
+    }
+    if (joined.includes('unknown server') || joined.includes('server not found')) {
+      return 'server nomi topilmadi (demo server nomini aynan ko‘chiring)'
+    }
+    if (joined.includes('mcp bind error')) return 'MT5 ichki MCP porti band'
+    if (joined.includes('no connection') || joined.includes('connection failed') || joined.includes('network')) {
+      return 'serverga ulanmadi (internet yoki server nomi)'
+    }
+    const errorLine = lines.filter((line) => /error|failed|denied|invalid/i.test(line)).slice(-1)[0]
+    return errorLine ? errorLine.replace(/^\S+\s+\S+\s+/, '').slice(0, 160) : ''
+  } catch { return '' }
 }
 
 function prepareTerminal(account) {
@@ -143,7 +269,7 @@ function prepareTerminal(account) {
   // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
   const target = path.join(TERMINALS_DIR, account.id)
   const exe = terminalExe(target)
-  if (fs.existsSync(exe)) { seedServers(target); return exe }
+  if (fs.existsSync(exe)) { seedServers(target); disableMcp(target); return exe }
 
   if (!TERMINAL) {
     throw new Error('MT5_TERMINAL ko‘rsatilmagan (terminal64.exe yo‘li)')
@@ -159,6 +285,7 @@ function prepareTerminal(account) {
     throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
   }
   seedServers(target)
+  disableMcp(target)
   return terminalExe(target)
 }
 
@@ -245,9 +372,23 @@ async function sync() {
         log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
         startWorker(account, terminalPath, useSingle ? '0' : '1')
       } else {
-        const message = check ? check.error || 'terminal tasdiqlanmadi' : 'Python yo‘q, tasdiqlash o‘tkazib yuborildi'
+        const dataDir = useSingle ? installedDataDir() : path.join(TERMINALS_DIR, account.id)
+        const detail = explainTerminal(dataDir)
+        const base = check ? check.error || 'terminal tasdiqlanmadi' : 'Python yo‘q, tasdiqlash o‘tkazib yuborildi'
+        const message = detail ? `${base} · ${detail}` : base
         await reportStatus(account.id, check ? 'error' : 'deployed', `MT5: ${message}`)
         log(`  ${account.login}: ${message}`)
+        // Keyingi urinishda terminal qayta ochiladi (osilib qolgan oyna qolmasin).
+        try { handle.child?.kill() } catch {}
+        running.delete(account.id)
+        // Nusxa javob bermasa (jurnalda sabab yo‘q) — uni qayta yaratamiz.
+        const timeout = !detail || /ulanmadi|javob bermadi/i.test(message)
+        if (!useSingle && timeout) {
+          try {
+            fs.rmSync(path.join(TERMINALS_DIR, account.id), { recursive: true, force: true })
+            log(`  ${account.login}: nusxa o‘chirildi, keyingi urinishda qayta yaratiladi`)
+          } catch {}
+        }
       }
     } catch (error) {
       log(`  ${account.login}: xato —`, error.message)
@@ -358,8 +499,8 @@ function runPythonAccountCheck(account, terminalPath, portable = '1') {
     child.stdout.on('data', (chunk) => { out += chunk })
     const timer = setTimeout(() => {
       try { child.kill() } catch {}
-      resolve({ ok: false, error: 'terminal 90 soniyada javob bermadi' })
-    }, 90000)
+      resolve({ ok: false, error: 'terminal 55 soniyada javob bermadi' })
+    }, 55000)
     child.on('exit', () => {
       clearTimeout(timer)
       const lines = out.trim().split(/\r?\n/).filter(Boolean)
@@ -370,6 +511,7 @@ function runPythonAccountCheck(account, terminalPath, portable = '1') {
 
 function launchDirect(account) {
   if (!TERMINAL) throw new Error('MT5_TERMINAL ko‘rsatilmagan')
+  disableMcp(installedDataDir())
   const child = spawn(TERMINAL, [
     `/login:${account.login}`,
     `/password:${account.password}`,
@@ -393,12 +535,12 @@ function launchDirect(account) {
 
 async function verifyAccount(account, terminalPath, portable = '1') {
   let last = null
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     const result = await runPythonAccountCheck(account, terminalPath, portable)
     if (!result) return null
     if (result.ok) return result
     last = result
-    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 8000))
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 3000))
   }
   return last || { ok: false, error: 'terminal tasdiqlanmadi' }
 }

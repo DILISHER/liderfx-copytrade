@@ -60,37 +60,74 @@ except ValueError:
     fail("env", f"login raqam emas: {login_raw}")
 
 
-def init_without_credentials():
-    try:
-        if terminal:
-            return mt5.initialize(path=terminal, portable=portable, timeout=60000)
-        return mt5.initialize(timeout=60000)
-    except Exception:  # noqa: BLE001
-        return False
+def init_kwargs(with_credentials=False):
+    kwargs = {"timeout": 8000}
+    if terminal:
+        kwargs["path"] = terminal
+        kwargs["portable"] = portable
+    if with_credentials:
+        kwargs["login"] = login
+        kwargs["password"] = password
+        kwargs["server"] = server
+    return kwargs
 
 
-initialized = init_without_credentials()
-if not initialized:
-    mt5.shutdown()
-    try:
-        if terminal:
-            initialized = mt5.initialize(
-                path=terminal, portable=portable, login=login,
-                password=password, server=server, timeout=60000,
-            )
+def connect_account():
+    """Terminal tayyor bo'lishini kutadi va shu login bilan ulanishni tekshiradi.
+
+    Qaytadi: (account_info, xato_matni). Xato bo'lsa account_info None.
+    """
+    deadline = time.time() + float(env("MT5_INIT_DEADLINE", "45"))
+    last_error = None
+    tried_credentials = False
+    while True:
+        try:
+            ok = mt5.initialize(**init_kwargs(False))
+        except Exception:  # noqa: BLE001
+            ok = False
+        if ok:
+            info = mt5.account_info()
+            if info is not None and int(info.login) == login:
+                return info, None
+            if info is not None and not tried_credentials:
+                tried_credentials = True
+                mt5.shutdown()
+                try:
+                    if mt5.initialize(**init_kwargs(True)):
+                        info = mt5.account_info()
+                        if info is not None and int(info.login) == login:
+                            return info, None
+                        if info is not None:
+                            mt5.shutdown()
+                            return None, f"boshqa hisob ulangan: {info.login} != {login}"
+                except Exception:  # noqa: BLE001
+                    pass
+            mt5.shutdown()
         else:
-            initialized = mt5.initialize(
-                login=login, password=password, server=server, timeout=60000,
-            )
-    except Exception:  # noqa: BLE001
-        initialized = False
+            last_error = mt5.last_error()
+            mt5.shutdown()
+            if not tried_credentials:
+                tried_credentials = True
+                try:
+                    if mt5.initialize(**init_kwargs(True)):
+                        info = mt5.account_info()
+                        if info is not None and int(info.login) == login:
+                            return info, None
+                        if info is not None:
+                            mt5.shutdown()
+                            return None, f"boshqa hisob ulangan: {info.login} != {login}"
+                except Exception:  # noqa: BLE001
+                    pass
+                last_error = mt5.last_error()
+                mt5.shutdown()
+        if time.time() >= deadline:
+            return None, f"terminalga ulanmadi: {last_error}"
+        time.sleep(2)
 
-if not initialized:
-    fail("initialize", f"terminalga ulanmadi: {mt5.last_error()}")
 
-info = mt5.account_info()
+info, connect_error = connect_account()
 if info is None:
-    fail("account", f"account_info bo'sh: {mt5.last_error()}")
+    fail("initialize", connect_error or "terminalga ulanmadi")
 
 summary = {
     "login": info.login,
