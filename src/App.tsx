@@ -37,6 +37,11 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
+function loadArray<T>(key: string, fallback: T[]): T[] {
+  const value = load<unknown>(key, fallback)
+  return Array.isArray(value) ? (value as T[]) : fallback
+}
+
 const WELCOME: AppNotification[] = [
   {
     id: 'welcome',
@@ -57,18 +62,25 @@ type ModalState =
 export default function App() {
   const { user, isTelegram, haptic, initData } = useTelegram()
   const [tab, setTab] = useState<Tab>('market')
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('ct_dark_mode_v1') === '1')
+  const [darkMode, setDarkMode] = useState(() => {
+    const stored = localStorage.getItem('ct_dark_mode_v1')
+    if (stored === '1') return true
+    if (stored === '0') return false
+    // Saqlangan tanlov yo'q bo'lsa Telegram mavzusiga moslashamiz (yashirin matn bo'lmasligi uchun).
+    const scheme = (window.Telegram?.WebApp as { colorScheme?: string } | undefined)?.colorScheme
+    return scheme === 'dark'
+  })
   const [language, setLanguage] = useState<LanguageId>(() => { const raw = localStorage.getItem('ct_language_v1'); return isLanguageId(raw) ? raw : 'uz' })
   const [selected, setSelected] = useState<Trader | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
-  const [copies, setCopies] = useState<Copy[]>(() => load(KEYS.copies, []))
+  const [copies, setCopies] = useState<Copy[]>(() => loadArray(KEYS.copies, []))
   const [balance, setBalance] = useState<number>(() => {
     const raw = localStorage.getItem(KEYS.balance)
     const n = raw ? Number(raw) : NaN
     return Number.isFinite(n) ? n : 10000
   })
-  const [joins, setJoins] = useState<SquadJoin[]>(() => load(KEYS.joins, []))
-  const [notifications, setNotifications] = useState<AppNotification[]>(() => load(KEYS.notifications, WELCOME))
+  const [joins, setJoins] = useState<SquadJoin[]>(() => loadArray(KEYS.joins, []))
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => loadArray(KEYS.notifications, WELCOME))
   const [settings, setSettings] = useState<NotificationSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...load(KEYS.settings, DEFAULT_SETTINGS),

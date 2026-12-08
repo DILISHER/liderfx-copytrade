@@ -12,6 +12,25 @@
     <meta http-equiv="Expires" content="0" />
     <title>CopyTrade — Marketplace</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      window.__lfLastError = '';
+      window.addEventListener('error', function (e) { window.__lfLastError = String((e && e.message) || 'Yuklanish xatosi'); });
+      setTimeout(function () {
+        var root = document.getElementById('root');
+        if (root && root.children.length === 0 && !document.getElementById('lf-boot-fallback')) {
+          var d = document.createElement('div');
+          d.id = 'lf-boot-fallback';
+          d.style.cssText = 'position:fixed;inset:0;background:#0e1116;color:#e9eef6;font-family:system-ui,sans-serif;padding:28px 20px;z-index:99999;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px';
+          var h = document.createElement('div'); h.style.cssText = 'font-size:18px;font-weight:700'; h.textContent = 'Ilova yuklanmadi';
+          var p = document.createElement('p'); p.style.cssText = 'font-size:14px;opacity:.75;margin:0'; p.textContent = 'Eski kesh yoki tarmoq sabab bo‘lishi mumkin. Tugmani bosing — saqlangan ma’lumot tozalanib, ilova qayta yuklanadi.';
+          var err = document.createElement('p'); err.style.cssText = 'font-size:12px;opacity:.55;margin:0'; err.textContent = window.__lfLastError || '';
+          var b = document.createElement('button'); b.textContent = 'Qayta yuklash'; b.style.cssText = 'background:#4a9eff;color:#fff;border:none;border-radius:12px;padding:12px 22px;font-size:15px;font-weight:700';
+          b.onclick = function () { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} location.replace('/?cb=' + Date.now()); };
+          d.appendChild(h); d.appendChild(p); d.appendChild(err); d.appendChild(b);
+          document.body.appendChild(d);
+        }
+      }, 7000);
+    </script>
   </head>
   <body>
     <div id="root"></div>

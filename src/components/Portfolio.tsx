@@ -150,7 +150,7 @@ export function Portfolio({
             <div className={`balance-pnl ${bothLive ? 'up' : 'down'}`}>
               {bothLive ? 'Nusxa faol · bitimlar avtomatik takrorlanadi' : 'Nusxa hali faol emas'}
               {copierAccounts[0]?.profit != null && (copierAccounts[0]?.positions?.length ?? 0) > 0
-                ? ` · suzuvchi ${copierAccounts[0].profit >= 0 ? '+' : ''}${money(copierAccounts[0].profit, 2)} ${copierAccounts[0].currency || ''}`
+                ? ` · suzuvchi ${copierAccounts[0].profit >= 0 ? '+' : ''}${money(Number(copierAccounts[0].profit) || 0, 2)} ${copierAccounts[0].currency || ''}`
                 : ''}
             </div>
             <div className="balance-footer">
@@ -187,7 +187,7 @@ export function Portfolio({
                     <span>Ochiq pozitsiyalar ({account.positions!.length})</span>
                     {account.profit != null && (
                       <strong className={account.profit >= 0 ? 'up' : 'down'}>
-                        {account.profit >= 0 ? '+' : ''}{money(account.profit, 2)} {account.currency || ''}
+                        {account.profit >= 0 ? '+' : ''}{money(Number(account.profit) || 0, 2)} {account.currency || ''}
                       </strong>
                     )}
                   </div>
@@ -204,7 +204,7 @@ export function Portfolio({
                         <span className="pos-vol">{pos.volume} lot</span>
                         <span className="pos-price">{pos.price_open}</span>
                         <strong className={pos.profit >= 0 ? 'up' : 'down'}>
-                          {pos.profit >= 0 ? '+' : ''}{money(pos.profit, 2)}
+                          {pos.profit >= 0 ? '+' : ''}{money(Number(pos.profit) || 0, 2)}
                         </strong>
                       </div>
                     )

@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.error) {
       return (
         <div className="screen">
-          <div className="empty-card">
+          <div className="empty-card" style={{ background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}>
             <strong>Bu sahifada xatolik yuz berdi</strong>
             <p>{this.state.error.message}</p>
             <button className="btn-outline" type="button" onClick={() => window.location.reload()}>
