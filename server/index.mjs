@@ -513,14 +513,20 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Windows to'plami: Netlify'ga bog'liq bo'lmasin.
-    if (req.method === 'GET' && (url.pathname === '/downloads/liderfx-mt5-windows.zip' || url.pathname === '/liderfx-mt5-windows.zip')) {
-      const file = join(process.cwd(), 'downloads', 'liderfx-mt5-windows.zip')
+    const DOWNLOADS = {
+      '/downloads/liderfx-mt5-windows.zip': 'liderfx-mt5-windows.zip',
+      '/liderfx-mt5-windows.zip': 'liderfx-mt5-windows.zip',
+      '/downloads/LiderFX-ornatish.bat': 'LiderFX-ornatish.bat',
+    }
+    if (req.method === 'GET' && DOWNLOADS[url.pathname]) {
+      const name = DOWNLOADS[url.pathname]
+      const file = join(process.cwd(), 'downloads', name)
       try {
         const info = statSync(file)
         res.writeHead(200, {
-          'Content-Type': 'application/zip',
+          'Content-Type': name.endsWith('.bat') ? 'application/octet-stream' : 'application/zip',
           'Content-Length': info.size,
-          'Content-Disposition': 'attachment; filename="liderfx-mt5-windows.zip"',
+          'Content-Disposition': `attachment; filename="${name}"`,
           'Access-Control-Allow-Origin': '*',
           'Cache-Control': 'no-store',
         })

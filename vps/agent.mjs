@@ -184,7 +184,21 @@ async function sync() {
     try {
       const handle = launch(account)
       running.set(account.id, handle)
-      await reportStatus(account.id, 'deployed', DRY ? 'Sinov rejimi: terminal ochilmadi' : 'MT5 terminal ishga tushdi')
+      if (DRY) {
+        await reportStatus(account.id, 'deployed', 'Sinov rejimi: terminal ochilmadi')
+        continue
+      }
+      log(`  ${account.login}: terminal tekshirilmoqda...`)
+      const check = await verifyAccount(account, handle.child ? terminalExe(path.join(TERMINALS_DIR, account.id)) : '')
+      if (check && check.ok) {
+        const info = check.account || {}
+        await reportStatus(account.id, 'deployed', `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`)
+        log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
+      } else {
+        const message = check ? check.error || 'terminal tasdiqlanmadi' : 'Python yo‘q, tasdiqlash o‘tkazib yuborildi'
+        await reportStatus(account.id, 'deployed', `MT5 terminal ochildi · ${message}`)
+        log(`  ${account.login}: ${message}`)
+      }
     } catch (error) {
       log(`  ${account.login}: xato —`, error.message)
       await reportStatus(account.id, 'error', error.message.slice(0, 300))
@@ -264,6 +278,47 @@ async function runTestOrder(which) {
   const code = await new Promise((resolve) => child.on('exit', resolve))
   log(code === 0 ? 'Sinov orderi yuborildi (yuqoridagi JSON).' : `Worker xato bilan tugadi (kod ${code}).`)
   process.exit(code === 0 ? 0 : 1)
+}
+
+
+function runPythonAccountCheck(account, terminalPath) {
+  const python = findPython()
+  if (!python) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const child = spawn(python, ['-u', path.join(process.cwd(), 'vps', 'mt5_worker.py')], {
+      env: {
+        ...process.env,
+        MT5_LOGIN: String(account.login),
+        MT5_PASSWORD: account.password || '',
+        MT5_SERVER: account.server,
+        MT5_TERMINAL: terminalPath || '',
+        MT5_PORTABLE: '1',
+        WORKER_ACTION: 'account',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    const timer = setTimeout(() => {
+      try { child.kill() } catch {}
+      resolve({ ok: false, error: 'terminal 90 soniyada javob bermadi' })
+    }, 90000)
+    child.on('exit', () => {
+      clearTimeout(timer)
+      const lines = out.trim().split(/\r?\n/).filter(Boolean)
+      try { resolve(JSON.parse(lines[lines.length - 1])) } catch { resolve({ ok: false, error: 'javob o‘qilmadi' }) }
+    })
+  })
+}
+
+async function verifyAccount(account, terminalPath) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const result = await runPythonAccountCheck(account, terminalPath)
+    if (!result) return null
+    if (result.ok) return result
+    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 8000))
+  }
+  return { ok: false, error: 'terminal tasdiqlanmadi' }
 }
 
 async function main() {

@@ -67,7 +67,7 @@ if ($root -match '\\Downloads\\') {
 }
 
 # ---------------------------------------------------------------- 1. Node
-Step 1 6 'Node.js tekshirilmoqda'
+Step 1 6 'Node.js va Python tekshirilmoqda'
 $nodeExe = $null
 $onPath = Get-Command node -ErrorAction SilentlyContinue
 if ($onPath) { $nodeExe = $onPath.Source }
@@ -87,6 +87,36 @@ if (-not $nodeExe) {
   exit 1
 }
 Ok "Node.js: $nodeExe"
+
+# Python + MetaTrader5 (order yuborish uchun) - o'zi o'rnatiladi.
+$pythonExe = $null
+$pyCmd = Get-Command python -ErrorAction SilentlyContinue
+if ($pyCmd) { $pythonExe = $pyCmd.Source }
+if (-not $pythonExe) {
+  $pyLocal = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+  if (Test-Path $pyLocal) { $pythonExe = $pyLocal }
+}
+$pyReady = $false
+if ($pythonExe) {
+  & $pythonExe -c "import MetaTrader5" 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) { $pyReady = $true }
+}
+if (-not $pyReady) {
+  Warn 'Python/MetaTrader5 yo''q. O''zi o''rnatiladi (1-2 daqiqa, ruxsat so''rashi mumkin).'
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'install-python.ps1')
+  $pyCmd = Get-Command python -ErrorAction SilentlyContinue
+  if ($pyCmd) { $pythonExe = $pyCmd.Source }
+  if (-not $pythonExe) {
+    $pyLocal = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+    if (Test-Path $pyLocal) { $pythonExe = $pyLocal }
+  }
+  if ($pythonExe) {
+    & $pythonExe -c "import MetaTrader5" 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { $pyReady = $true }
+  }
+}
+if ($pyReady) { Ok "Python + MetaTrader5: $pythonExe" }
+else { Warn 'MetaTrader5 paketi o''rnatilmadi. Order yuborish ishlamaydi, qolgani ishlaydi.' }
 
 # ---------------------------------------------------------------- 2. Token
 Step 2 6 'Render tokeni tekshirilmoqda'
@@ -190,7 +220,8 @@ Say ' TAYYOR. Endi telefonda:' 'Green'
 Say '============================================' 'Green'
 Say ' Menyu -> Account and security -> MT5 hisobni ulash'
 Say ' Rol, Demo, login, server, parolni kiriting.'
-Say ' 15 soniya ichida holat "Ishlayapti" bo''ladi.'
+Say ' 15-60 soniya ichida holat "Ishlayapti" bo''ladi.'
+Say ' Kompyuterda terminal o''zi ochiladi - boshqa hech narsa bosmaysiz.'
 Say ''
 Say " Log: $logFile"
 Say " Xato bo'lsa shu fayldagi oxirgi satrlarni yuboring."

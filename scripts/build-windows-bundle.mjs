@@ -90,6 +90,7 @@ execFileSync('zip', ['-qr', zipPath, 'liderfx-mt5-windows'], { cwd: path.join(ro
 
 fs.mkdirSync(downloadsDir, { recursive: true })
 fs.copyFileSync(zipPath, path.join(downloadsDir, 'liderfx-mt5-windows.zip'))
+fs.copyFileSync(path.join(root, 'windows', 'LiderFX-ornatish.bat'), path.join(downloadsDir, 'LiderFX-ornatish.bat'))
 
 const size = fs.statSync(zipPath).size
 console.log(`✅ ${path.relative(root, zipPath)} (${(size / 1024).toFixed(1)} KB)`)
