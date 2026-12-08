@@ -15,7 +15,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { planActions, COPY_MAGIC } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
@@ -155,9 +155,10 @@ function installedDataDir() {
   return match || (newest ? newest.dir : null)
 }
 
-// MCP server (127.0.0.1:22346) ikkinchi terminalda "bind error" beradi.
-// Uni har bir terminalning common.ini da o'chiramiz.
-function disableMcpInFile(file) {
+// common.ini: MCP serverini o'chiramiz (127.0.0.1:22346 band bo'lmasin) va
+// Algo Trading ni yoqamiz. MT5 bu faylni har chiqishda qayta yozadi, shuning
+// uchun har ishga tushirishdan oldin qo'llanadi.
+function patchCommonIni(file) {
   try {
     let text = ''
     try {
@@ -166,27 +167,67 @@ function disableMcpInFile(file) {
       else if (buf.includes(0)) text = buf.toString('utf16le').replace(/^\uFEFF/, '')
       else text = buf.toString('utf8')
     } catch {}
-    const banned = ['[mcp.metatrader]', '[mcp.metaeditor]']
-    const out = []
-    let skip = false
-    for (const line of text.split(/\r?\n/)) {
-      const trimmed = line.trim().toLowerCase()
-      if (trimmed.startsWith('[') && trimmed.endsWith(']')) skip = banned.includes(trimmed)
-      if (!skip) out.push(line)
+    const lines = text.split(/\r?\n/)
+    const targets = [
+      ['mcp.metatrader', 'Enable', '0'],
+      ['mcp.metaeditor', 'Enable', '0'],
+      ['experts', 'Enabled', '1'],
+    ]
+    for (const [section, key, value] of targets) {
+      let start = -1
+      let end = lines.length
+      for (let i = 0; i < lines.length; i++) {
+        const match = lines[i].trim().match(/^\[(.+)\]$/)
+        if (!match) continue
+        if (match[1].toLowerCase() === section) start = i
+        else if (start >= 0) { end = i; break }
+      }
+      if (start < 0) {
+        lines.push('', `[${section}]`, `${key}=${value}`)
+        continue
+      }
+      let found = false
+      for (let i = start + 1; i < end; i++) {
+        const match = lines[i].match(/^(\s*)([^=;#]+?)\s*=\s*(.*)$/)
+        if (match && match[2].trim().toLowerCase() === key.toLowerCase()) {
+          lines[i] = `${match[1]}${key}=${value}`
+          found = true
+          break
+        }
+      }
+      if (!found) lines.splice(start + 1, 0, `${key}=${value}`)
     }
-    while (out.length && !out[out.length - 1].trim()) out.pop()
-    out.push('', '[MCP.MetaTrader]', 'Enable=0', '', '[MCP.MetaEditor]', 'Enable=0', '')
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
+    lines.push('')
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    const body = Buffer.from(out.join('\r\n'), 'utf16le')
+    const body = Buffer.from(lines.join('\r\n'), 'utf16le')
     fs.writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), body]))
   } catch (error) {
     log(`  common.ini yozilmadi (${file}):`, error.message)
   }
 }
 
-function disableMcp(dataDir) {
+function prepareCommonIni(dataDir) {
   if (!dataDir) return
-  disableMcpInFile(path.join(dataDir, 'config', 'common.ini'))
+  patchCommonIni(path.join(dataDir, 'config', 'common.ini'))
+}
+
+// Barcha MT5 oynalarini yopamiz: keyingi ishga tushirishda yangi common.ini
+// (Algo Trading yoniq) qo'llanadi. Pozitsiyalar serverda qoladi, yo'qolmaydi.
+function killAllTerminals() {
+  if (process.platform !== 'win32') return
+  try {
+    spawnSync('taskkill', ['/F', '/IM', 'terminal64.exe'], { stdio: 'ignore', windowsHide: true })
+  } catch {}
+}
+
+function prepareAllTerminals() {
+  prepareCommonIni(installedDataDir())
+  try {
+    for (const name of fs.readdirSync(TERMINALS_DIR)) {
+      prepareCommonIni(path.join(TERMINALS_DIR, name))
+    }
+  } catch {}
 }
 
 // Eng yangi servers.dat ni qo'llaymiz: o'rnatilgan terminal yangi demo server
@@ -269,7 +310,7 @@ function prepareTerminal(account) {
   // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
   const target = path.join(TERMINALS_DIR, account.id)
   const exe = terminalExe(target)
-  if (fs.existsSync(exe)) { seedServers(target); disableMcp(target); return exe }
+  if (fs.existsSync(exe)) { seedServers(target); prepareCommonIni(target); return exe }
 
   if (!TERMINAL) {
     throw new Error('MT5_TERMINAL ko‘rsatilmagan (terminal64.exe yo‘li)')
@@ -285,7 +326,7 @@ function prepareTerminal(account) {
     throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
   }
   seedServers(target)
-  disableMcp(target)
+  prepareCommonIni(target)
   return terminalExe(target)
 }
 
@@ -522,7 +563,7 @@ function runPythonAccountCheck(account, terminalPath, portable = '1') {
 
 function launchDirect(account) {
   if (!TERMINAL) throw new Error('MT5_TERMINAL ko‘rsatilmagan')
-  disableMcp(installedDataDir())
+  prepareCommonIni(installedDataDir())
   const child = spawn(TERMINAL, [
     `/login:${account.login}`,
     `/password:${account.password}`,
@@ -561,8 +602,24 @@ async function verifyAccount(account, terminalPath, portable = '1') {
 const workers = new Map() // accountId -> { child, account, positions, balance, ready }
 const pending = new Map() // "accountId:key" -> timestamp
 const failures = new Map() // key -> ketma-ket xatolar soni
+const failureAt = new Map() // key -> oxirgi xato vaqti
 const sent = new Map() // command id -> key
 let lastCopyWarn = 0
+let lastTerminalRestart = 0
+let tradeFlagRestarts = 0
+
+function restartAllTerminals(reason) {
+  if (Date.now() - lastTerminalRestart < 60000) return
+  lastTerminalRestart = Date.now()
+  log(`  barcha terminal qayta ishga tushiriladi: ${reason}`)
+  killAllTerminals()
+  for (const [, handle] of running) { try { handle.child?.kill() } catch {} }
+  for (const [, state] of workers) { try { state.child?.kill() } catch {} }
+  running.clear()
+  workers.clear()
+  lastAttempt.clear()
+  pending.clear()
+}
 
 function startWorker(account, terminalPath, portable) {
   if (workers.has(account.id)) return workers.get(account.id)
@@ -598,6 +655,18 @@ function startWorker(account, terminalPath, portable) {
       let message
       try { message = JSON.parse(line) } catch { continue }
       if (message.type === 'ready') {
+        if (message.account?.terminal_trade_allowed === false || message.account?.terminal_api_disabled === true) {
+          log(`  ${account.login}: terminalda Algo Trading o‘chirilgan`)
+          state.ready = false
+          if (tradeFlagRestarts < 2) {
+            tradeFlagRestarts++
+            restartAllTerminals('Algo Trading o‘chiq edi')
+          } else {
+            log(`  ${account.login}: Algo Trading’ni yoqib bo‘lmadi — terminalda Ctrl+E kerak`)
+          }
+          return
+        }
+        tradeFlagRestarts = 0
         state.ready = true
         state.balance = Number(message.account?.balance) || 0
         log(`  ${account.login}: copy engine tayyor (${message.account?.currency} ${message.account?.balance})`)
@@ -611,10 +680,12 @@ function startWorker(account, terminalPath, portable) {
           if (key) {
             const count = (failures.get(key) || 0) + 1
             failures.set(key, count)
-            if (count === 3) log(`  ${account.login}: ${key} — 3 marta xato, takrorlash to‘xtatildi`)
+            failureAt.set(key, Date.now())
+            if (count === 3) log(`  ${account.login}: ${key} — 3 marta xato, 2 daqiqadan keyin qayta urinamiz`)
           }
         } else if (key) {
           failures.delete(key)
+          failureAt.delete(key)
         }
       }
     }
@@ -640,7 +711,15 @@ function sendCommand(accountId, command, key) {
 }
 
 function shouldSend(key) {
-  if ((failures.get(key) || 0) >= 3) return false
+  if ((failures.get(key) || 0) >= 3) {
+    // Vaqtinchalik xato (masalan Algo Trading o‘chiq) abadiy bloklamasin.
+    if (Date.now() - (failureAt.get(key) || 0) > 120000) {
+      failures.delete(key)
+      failureAt.delete(key)
+    } else {
+      return false
+    }
+  }
   const last = pending.get(key) || 0
   if (Date.now() - last < 6000) return false
   pending.set(key, Date.now())
@@ -724,6 +803,13 @@ async function main() {
       log(`Agent allaqachon ishlayapti (PID ${other}). Ikkinchi nusxa kerak emas.`)
       process.exit(0)
     }
+  }
+
+  // Eski terminal oynalari yopiladi: ularning common.ini si eski (Algo Trading
+  // o'chiq) bo'lishi mumkin. Yangi oyna patchni o'qib, trading yoniq ochiladi.
+  if (!DRY) {
+    killAllTerminals()
+    await new Promise((resolve) => setTimeout(resolve, 4000))
   }
 
   let stopping = false

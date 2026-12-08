@@ -139,6 +139,8 @@ summary = {
     "leverage": info.leverage,
     "trade_allowed": bool(info.trade_allowed),
     "terminal": mt5.terminal_info().name if mt5.terminal_info() else None,
+    "terminal_trade_allowed": bool(mt5.terminal_info().trade_allowed) if mt5.terminal_info() else None,
+    "terminal_api_disabled": bool(getattr(mt5.terminal_info(), "tradeapi_disabled", False)) if mt5.terminal_info() else None,
 }
 
 if info.login != login:
