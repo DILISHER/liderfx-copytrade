@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { CopySettings } from './CopySettings'
-import { getBackendSession, listMt5Accounts, type Mt5Account } from '../backend'
+import { getBackendSession, getMt5Command, listMt5Accounts, sendMt5Command, type Mt5Account } from '../backend'
 import { useT } from '../i18n'
 import { money, pct } from '../utils/format'
 import type { Basket, Copy, Squad, SquadJoin, Trader } from '../types'
@@ -47,6 +47,35 @@ export function Portfolio({
   const tr = useT()
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [reloadKey, setReloadKey] = useState(0)
+  const [confirmCmd, setConfirmCmd] = useState<{ accountId: string; type: 'close_all' | 'breakeven' } | null>(null)
+  const [cmdFeedback, setCmdFeedback] = useState<Record<string, string>>({})
+  const [cmdBusy, setCmdBusy] = useState(false)
+
+  // SAVE / XAVFSIZ: buyruq serverga ketadi, agent bajaradi (1-2 soniya), holat shu yerda yangilanadi.
+  const runCommand = async (account: Mt5Account, type: 'close_all' | 'breakeven') => {
+    setConfirmCmd(null)
+    setCmdBusy(true)
+    setCmdFeedback((prev) => ({ ...prev, [account.id]: 'Buyruq yuborilmoqda…' }))
+    try {
+      const id = await sendMt5Command(account.id, type)
+      let message = 'Agent kutilmoqda… kompyuter yoqilganini tekshiring'
+      for (let i = 0; i < 14; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        const cmd = await getMt5Command(id).catch(() => null)
+        if (cmd?.status === 'done') { message = cmd.resultMessage || 'Bajarildi'; break }
+        if (cmd?.status === 'failed') { message = cmd.resultMessage || 'Buyruq bajarilmadi'; break }
+      }
+      setCmdFeedback((prev) => ({ ...prev, [account.id]: message }))
+    } catch (error) {
+      setCmdFeedback((prev) => ({
+        ...prev,
+        [account.id]: error instanceof Error ? error.message : 'Buyruq yuborilmadi',
+      }))
+    } finally {
+      setCmdBusy(false)
+      setReloadKey((value) => value + 1)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -182,6 +211,48 @@ export function Portfolio({
                   })}
                 </div>
               )}
+              {(account.positions?.length ?? 0) > 0 && (
+                <div className="portfolio-actions">
+                  {confirmCmd?.accountId === account.id ? (
+                    <>
+                      <span className="portfolio-actions-label">
+                        {confirmCmd.type === 'close_all'
+                          ? (account.role === 'copier' ? 'Nusxa qilingan barcha bitimlar yopilsinmi?' : 'Barcha ochiq bitimlar yopilsinmi?')
+                          : 'SL ochilgan narx tepasiga ko‘tarilsinmi? (XAVFSIZ)'}
+                      </span>
+                      <button
+                        className="cmd-btn cmd-danger"
+                        type="button"
+                        disabled={cmdBusy}
+                        onClick={() => void runCommand(account, confirmCmd.type)}
+                      >
+                        {confirmCmd.type === 'close_all' ? 'Ha, yopish' : 'Ha, XAVFSIZ'}
+                      </button>
+                      <button className="cmd-btn" type="button" onClick={() => setConfirmCmd(null)}>Yo‘q</button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="cmd-btn cmd-save"
+                        type="button"
+                        onClick={() => setConfirmCmd({ accountId: account.id, type: 'close_all' })}
+                      >
+                        💾 SAVE{account.role === 'copier' ? ' — nusxalarni yopish' : ' — yopish'}
+                      </button>
+                      {account.role === 'trader' && (
+                        <button
+                          className="cmd-btn cmd-safe"
+                          type="button"
+                          onClick={() => setConfirmCmd({ accountId: account.id, type: 'breakeven' })}
+                        >
+                          🛡️ XAVFSIZ
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+              {cmdFeedback[account.id] && <small className="portfolio-cmd-feedback">{cmdFeedback[account.id]}</small>}
               {account.role === 'copier' && (
                 <CopySettings
                   key={account.id}

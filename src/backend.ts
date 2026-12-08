@@ -152,6 +152,34 @@ export async function unlinkMt5Account(id: string): Promise<void> {
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisob o‘chirilmadi')
 }
 
+export interface Mt5Command {
+  id: string
+  accountId: string
+  type: string
+  status: string
+  resultMessage: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export async function sendMt5Command(accountId: string, type: 'close_all' | 'breakeven'): Promise<string> {
+  const response = await fetch(`${API_BASE}/api/mt5/commands`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ accountId, type }),
+  })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Buyruq yuborilmadi')
+  return data.command.id as string
+}
+
+export async function getMt5Command(id: string): Promise<Mt5Command> {
+  const response = await fetch(`${API_BASE}/api/mt5/commands/${encodeURIComponent(id)}`, { headers: authHeaders() })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Buyruq holati olinmadi')
+  return data.command as Mt5Command
+}
+
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',

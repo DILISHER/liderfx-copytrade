@@ -520,3 +520,12 @@ input, select, textarea { border-radius: 12px; }
 .pos-vol { color: var(--muted); white-space: nowrap; }
 .pos-price { margin-left: auto; color: var(--muted); }
 .pos-row strong { min-width: 72px; text-align: right; }
+
+.portfolio-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.portfolio-actions-label { font-size: 12px; font-weight: 600; }
+.cmd-btn { border: 1px solid var(--border); background: var(--surface); color: var(--foreground); border-radius: 10px; padding: 9px 13px; font-size: 12px; font-weight: 700; }
+.cmd-btn:disabled { opacity: 0.6; }
+.cmd-save { background: #16a34a; border-color: #16a34a; color: #fff; }
+.cmd-safe { background: #2563eb; border-color: #2563eb; color: #fff; }
+.cmd-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.portfolio-cmd-feedback { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; }

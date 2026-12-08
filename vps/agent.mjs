@@ -769,6 +769,99 @@ function shouldSend(key) {
   return true
 }
 
+let pollingCommands = false
+let lastCommandLogAt = 0
+
+function isCopyPositionLocal(pos) {
+  return Number(pos.magic) === 770077 || String(pos.comment || '').startsWith('LF:')
+}
+
+function commandPositions(state, command) {
+  const all = Array.isArray(state.positions) ? state.positions : []
+  // Treyder: faqat o'z bitimlari. Follower: faqat nusxa (LF:) bitimlar — qo'lda ochilganiga tegmaymiz.
+  return command.role === 'copier' ? all.filter(isCopyPositionLocal) : all.filter((pos) => !isCopyPositionLocal(pos))
+}
+
+// XAVFSIZ: SLni ochilish narxidan foydali tomonga (0.02% bufer bilan) ko'taramiz.
+// Joriy narx hali ochilishdan pastda bo'lsa, bunday SL yuborilmaydi (MT5 rad etadi).
+function breakevenStop(pos) {
+  const open = Number(pos.price_open) || 0
+  const current = Number(pos.price_current) || 0
+  if (!(open > 0)) return null
+  const offset = open * 0.0002
+  const round5 = (value) => Number(value.toFixed(5))
+  if (Number(pos.type) === 0) {
+    const sl = round5(open + offset)
+    if (current > 0 && sl >= current) return null
+    if (Number(pos.sl) > 0 && sl <= Number(pos.sl)) return null
+    return sl
+  }
+  const sl = round5(open - offset)
+  if (current > 0 && sl <= current) return null
+  if (Number(pos.sl) > 0 && sl >= Number(pos.sl)) return null
+  return sl
+}
+
+async function finishCommand(command, status, message) {
+  try {
+    await api(`/api/agent/commands/${encodeURIComponent(command.id)}/result`, { method: 'POST', body: { status, message } })
+  } catch {}
+  log(`  buyruq ${command.type} (${command.login || command.accountId}): ${message}`)
+}
+
+async function executeCommand(command) {
+  const state = workers.get(command.accountId)
+  if (!state?.ready) {
+    // Terminal tayyor emas: natija yozmaymiz — 60 soniyadan keyin qayta olinadi.
+    log(`  buyruq ${command.type} (${command.login || command.accountId}): terminal tayyor emas, keyinroq bajariladi`)
+    return
+  }
+  try {
+    const positions = commandPositions(state, command)
+    if (!positions.length) {
+      await finishCommand(command, 'done', 'Ochiq bitim topilmadi')
+      return
+    }
+    let sentCount = 0
+    for (const pos of positions) {
+      if (command.type === 'close_all') {
+        if (sendCommand(command.accountId, { cmd: 'close', ticket: Number(pos.ticket) }, `cmd:${command.id}`)) sentCount++
+      } else if (command.type === 'breakeven') {
+        const sl = breakevenStop(pos)
+        if (sl == null) continue
+        if (sendCommand(command.accountId, { cmd: 'modify', ticket: Number(pos.ticket), sl, tp: Number(pos.tp) || 0 }, `cmd:${command.id}`)) sentCount++
+      }
+    }
+    if (command.type === 'breakeven' && !sentCount) {
+      await finishCommand(command, 'done', 'SL ko‘tarilmadi: narx ochilishdan pastda yoki SL allaqachon tepada')
+    } else {
+      await finishCommand(command, 'done', `${sentCount} ta bitimga buyruq yuborildi`)
+    }
+  } catch (error) {
+    await finishCommand(command, 'failed', `Xato: ${error.message}`)
+  }
+}
+
+async function pollCommands() {
+  if (pollingCommands) return
+  if (fs.existsSync(PAUSE_FILE)) return
+  pollingCommands = true
+  try {
+    const data = await api('/api/agent/commands')
+    const commands = Array.isArray(data.commands) ? data.commands : []
+    for (const command of commands) {
+      await executeCommand(command)
+    }
+  } catch (error) {
+    if (Date.now() - lastCommandLogAt > 60000) {
+      lastCommandLogAt = Date.now()
+      log('  buyruqlar olinmadi:', error.message)
+    }
+  } finally {
+    pollingCommands = false
+  }
+}
+
 function copyTick() {
   if (!COPY_ENABLED) return
   if (fs.existsSync(PAUSE_FILE)) return
@@ -882,6 +975,8 @@ async function main() {
 
   const copyTimer = setInterval(copyTick, Number(process.env.MT5_COPY_INTERVAL_MS || 300))
   if (typeof copyTimer.unref === 'function') copyTimer.unref()
+  const commandTimer = setInterval(() => { void pollCommands() }, 1500)
+  if (typeof commandTimer.unref === 'function') commandTimer.unref()
 
   do {
     try {

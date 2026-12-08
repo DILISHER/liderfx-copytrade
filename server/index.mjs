@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
+import { buildChartUrl, tradeCaption, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -83,6 +84,17 @@ const sqliteSchema = `
     profit REAL,
     updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS mt5_commands (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    result_message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    claimed_at TEXT
+  );
 `
 
 const postgresSchema = `
@@ -130,6 +142,17 @@ const postgresSchema = `
     equity REAL,
     profit REAL,
     updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS mt5_commands (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    result_message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    claimed_at TEXT
   );
 `
 
@@ -470,6 +493,103 @@ async function getPositionsMap(ids) {
   return map
 }
 
+const COMMAND_TYPES = new Set(['close_all', 'breakeven'])
+
+async function findAccountForUser(accountId, userId) {
+  if (!accountId) return null
+  if (pgPool) {
+    const result = await pgPool.query('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = $1 AND user_id = $2', [accountId, userId])
+    return result.rows[0] ?? null
+  }
+  return db.prepare('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = ? AND user_id = ?').get(accountId, userId) ?? null
+}
+
+async function getAccountBasic(id) {
+  if (pgPool) {
+    const result = await pgPool.query('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = $1', [id])
+    return result.rows[0] ?? null
+  }
+  return db.prepare('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = ?').get(id) ?? null
+}
+
+async function createCommand(accountId, userId, type) {
+  const now = new Date().toISOString()
+  const id = crypto.randomUUID()
+  if (pgPool) {
+    await pgPool.query(
+      "INSERT INTO mt5_commands (id, account_id, user_id, type, status, created_at, updated_at) VALUES ($1,$2,$3,$4,'pending',$5,$5)",
+      [id, accountId, userId, type, now],
+    )
+  } else {
+    db.prepare(
+      "INSERT INTO mt5_commands (id, account_id, user_id, type, status, created_at, updated_at) VALUES (?,?,?,?,'pending',?,?)",
+    ).run(id, accountId, userId, type, now, now)
+  }
+  return { id, accountId, userId, type, status: 'pending', resultMessage: null, createdAt: now, updatedAt: now }
+}
+
+function publicCommand(row) {
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    type: row.type,
+    status: row.status,
+    resultMessage: row.result_message ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+async function getCommandForUser(id, userId) {
+  if (pgPool) {
+    const result = await pgPool.query('SELECT * FROM mt5_commands WHERE id = $1 AND user_id = $2', [id, userId])
+    return result.rows[0] ?? null
+  }
+  return db.prepare('SELECT * FROM mt5_commands WHERE id = ? AND user_id = ?').get(id, userId) ?? null
+}
+
+async function listPendingCommands(limit = 20) {
+  const now = new Date().toISOString()
+  const staleBefore = new Date(Date.now() - 60000).toISOString()
+  let rows
+  if (pgPool) {
+    rows = (await pgPool.query(
+      `SELECT c.id, c.account_id, c.type, a.role, a.login FROM mt5_commands c
+       JOIN mt5_accounts a ON a.id = c.account_id
+       WHERE c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < $1)
+       ORDER BY c.created_at ASC LIMIT $2`,
+      [staleBefore, limit],
+    )).rows
+    for (const row of rows) {
+      await pgPool.query("UPDATE mt5_commands SET status = 'processing', claimed_at = $1, updated_at = $1 WHERE id = $2", [now, row.id])
+    }
+  } else {
+    rows = db.prepare(
+      `SELECT c.id AS id, c.account_id AS account_id, c.type AS type, a.role AS role, a.login AS login
+       FROM mt5_commands c JOIN mt5_accounts a ON a.id = c.account_id
+       WHERE c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < ?)
+       ORDER BY c.created_at ASC LIMIT ?`,
+    ).all(staleBefore, limit)
+    const claim = db.prepare("UPDATE mt5_commands SET status = 'processing', claimed_at = ?, updated_at = ? WHERE id = ?")
+    for (const row of rows) claim.run(now, now, row.id)
+  }
+  return rows.map((row) => ({ id: row.id, accountId: row.account_id, type: row.type, role: row.role, login: row.login }))
+}
+
+async function setCommandResult(id, status, message) {
+  const now = new Date().toISOString()
+  if (pgPool) {
+    const result = await pgPool.query(
+      'UPDATE mt5_commands SET status = $1, result_message = $2, updated_at = $3 WHERE id = $4',
+      [status, message ?? null, now, id],
+    )
+    return result.rowCount > 0
+  }
+  const result = db.prepare('UPDATE mt5_commands SET status = ?, result_message = ?, updated_at = ? WHERE id = ?')
+    .run(status, message ?? null, now, id)
+  return result.changes > 0
+}
+
 function verifyAgentToken(req) {
   if (!MT5_AGENT_TOKEN) return { ok: false, code: 503, error: 'MT5_AGENT_TOKEN sozlanmagan' }
   const given = Buffer.from(String(req.headers['x-agent-token'] ?? ''))
@@ -557,6 +677,119 @@ async function sendTelegramMessage(userId, text) {
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) throw new Error(`Telegram xabar yuborilmadi: ${data.description ?? response.status}`)
   return data.result
+}
+
+// ---- Telegram bot: grafik-vijdet xabarlari + SAVE/XAVFSIZ inline tugmalari (polling) ----
+
+async function tgSend(method, payload, timeoutMs = 15000) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(`Telegram ${method}: ${data.description ?? response.status}`)
+  return data.result
+}
+
+async function sendTradeWidget(account, pos) {
+  const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
+  const caption = tradeCaption({
+    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
+    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
+    isCopy: isCopyPosition(pos),
+  })
+  const keyboard = tradeKeyboard(account.id, account.role)
+  const photo = buildChartUrl({
+    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
+    current: pos.price_current, sl: pos.sl, tp: pos.tp,
+  })
+  try {
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+  } catch {
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
+  }
+}
+
+async function notifyNewPositions(accountId, positions) {
+  if (!BOT_TOKEN || !positions.length) return
+  try {
+    const account = await getAccountBasic(accountId)
+    if (!account) return
+    for (const pos of positions) {
+      await sendTradeWidget(account, pos).catch((error) => console.error('[bot] vijdet yuborilmadi:', error.message))
+    }
+  } catch (error) {
+    console.error('[bot] notify xato:', error.message)
+  }
+}
+
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/'
+let botOffset = 0
+let botPollFailLogAt = 0
+
+async function answerCallback(id, text, alert = false) {
+  await tgSend('answerCallbackQuery', { callback_query_id: id, text, show_alert: alert }).catch(() => {})
+}
+
+async function handleBotCallback(query) {
+  const parsed = parseCommandCallback(query.data)
+  const userId = query.from?.id
+  if (!parsed) return answerCallback(query.id, 'Noma’lum buyruq')
+  const account = userId ? await findAccountForUser(parsed.accountId, userId) : null
+  if (!account) return answerCallback(query.id, 'Hisob topilmadi', true)
+  const type = commandTypeForAction(parsed.action)
+  if (type === 'breakeven' && account.role !== 'trader') {
+    return answerCallback(query.id, 'XAVFSIZ faqat treyder uchun', true)
+  }
+  await createCommand(account.id, userId, type)
+  return answerCallback(query.id, type === 'close_all' ? '✅ Yopish buyrug’i yuborildi' : '✅ XAVFSIZ buyrug’i yuborildi')
+}
+
+async function handleBotMessage(message) {
+  const text = String(message.text ?? '').trim()
+  const isStart = text.startsWith('/start')
+  if (!isStart && !text.startsWith('/help')) return
+  const body = isStart
+    ? '👋 LiderFX botga xush kelibsiz!\n\nTreyder bitim ochganda shu yerga grafik-vijdet keladi: ochilish narxi, SL va TP chiziqlari bilan. Tugmalar orqali bitimlarni yopishingiz (SAVE) yoki SLni foydaga ko‘tarishingiz (XAVFSIZ, faqat treyder) mumkin.'
+    : 'Yordam: bitim xabaridagi 💾 SAVE — ochiq bitimlarni yopadi, 🛡️ XAVFSIZ — SLni ochilish narxidan tepaga ko‘taradi (faqat treyder). To‘liq boshqaruv — Mini App Portfel bo‘limida.'
+  await tgSend('sendMessage', {
+    chat_id: message.chat.id,
+    text: body,
+    reply_markup: { inline_keyboard: [[{ text: '📱 CopyTrade ni ochish', web_app: { url: APP_PUBLIC_URL } }]] },
+  }).catch(() => {})
+}
+
+async function handleBotUpdate(update) {
+  if (update.callback_query) return handleBotCallback(update.callback_query)
+  if (update.message) return handleBotMessage(update.message)
+  return undefined
+}
+
+async function botPollLoop() {
+  while (true) {
+    try {
+      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message'] }, 40000)
+      for (const update of updates ?? []) {
+        botOffset = update.update_id + 1
+        await handleBotUpdate(update).catch((error) => console.error('[bot] update xato:', error.message))
+      }
+    } catch (error) {
+      if (Date.now() - botPollFailLogAt > 60000) {
+        botPollFailLogAt = Date.now()
+        console.error('[bot] polling xato:', error.message)
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+    }
+  }
+}
+
+if (BOT_TOKEN && process.env.BOT_POLLING !== 'false') {
+  tgSend('deleteWebhook', { drop_pending_updates: false }).catch(() => {})
+  console.log('Telegram bot polling ishga tushdi')
+  void botPollLoop()
 }
 
 const SUPPORTED_EXCHANGES = new Set(['binance', 'bybit', 'okx', 'forex'])
@@ -858,12 +1091,40 @@ const server = http.createServer(async (req, res) => {
       const positions = cleanPositions(body.positions)
       if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
       const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
+      const previous = await getPositionsMap([agentPositionsMatch[1]])
+      const previousRow = previous.get(agentPositionsMatch[1])
+      const previousTickets = previousRow ? new Set(parsePositionsJson(previousRow.positions).map((item) => item.ticket)) : null
       const updated = await setAccountPositions(
         agentPositionsMatch[1], positions,
         numOrNull(body.balance), numOrNull(body.equity), numOrNull(body.profit),
       )
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      // Birinchi yozuv baseline hisoblanadi (eski bitimlarga xabar ketmaydi). Keyingi yangi ticketlar — bot vijdeti.
+      if (previousTickets) {
+        const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
+        if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh)
+      }
       return send(res, 200, { ok: true, count: positions.length })
+    }
+
+    // Agent: telefondan/botdan kelgan buyruqlar (SAVE / XAVFSIZ). Faqat agent token.
+    if (req.method === 'GET' && url.pathname === '/api/agent/commands') {
+      const auth = verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const commands = await listPendingCommands(20)
+      return send(res, 200, { ok: true, commands })
+    }
+
+    const agentCommandResultMatch = url.pathname.match(/^\/api\/agent\/commands\/([A-Za-z0-9-]+)\/result$/)
+    if (req.method === 'POST' && agentCommandResultMatch) {
+      const auth = verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const body = await readJson(req)
+      const status = String(body.status ?? '')
+      if (!['done', 'failed'].includes(status)) return send(res, 400, { ok: false, error: 'status yaroqsiz' })
+      const updated = await setCommandResult(agentCommandResultMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 300) : null)
+      if (!updated) return send(res, 404, { ok: false, error: 'Buyruq topilmadi' })
+      return send(res, 200, { ok: true })
     }
 
     // Quyidagilar server-issued session talab qiladi.
@@ -874,6 +1135,25 @@ const server = http.createServer(async (req, res) => {
       const positionsMap = await getPositionsMap(rows.map((row) => row.id))
       const accounts = rows.map((row) => publicAccount(row, positionsMap.get(row.id)))
       return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) })
+    }
+
+    // Telefon/bot buyruqlari: SAVE (ochiq bitimlarni yopish), XAVFSIZ (faqat treyder: SLni foydaga).
+    if (req.method === 'POST' && url.pathname === '/api/mt5/commands') {
+      const body = await readJson(req)
+      const type = String(body.type ?? '')
+      if (!COMMAND_TYPES.has(type)) return send(res, 400, { ok: false, error: 'type yaroqsiz: close_all yoki breakeven' })
+      const account = await findAccountForUser(String(body.accountId ?? ''), userId)
+      if (!account) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      if (type === 'breakeven' && account.role !== 'trader') return send(res, 400, { ok: false, error: 'XAVFSIZ faqat treyder hisobida ishlaydi' })
+      const command = await createCommand(account.id, userId, type)
+      return send(res, 201, { ok: true, command })
+    }
+
+    const mt5CommandMatch = url.pathname.match(/^\/api\/mt5\/commands\/([A-Za-z0-9-]+)$/)
+    if (req.method === 'GET' && mt5CommandMatch) {
+      const row = await getCommandForUser(mt5CommandMatch[1], userId)
+      if (!row) return send(res, 404, { ok: false, error: 'Buyruq topilmadi' })
+      return send(res, 200, { ok: true, command: publicCommand(row) })
     }
 
     if (req.method === 'POST' && url.pathname === '/api/mt5/accounts') {
