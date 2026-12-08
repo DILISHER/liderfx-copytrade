@@ -11,7 +11,6 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>CopyTrade — Marketplace</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script>
       window.__lfLastError = '';
       window.addEventListener('error', function (e) { window.__lfLastError = String((e && e.message) || 'Yuklanish xatosi'); });
@@ -27,10 +26,12 @@
           var b = document.createElement('button'); b.textContent = 'Qayta yuklash'; b.style.cssText = 'background:#4a9eff;color:#fff;border:none;border-radius:12px;padding:12px 22px;font-size:15px;font-weight:700';
           b.onclick = function () { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} location.replace('/?cb=' + Date.now()); };
           d.appendChild(h); d.appendChild(p); d.appendChild(err); d.appendChild(b);
-          document.body.appendChild(d);
+          (document.body || document.documentElement).appendChild(d);
+          setInterval(function () { if (root.children.length > 0) { var el = document.getElementById('lf-boot-fallback'); if (el) el.remove(); } }, 1000);
         }
-      }, 7000);
+      }, 6000);
     </script>
+    <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
     <div id="root"></div>
