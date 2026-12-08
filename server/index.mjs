@@ -746,14 +746,15 @@ function stopLiveWidget(key) {
   liveWidgets.delete(key)
 }
 
-function startLiveWidget(account, pos, messageId) {
+function startLiveWidget(account, pos, messageId, mode = 'photo', keyboard = null) {
   const key = widgetKey(account.user_id, messageId)
   if (liveWidgets.has(key)) return
   liveWidgets.set(key, {
-    accountId: account.id, chatId: account.user_id, messageId,
-    ticket: Number(pos.ticket), startedAt: Date.now(), failures: 0, running: false, timer: null, lastStateJson: null,
+    accountId: account.id, chatId: account.user_id, messageId, mode, keyboard,
+    ticket: Number(pos.ticket), startedAt: Date.now(), failures: 0, running: false, timer: null,
+    lastStateJson: null, lastKey: null, lastPhoto: null, lastCaption: '', isCopy: isCopyPosition(pos),
   })
-  scheduleWidgetTick(key, 3000)
+  scheduleWidgetTick(key, 15000)
 }
 
 async function tickLiveWidget(key) {
@@ -769,34 +770,58 @@ async function tickLiveWidget(key) {
     let candlesMap = {}
     try { candlesMap = row?.candles ? JSON.parse(row.candles) : {} } catch {}
     if (!pos) {
-      if (job.lastStateJson) {
-        try {
+      // Bitim yopildi: yakuniy holatni qoldirib to'xtaymiz.
+      try {
+        if (job.mode === 'widget' && job.lastStateJson) {
           const last = JSON.parse(job.lastStateJson)
           last.closed = true
           await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: JSON.stringify(last) })
-        } catch {}
-      }
+        } else if (job.mode === 'photo' && job.lastPhoto) {
+          await tgSend('editMessageMedia', {
+            chat_id: job.chatId, message_id: job.messageId,
+            media: { type: 'photo', media: job.lastPhoto, caption: `✅ Bitim yopildi\n${job.lastCaption}`.slice(0, 1024) },
+            reply_markup: job.keyboard,
+          })
+        }
+      } catch {}
       stopLiveWidget(key)
       return
     }
     const account = await getAccountBasic(job.accountId)
-    const stateJson = buildWidgetState({
+    const trade = {
       symbol: pos.symbol, side: Number(pos.type) === 1 ? 'SELL' : 'BUY', volume: pos.volume,
       entry: pos.price_open, current: pos.price_current, sl: pos.sl, tp: pos.tp,
-      profit: pos.profit, ticket: pos.ticket, role: account?.role,
-    }, candlesMap?.[pos.symbol])
-    job.lastStateJson = stateJson
-    await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: stateJson })
+    }
+    if (job.mode === 'widget') {
+      const stateJson = buildWidgetState({ ...trade, profit: pos.profit, ticket: pos.ticket, role: account?.role }, candlesMap?.[pos.symbol])
+      job.lastStateJson = stateJson
+      await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: stateJson })
+    } else {
+      const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+      const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: job.isCopy })
+      const editKey = `${photo}|${caption}`
+      if (editKey !== job.lastKey) {
+        job.lastKey = editKey
+        job.lastPhoto = photo
+        job.lastCaption = caption
+        await tgSend('editMessageMedia', {
+          chat_id: job.chatId, message_id: job.messageId,
+          media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
+          reply_markup: job.keyboard,
+        })
+      }
+    }
     job.failures = 0
-    scheduleWidgetTick(key, 3000)
+    scheduleWidgetTick(key, 15000)
   } catch (error) {
-    if (String(error.message || '').includes('message is not modified')) {
+    const message = String(error.message || '')
+    if (message.includes('message is not modified')) {
       job.failures = 0
-      scheduleWidgetTick(key, 3000)
+      scheduleWidgetTick(key, 15000)
     } else {
       job.failures++
       if (job.failures >= 8) { stopLiveWidget(key); return }
-      scheduleWidgetTick(key, Math.min(30000, 3000 * Math.pow(2, job.failures)))
+      scheduleWidgetTick(key, Math.min(120000, 15000 * Math.pow(2, job.failures)))
     }
   } finally {
     const current = liveWidgets.get(key)
@@ -812,24 +837,35 @@ async function sendTradeWidget(account, pos, candles) {
   }
   const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: isCopyPosition(pos) })
   const keyboard = tradeKeyboard(account.id, account.role)
-  // 1) Jonli HTML-vijdet (Bot API 10.4): real M1 shamlar + SAVE/XAVFSIZ tugmalari ichida.
-  try {
-    const stateJson = buildWidgetState({ ...trade, profit: pos.profit, ticket: pos.ticket, role: account.role }, candles)
-    const sent = await tgSend('sendWidget', {
-      chat_id: account.user_id, html: WIDGET_HTML, caption: caption.slice(0, 1024),
-      chat_data: stateJson, allow_queries: true,
-    })
-    if (sent?.message_id) { startLiveWidget(account, pos, sent.message_id); return }
-  } catch (error) {
-    console.error('[bot] vijet yuborilmadi, fotoga o‘tamiz:', error.message)
+  // HTML-vijdetlar Telegram tomonidan oddiy botlar uchun yopilgan (INPUT_MEDIA_WIDGET_NOT_ALLOWED,
+  // 13-noy 2026). TELEGRAM_WIDGETS=1 bo'lsa yana uriniladi; aks holda jonli tahrirlanadigan foto-vijdet.
+  if (process.env.TELEGRAM_WIDGETS === '1') {
+    try {
+      const stateJson = buildWidgetState({ ...trade, profit: pos.profit, ticket: pos.ticket, role: account.role }, candles)
+      const sent = await tgSend('sendWidget', {
+        chat_id: account.user_id, html: WIDGET_HTML, caption: caption.slice(0, 1024),
+        chat_data: stateJson, allow_queries: true,
+      })
+      if (sent?.message_id) { startLiveWidget(account, pos, sent.message_id, 'widget', keyboard); return }
+    } catch (error) {
+      console.error('[bot] vijet yuborilmadi, fotoga o‘tamiz:', error.message)
+    }
   }
-  // 2) Zaxira: statik real grafik foto + inline tugmalar (eski Telegramlar uchun).
   const photo = buildChartUrl(trade, candles)
+  let sentId = null
+  let photoSent = false
   try {
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+    sentId = sent?.message_id ?? null
+    photoSent = Boolean(sentId)
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
+    try {
+      const sent = await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
+      sentId = sent?.message_id ?? null
+    } catch {}
   }
+  // Foto-vijdet jonli: har 15 soniyada yangi real grafik bilan tahrirlab turamiz.
+  if (photoSent && sentId) startLiveWidget(account, pos, sentId, 'photo', keyboard)
 }
 
 // Vijet so‘rovi: data = c/b/r + ticket. Egasi tekshiriladi, buyruq o‘sha hisobga ketadi.
