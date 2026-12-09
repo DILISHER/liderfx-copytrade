@@ -162,45 +162,29 @@ export function fmtPrice(value, digits) {
 export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy }) {
   const d = priceDigits(entry)
   const lines = [
-    `${side === 'SELL' ? '🔴' : '🟢'} ${side} · ${symbol} · ${volume} lot${isCopy ? ' · 🔁' : ''}`,
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} · ${symbol}`,
+    `📊 ENTRY: ${fmtPrice(entry, d)} · ${volume} lot${isCopy ? ' · 🔁 nusxa' : ''}`,
+    '',
   ]
   if (Number(tp) > 0) lines.push(`🎯 TP: ${fmtPrice(tp, d)}`)
   if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}`)
-  lines.push(`📊 ENTRY: ${fmtPrice(entry, d)}`)
-  lines.push(`📌 ${fmtClock(openedAtMs)}`)
+  lines.push(`📌 Open: ${fmtClock(openedAtMs)}`)
   return lines.join('\n')
 }
 
-export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, reason, isCopy }) {
+export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
-  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} · ${symbol} · ${volume} lot${isCopy ? ' · 🔁' : ''}`
+  const signed = `${p >= 0 ? '+' : ''}${p.toFixed(2)}`
+  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} · ${symbol}`
   const entryLine = `📊 ENTRY: ${fmtPrice(entry, d)} → ${fmtPrice(closePrice, d)}`
-  const durationLine = `🕰️ ${fmtDuration(closedAtMs - openedAtMs)}`
-  const reasonText = String(reason || '')
-  if (reasonText.startsWith('TP')) {
-    return [
-      `🎉 TP · 💲 ${p >= 0 ? '+' : ''}${p.toFixed(2)} 💲`,
-      head,
-      entryLine,
-      `🪓 ${fmtClock(closedAtMs)}`,
-      durationLine,
-    ].join('\n')
-  }
-  if (reasonText.startsWith('SL')) {
-    return [
-      `🤬 SL · 🩸 ${p.toFixed(2)} 🩸`,
-      head,
-      entryLine,
-      `🪓 ${fmtClock(closedAtMs)}`,
-      durationLine,
-    ].join('\n')
-  }
-  return [
-    `🪓 Yopildi: ${fmtClock(closedAtMs)}`,
-    head,
-    entryLine,
-    `${p >= 0 ? '💰' : '🩸'} ${p >= 0 ? '+' : ''}${p.toFixed(2)}`,
-    durationLine,
-  ].join('\n')
+  const timeLine = `📌 Open: ${fmtClock(openedAtMs)} → Close: ${fmtClock(closedAtMs)} · 🕰️ ${fmtDuration(closedAtMs - openedAtMs)}`
+  let firstLine
+  if (cause === 'tp') firstLine = `🎉 TP · 💲 ${signed} 💲`
+  else if (cause === 'sl') firstLine = `🤬 SL · 🩸 ${p.toFixed(2)} 🩸`
+  else if (cause === 'xavfsiz-sl') firstLine = `🛡️ XAVFSIZ → SL · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
+  else if (cause === 'save') firstLine = `🪓 SAVE bosildi · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
+  else if (cause === 'trader') firstLine = `🪓 Treyder yopdi · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
+  else firstLine = `🪓 Yopildi: ${fmtClock(closedAtMs)} · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
+  return [firstLine, head, entryLine, timeLine].join('\n')
 }

@@ -9,7 +9,6 @@ import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
-import { buildAnimatedMt5Gif } from './chart-anim.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -572,6 +571,7 @@ async function getAccountBasic(id) {
 async function createCommand(accountId, userId, type) {
   const now = new Date().toISOString()
   const id = crypto.randomUUID()
+  if (type === 'close_all') saveMarks.set(accountId, Date.now())
   if (pgPool) {
     await pgPool.query(
       "INSERT INTO mt5_commands (id, account_id, user_id, type, status, created_at, updated_at) VALUES ($1,$2,$3,$4,'pending',$5,$5)",
@@ -753,6 +753,8 @@ async function tgSend(method, payload, timeoutMs = 15000) {
 
 // Bitim tarixi: ochilish + SL/TP o'zgarishlari (vaqtlari bilan) — yopilish skrinshoti uchun.
 const tradeTrackers = new Map()
+const saveMarks = new Map() // accountId -> oxirgi SAVE (close_all) buyrug'i vaqti
+const recentCloses = [] // {symbol, side, closedAt} — nusxa yopilish sababi uchun
 
 function trackerKey(accountId, ticket) { return `${accountId}:${ticket}` }
 
@@ -809,21 +811,6 @@ function mt5ChartBuffer(trade, candles) {
   try { return renderMt5Chart(trade, candles) } catch { return null }
 }
 
-async function tgSendAnimation(chatId, gifBuffer, caption, keyboard) {
-  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
-  const form = new FormData()
-  form.append('chat_id', String(chatId))
-  form.append('caption', caption.slice(0, 1024))
-  form.append('reply_markup', JSON.stringify(keyboard))
-  form.append('animation', new Blob([gifBuffer], { type: 'image/gif' }), 'chart.gif')
-  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendAnimation`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || !data.ok) throw new Error(`Telegram sendAnimation: ${data.description ?? response.status}`)
-  return data.result
-}
-
 async function sendTradeWidget(account, pos, candles) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
@@ -836,11 +823,6 @@ async function sendTradeWidget(account, pos, candles) {
     sl: pos.sl, tp: pos.tp, openedAtMs, isCopy: isCopyPosition(pos),
   })
   const keyboard = tradeKeyboard(account.id, account.role)
-  try {
-    const gif = await buildAnimatedMt5Gif(trade, candles)
-    await tgSendAnimation(account.user_id, gif, caption, keyboard)
-    return
-  } catch (error) { console.error('[bot] animatsiya yuborilmadi:', error.message) }
   const buf = mt5ChartBuffer(trade, candles)
   if (buf) {
     try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] ochilish skrinshoti yuborilmadi:', error.message) }
@@ -866,12 +848,26 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const closedAt = Number(info.closeTime) > 0 ? Number(info.closeTime) * 1000 : Date.now()
   const sl = Number(info.sl) || tr?.sl || 0
   const tp = Number(info.tp) || tr?.tp || 0
-  let reason = 'Qo‘lda yopildi'
-  if (tp > 0 && (side === 'BUY' ? closePrice >= tp : closePrice <= tp)) reason = 'TP ga yetdi'
-  else if (sl > 0 && (side === 'BUY' ? closePrice <= sl : closePrice >= sl)) reason = 'SL ga tegdi'
+  const tradeSymbol = info.symbol || tr?.symbol || ''
+  const tpHit = tp > 0 && (side === 'BUY' ? closePrice >= tp : closePrice <= tp)
+  const slHit = sl > 0 && (side === 'BUY' ? closePrice <= sl : closePrice >= sl)
+  const breakevenMoved = Boolean(tr && tr.initialSl !== tr.sl && (side === 'BUY' ? tr.sl >= entry : tr.sl <= entry))
+  const saveAt = saveMarks.get(account.id) || 0
+  const isSaveClose = saveAt > 0 && closedAt - saveAt >= 0 && closedAt - saveAt < 120000
+  const traderClosedRecently = account.role === 'copier' && recentCloses.some(
+    (item) => item.symbol === tradeSymbol && item.side === side && closedAt - item.closedAt >= 0 && closedAt - item.closedAt < 180000,
+  )
+  let cause = 'manual'
+  if (tpHit) cause = 'tp'
+  else if (slHit && breakevenMoved) cause = 'xavfsiz-sl'
+  else if (slHit) cause = 'sl'
+  else if (isSaveClose) cause = 'save'
+  else if (traderClosedRecently) cause = 'trader'
+  recentCloses.push({ symbol: tradeSymbol, side, closedAt })
+  while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
   const caption = buildCloseCaption({
-    symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
-    entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, reason,
+    symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
+    entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, cause,
     isCopy: account.role === 'copier',
   })
   const trade = {
@@ -879,11 +875,6 @@ async function notifyClosedTrade(account, info, candlesMap) {
     entry, current: closePrice, sl, tp, profit,
   }
   const keyboard = tradeKeyboard(account.id, account.role)
-  try {
-    const gif = await buildAnimatedMt5Gif(trade, candlesMap?.[trade.symbol])
-    await tgSendAnimation(account.user_id, gif, caption, keyboard)
-    return
-  } catch (error) { console.error('[bot] yopilish animatsiyasi yuborilmadi:', error.message) }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (buf) {
     try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }

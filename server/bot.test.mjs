@@ -73,34 +73,53 @@ test('haqiqiy M1 grafik: Close/High/Low va HH:MM yorliqlar', () => {
   assert.match(config.options.plugins.title.text, /M1/)
 })
 
-test('ochilish bilmasi: BUY o‘rtada, TP/SL/ENTRY tartibida, HH:MM', () => {
+test('ochilish: BUY qator, ENTRY+lot, bo‘sh qator, TP, SL, Open vaqti', () => {
   const cap = buildOpenCaption({ symbol: 'XAUUSD', side: 'BUY', volume: 0.2, entry: 2650.12, sl: 2640, tp: 2680, openedAtMs: 1733700000000, isCopy: false })
   const lines = cap.split('\n')
-  assert.match(lines[0], /^🟢 BUY · XAUUSD/)
-  assert.match(lines[1], /^🎯 TP: 2680\.00$/)
-  assert.match(lines[2], /^🛑 SL: 2640\.00$/)
-  assert.match(lines[3], /^📊 ENTRY: 2650\.12$/)
-  assert.match(lines[4], /^📌 \d{2}:\d{2}$/)
+  assert.equal(lines.length, 6)
+  assert.match(lines[0], /^🟢 BUY · XAUUSD$/)
+  assert.match(lines[1], /^📊 ENTRY: 2650\.12 · 0\.2 lot$/)
+  assert.equal(lines[2], '')
+  assert.match(lines[3], /^🎯 TP: 2680\.00$/)
+  assert.match(lines[4], /^🛑 SL: 2640\.00$/)
+  assert.match(lines[5], /^📌 Open: \d{2}:\d{2}$/)
 })
 
-test('yopilish TP: 🎉 va 💲 foyda, 🪓 vaqt, 🕰️ davomiylik — Ozgarishlarsiz', () => {
+test('yopilish TP: 🎉💲 foyda, ENTRY narxlari, Open/Close va 🕰️', () => {
   const cap = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.095, profit: 200,
-    openedAtMs: 1733700000000, closedAtMs: 1733704500000, reason: 'TP ga yetdi', isCopy: true,
+    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'tp', isCopy: false,
   })
-  assert.match(cap, /^🎉 TP · 💲 \+200\.00 💲$/m)
-  assert.match(cap, /📊 ENTRY: 1\.08500 → 1\.09500/)
-  assert.match(cap, /🪓 \d{2}:\d{2}/)
-  assert.match(cap, /🕰️ 1 soat 15 daqiqa/)
+  const lines = cap.split('\n')
+  assert.match(lines[0], /^🎉 TP · 💲 \+200\.00 💲$/)
+  assert.match(lines[1], /^🟢 BUY · EURUSD$/)
+  assert.match(lines[2], /^📊 ENTRY: 1\.08500 → 1\.09500$/)
+  assert.match(lines[3], /^📌 Open: \d{2}:\d{2} → Close: \d{2}:\d{2} · 🕰️ 1 soat 15 daqiqa$/)
   assert.doesNotMatch(cap, /O‘zgarishlar/)
 })
 
-test('yopilish SL: 🤬 va 🩸 zarar, SELL qizil', () => {
-  const cap = buildCloseCaption({
+test('yopilish SL: 🤬🩸 zarar; SAVE va XAVFSIZ sabablari', () => {
+  const sl = buildCloseCaption({
     symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, closePrice: 2662.05, profit: -238.6,
-    openedAtMs: 1733700000000, closedAtMs: 1733702100000, reason: 'SL ga tegdi', isCopy: false,
+    openedAtMs: 1733700000000, closedAtMs: 1733702100000, cause: 'sl', isCopy: false,
   })
-  assert.match(cap, /^🤬 SL · 🩸 -238\.60 🩸$/m)
-  assert.match(cap, /^🔴 SELL · XAUUSD/m)
-  assert.match(cap, /🕰️ 35 daqiqa/)
+  assert.match(sl.split('\n')[0], /^🤬 SL · 🩸 -238\.60 🩸$/)
+  assert.match(sl, /^🔴 SELL · XAUUSD$/m)
+  const save = buildCloseCaption({
+    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0875, profit: 50,
+    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'save', isCopy: false,
+  })
+  assert.match(save.split('\n')[0], /^🪓 SAVE bosildi · 💰 \+50\.00$/)
+  const xavfsiz = buildCloseCaption({
+    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0862, profit: 24,
+    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'xavfsiz-sl', isCopy: false,
+  })
+  assert.match(xavfsiz.split('\n')[0], /^🛡️ XAVFSIZ → SL · 💰 \+24\.00$/)
+})
+
+test('vaqt/davomiylik formatlari (HH:MM, xabar vaqtidek)', () => {
+  assert.match(fmtClock(1733700000000), /^\d{2}:\d{2}$/)
+  assert.equal(fmtDuration(0), '0 soniya')
+  assert.equal(fmtDuration(3661000), '1 soat 1 daqiqa 1 soniya')
+  assert.equal(fmtDuration(4500000), '1 soat 15 daqiqa')
 })
