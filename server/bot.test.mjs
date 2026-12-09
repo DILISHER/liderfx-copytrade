@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deflateSync } from 'node:zlib'
 import {
-  buildChartUrl, buildChartWidgetHtml, buildWidgetState, commandTypeForAction, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  buildChartUrl, buildCloseCaption, buildOpenCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -74,28 +73,36 @@ test('haqiqiy M1 grafik: Close/High/Low va HH:MM yorliqlar', () => {
   assert.match(config.options.plugins.title.text, /M1/)
 })
 
-
-test('vijet HTML: o‘lcham chegaralari va TelegramWidget API', () => {
-  const html = buildChartWidgetHtml()
-  assert.ok(Buffer.byteLength(html, 'utf8') <= 32768)
-  const compressed = deflateSync(html, { level: 9 }).length
-  assert.ok(compressed <= 4096, `zlib=${compressed}`)
-  assert.match(html, /TelegramWidget/)
-  assert.match(html, /chatDataChanged/)
-  assert.match(html, /<canvas/)
-  assert.match(html, /SAVE/)
-  assert.match(html, /XAVFSIZ/)
+test('ochilish bilmasi (caption): narx, SL/TP, vaqt', () => {
+  const cap = buildOpenCaption({ symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, sl: 1.08, tp: 1.095, openedAtMs: 1733700000000, isCopy: false })
+  assert.match(cap, /BITIM OCHILDI/)
+  assert.match(cap, /Ochilen narxi: 1\.08500|Ochilish narxi: 1\.08500/)
+  assert.match(cap, /SL: 1\.08000/)
+  assert.match(cap, /TP: 1\.09500/)
+  assert.match(cap, /\d{2}:\d{2}:\d{2}/)
 })
 
-test('vijet holati: 1024 baytdan oshmaydi, narxlar bazadan tiklanadi', () => {
-  const candles = Array.from({ length: 60 }, (_, i) => [1733700000 + i * 60, 1.085 + i * 0.0001, 1.086 + i * 0.0001, 1.084 + i * 0.0001, 1.0855 + i * 0.0001])
-  const json = buildWidgetState({ symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, current: 1.091, sl: 1.08, tp: 1.095, profit: 120.5, ticket: 501, role: 'trader' }, candles)
-  assert.ok(Buffer.byteLength(json, 'utf8') <= 1024, `bytes=${Buffer.byteLength(json, 'utf8')}`)
-  const st = JSON.parse(json)
-  assert.equal(st.tk, 501)
-  assert.equal(st.r, 1)
-  assert.equal(st.side, 1)
-  assert.ok(Math.abs(st.bs + st.e / st.sc - 1.085) < 1e-9)
-  assert.ok(Math.abs(st.bs + st.sl / st.sc - 1.08) < 1e-9)
-  assert.ok(st.k.length >= 8 && st.k.length <= 36)
+test('yopilish bilmasi: ochilish/yopilish narxi, foyda, davomiylik, tarix', () => {
+  const events = [
+    { t: 1733700000000, emoji: '🟢', label: 'Bitim ochildi — 1.08500' },
+    { t: 1733701800000, emoji: '🛡️', label: 'SL 1.08000 → 1.08620' },
+  ]
+  const cap = buildCloseCaption({
+    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.099,
+    profit: 280, openedAtMs: 1733700000000, closedAtMs: 1733704500000,
+    reason: 'TP ga yetdi', events, isCopy: true,
+  })
+  assert.match(cap, /BITIM YOPILDI/)
+  assert.match(cap, /\+280\.00/)
+  assert.match(cap, /Yopilgan: .*1\.09900/)
+  assert.match(cap, /Davomiylik: 1 soat 15 daqiqa/)
+  assert.match(cap, /O‘zgarishlar:/)
+  assert.match(cap, /SL 1\.08000 → 1\.08620/)
+})
+
+test('vaqt/davomiylik formatlari', () => {
+  assert.match(fmtClock(1733700000000), /^\d{2}:\d{2}:\d{2}$/)
+  assert.equal(fmtDuration(0), '0 soniya')
+  assert.equal(fmtDuration(3661000), '1 soat 1 daqiqa 1 soniya')
+  assert.equal(fmtDuration(4500000), '1 soat 15 daqiqa')
 })

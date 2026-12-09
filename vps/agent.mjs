@@ -120,16 +120,19 @@ async function reportPositions(id, state) {
       body: {
         positions: state.positions,
         candles: state.candles || {},
+        closed: state.pendingClosed || [],
         balance: Number.isFinite(state.balance) ? state.balance : null,
         equity: Number.isFinite(state.equity) ? state.equity : null,
         profit: Number.isFinite(state.profit) ? state.profit : null,
       },
     })
+    return true
   } catch (error) {
     if (!state.positionsFailLogAt || Date.now() - state.positionsFailLogAt > 60000) {
       state.positionsFailLogAt = Date.now()
       log(`  ${state.account.login}: pozitsiya yuborilmadi:`, error.message)
     }
+    return false
   }
 }
 
@@ -663,7 +666,7 @@ function startWorker(account, terminalPath, portable) {
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 
-  const state = { child, account, positions: [], candles: {}, balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
+  const state = { child, account, positions: [], candles: {}, pendingClosed: [], balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
   workers.set(account.id, state)
 
   let buffer = ''
@@ -699,6 +702,11 @@ function startWorker(account, terminalPath, portable) {
       } else if (message.type === 'positions') {
         state.positions = Array.isArray(message.positions) ? message.positions : []
         if (message.candles && typeof message.candles === 'object') state.candles = message.candles
+        if (Array.isArray(message.closed) && message.closed.length) {
+          for (const item of message.closed) {
+            if (!state.pendingClosed.some((x) => x.ticket === item.ticket)) state.pendingClosed.push(item)
+          }
+        }
         if (Number.isFinite(Number(message.balance))) state.balance = Number(message.balance)
         if (Number.isFinite(Number(message.equity))) state.equity = Number(message.equity)
         state.profit = Number.isFinite(state.equity) && Number.isFinite(state.balance)
@@ -710,7 +718,12 @@ function startWorker(account, terminalPath, portable) {
         if ((json !== state.lastPositionsJson && now - state.lastPositionsAt >= 2000) || now - state.lastPositionsAt > 15000) {
           state.lastPositionsJson = json
           state.lastPositionsAt = now
-          void reportPositions(account.id, state)
+          const sentClosed = (state.pendingClosed || []).slice()
+          void reportPositions(account.id, state).then((sentOk) => {
+            if (sentOk && sentClosed.length) {
+              state.pendingClosed = (state.pendingClosed || []).filter((item) => !sentClosed.some((x) => x.ticket === item.ticket))
+            }
+          })
         }
       } else if (message.type === 'result') {
         const key = sent.get(message.id)

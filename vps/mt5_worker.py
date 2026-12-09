@@ -427,6 +427,7 @@ def stream_loop():
     threading.Thread(target=reader, daemon=True).start()
     emit({"type": "ready", "login": login, "account": summary})
     candles_cache = {}
+    known_positions = {}
     while True:
         positions = mt5.positions_get() or []
         snapshot = [{
@@ -441,6 +442,7 @@ def stream_loop():
             "profit": p.profit,
             "magic": p.magic,
             "comment": p.comment,
+            "time": int(p.time),
         } for p in positions]
         info = mt5.account_info()
         # Vijet grafigi uchun M1 shamlar (har simvol uchun 5 soniyada bir yangilanadi).
@@ -458,10 +460,60 @@ def stream_loop():
                 cached = candles_cache[symbol]
             if cached and cached[1]:
                 candles_out[symbol] = cached[1]
+        # Yopilgan bitimlar: yo'qolgan ticket uchun history deal'dan haqiqiy yopilish narxi/vaqti.
+        closed_out = []
+        current_tickets = {item["ticket"] for item in snapshot}
+        for gone_ticket in [t for t in list(known_positions) if t not in current_tickets]:
+            old_info = known_positions.pop(gone_ticket)
+            close_price = old_info["last_price"]
+            close_profit = old_info["last_profit"]
+            close_time = int(time.time())
+            try:
+                from datetime import datetime, timezone
+
+                try:
+                    deals = mt5.history_deals_get(
+                        position=gone_ticket,
+                        date_from=datetime.fromtimestamp(max(0, old_info["time"] - 3600), tz=timezone.utc),
+                        date_to=datetime.fromtimestamp(stamp + 86400, tz=timezone.utc),
+                    )
+                except Exception:
+                    deals = mt5.history_deals_get(position=gone_ticket)
+                best = None
+                if deals:
+                    for deal in deals:
+                        if int(deal.entry) in (1, 3) and (best is None or int(deal.time) >= int(best.time)):
+                            best = deal
+                if best is not None:
+                    close_price = float(best.price)
+                    close_profit = float(best.profit) + float(best.swap) + float(best.commission)
+                    close_time = int(best.time)
+            except Exception:
+                pass
+            closed_out.append({
+                "ticket": gone_ticket,
+                "symbol": old_info["symbol"],
+                "type": old_info["type"],
+                "volume": old_info["volume"],
+                "openPrice": old_info["price_open"],
+                "closePrice": close_price,
+                "profit": close_profit,
+                "closeTime": close_time,
+                "sl": old_info["sl"],
+                "tp": old_info["tp"],
+            })
+        for item in snapshot:
+            known_positions[item["ticket"]] = {
+                "symbol": item["symbol"], "type": item["type"], "volume": item["volume"],
+                "price_open": item["price_open"], "time": item["time"],
+                "sl": item["sl"], "tp": item["tp"],
+                "last_price": item["price_current"], "last_profit": item["profit"],
+            }
         emit({
             "type": "positions",
             "positions": snapshot,
             "candles": candles_out,
+            "closed": closed_out,
             "balance": float(info.balance) if info else None,
             "equity": float(info.equity) if info else None,
         })

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
-import { buildChartUrl, buildChartWidgetHtml, buildWidgetState, tradeCaption, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { buildChartUrl, buildCloseCaption, buildOpenCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -456,6 +456,7 @@ function cleanPositions(input) {
       profit: numOr0(item.profit),
       magic: numOr0(item.magic),
       comment: String(item.comment ?? '').slice(0, 64),
+      time: Math.round(numOr0(item.time)),
     })
   }
   return out
@@ -475,6 +476,30 @@ function cleanCandles(input) {
       rows.push(nums)
     }
     if (rows.length) out[symbol] = rows
+  }
+  return out
+}
+
+function cleanClosed(input) {
+  if (!Array.isArray(input)) return []
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+  const out = []
+  for (const item of input.slice(0, 20)) {
+    if (!item || typeof item !== 'object') continue
+    const ticket = Number(item.ticket)
+    if (!Number.isFinite(ticket) || ticket <= 0) continue
+    out.push({
+      ticket,
+      symbol: String(item.symbol ?? '').slice(0, 32),
+      type: Number(item.type) === 1 ? 1 : 0,
+      volume: num(item.volume),
+      openPrice: num(item.openPrice),
+      closePrice: num(item.closePrice),
+      profit: num(item.profit),
+      closeTime: Math.round(num(item.closeTime)),
+      sl: num(item.sl),
+      tp: num(item.tp),
+    })
   }
   return out
 }
@@ -725,122 +750,50 @@ async function tgSend(method, payload, timeoutMs = 15000) {
   return data.result
 }
 
-const WIDGET_HTML = buildChartWidgetHtml()
+// Bitim tarixi: ochilish + SL/TP o'zgarishlari (vaqtlari bilan) — yopilish skrinshoti uchun.
+const tradeTrackers = new Map()
 
-// Jonli vijet: bitim ochiq turgancha har 3 soniyada yangi narx/shamlar yuborib turiladi.
-// Vijet canvasda chizadi va narxni silliq animatsiya qiladi (Bot API 10.4 sendWidget).
-const liveWidgets = new Map()
+function trackerKey(accountId, ticket) { return `${accountId}:${ticket}` }
 
-function widgetKey(chatId, messageId) { return `${chatId}:${messageId}` }
-
-function scheduleWidgetTick(key, delay) {
-  const job = liveWidgets.get(key)
-  if (!job) return
-  job.timer = setTimeout(() => { void tickLiveWidget(key) }, delay)
-  if (typeof job.timer.unref === 'function') job.timer.unref()
+function priceDigitsOf(entry) {
+  const v = Math.abs(Number(entry) || 0)
+  if (v < 20) return 5
+  if (v < 100) return 4
+  if (v < 1000) return 3
+  return 2
 }
 
-function stopLiveWidget(key) {
-  const job = liveWidgets.get(key)
-  if (!job) return
-  clearTimeout(job.timer)
-  liveWidgets.delete(key)
-}
-
-function startLiveWidget(account, pos, messageId, mode = 'photo', keyboard = null) {
-  const key = widgetKey(account.user_id, messageId)
-  if (liveWidgets.has(key)) return
-  liveWidgets.set(key, {
-    accountId: account.id, chatId: account.user_id, messageId, mode, keyboard,
-    ticket: Number(pos.ticket), startedAt: Date.now(), failures: 0, running: false, timer: null,
-    lastStateJson: null, lastKey: null, lastPhoto: null, lastCaption: '', isCopy: isCopyPosition(pos),
+function trackOpen(account, pos) {
+  if (!account) return
+  const key = trackerKey(account.id, pos.ticket)
+  if (tradeTrackers.has(key)) return
+  const openedAt = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
+  const digits = priceDigitsOf(pos.price_open)
+  tradeTrackers.set(key, {
+    accountId: account.id, userId: account.user_id, role: account.role,
+    symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
+    entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
+    openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
+    events: [{ t: openedAt, emoji: Number(pos.type) === 1 ? '🔴' : '🟢', label: `Bitim ochildi — ${fmtPrice(pos.price_open, digits)}` }],
   })
-  scheduleWidgetTick(key, mode === 'photo' ? 5000 : 3000)
 }
 
-async function tickLiveWidget(key) {
-  const job = liveWidgets.get(key)
-  if (!job || job.running) return
-  job.running = true
-  try {
-    if (Date.now() - job.startedAt > 30 * 60 * 1000) { stopLiveWidget(key); return }
-    const map = await getPositionsMap([job.accountId])
-    const row = map.get(job.accountId)
-    const positions = row ? parsePositionsJson(row.positions) : []
-    const pos = positions.find((item) => Number(item.ticket) === job.ticket)
-    let candlesMap = {}
-    try { candlesMap = row?.candles ? JSON.parse(row.candles) : {} } catch {}
-    if (!pos) {
-      // Bitim yopildi: yakuniy holatni qoldirib to'xtaymiz.
-      try {
-        if (job.mode === 'widget' && job.lastStateJson) {
-          const last = JSON.parse(job.lastStateJson)
-          last.closed = true
-          await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: JSON.stringify(last) })
-        } else if (job.mode === 'photo') {
-          const finalCaption = `✅ Bitim yopildi\n${job.lastCaption}`.slice(0, 1024)
-          const buf = job.lastTrade ? mt5ChartBuffer(job.lastTrade, candlesMap?.[job.lastTrade.symbol]) : null
-          if (buf) {
-            await tgEditPhotoFile(job.chatId, job.messageId, buf, finalCaption, job.keyboard)
-          } else if (job.lastPhoto) {
-            await tgSend('editMessageMedia', {
-              chat_id: job.chatId, message_id: job.messageId,
-              media: { type: 'photo', media: job.lastPhoto, caption: finalCaption },
-              reply_markup: job.keyboard,
-            })
-          }
-        }
-      } catch {}
-      stopLiveWidget(key)
-      return
-    }
-    const account = await getAccountBasic(job.accountId)
-    const trade = {
-      symbol: pos.symbol, side: Number(pos.type) === 1 ? 'SELL' : 'BUY', volume: pos.volume,
-      entry: pos.price_open, current: pos.price_current, sl: pos.sl, tp: pos.tp,
-    }
-    if (job.mode === 'widget') {
-      const stateJson = buildWidgetState({ ...trade, profit: pos.profit, ticket: pos.ticket, role: account?.role }, candlesMap?.[pos.symbol])
-      job.lastStateJson = stateJson
-      await tgSend('editMessageWidgetData', { chat_id: job.chatId, message_id: job.messageId, chat_data: stateJson })
-    } else {
-      const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: job.isCopy })
-      const editKey = `${trade.symbol}|${trade.current}|${pos.profit}|${caption}`
-      job.lastTrade = trade
-      if (editKey !== job.lastKey) {
-        job.lastKey = editKey
-        job.lastCaption = caption
-        const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
-        if (buf) {
-          await tgEditPhotoFile(job.chatId, job.messageId, buf, caption, job.keyboard)
-          job.lastPhoto = null
-        } else {
-          const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
-          job.lastPhoto = photo
-          await tgSend('editMessageMedia', {
-            chat_id: job.chatId, message_id: job.messageId,
-            media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
-            reply_markup: job.keyboard,
-          })
-        }
-      }
-    }
-    job.failures = 0
-    scheduleWidgetTick(key, job.mode === 'photo' ? 5000 : 3000)
-  } catch (error) {
-    const message = String(error.message || '')
-    if (message.includes('message is not modified')) {
-      job.failures = 0
-      scheduleWidgetTick(key, job.mode === 'photo' ? 5000 : 3000)
-    } else {
-      job.failures++
-      if (job.failures >= 8) { stopLiveWidget(key); return }
-      scheduleWidgetTick(key, Math.min(120000, (job.mode === 'photo' ? 5000 : 3000) * Math.pow(2, job.failures)))
-    }
-  } finally {
-    const current = liveWidgets.get(key)
-    if (current) current.running = false
+function trackUpdate(accountId, pos) {
+  const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
+  if (!tr) return
+  const digits = priceDigitsOf(tr.entry)
+  const newSl = Number(pos.sl) || 0
+  const newTp = Number(pos.tp) || 0
+  if (newSl !== tr.sl) {
+    tr.events.push({ t: Date.now(), emoji: '🛡️', label: `SL ${tr.sl ? fmtPrice(tr.sl, digits) : '—'} → ${fmtPrice(newSl, digits)}` })
+    tr.sl = newSl
   }
+  if (newTp !== tr.tp) {
+    tr.events.push({ t: Date.now(), emoji: '🎯', label: `TP ${tr.tp ? fmtPrice(tr.tp, digits) : '—'} → ${fmtPrice(newTp, digits)}` })
+    tr.tp = newTp
+  }
+  tr.lastPrice = Number(pos.price_current) || tr.lastPrice
+  tr.lastProfit = Number(pos.profit) || 0
 }
 
 async function tgSendPhotoFile(chatId, buffer, caption, keyboard) {
@@ -858,22 +811,6 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard) {
   return data.result
 }
 
-async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
-  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
-  const form = new FormData()
-  form.append('chat_id', String(chatId))
-  form.append('message_id', String(messageId))
-  form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: caption.slice(0, 1024) }))
-  if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
-  form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
-  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || !data.ok) throw new Error(`Telegram editMessageMedia: ${data.description ?? response.status}`)
-  return data.result
-}
-
 // Bitimning MT5-uslubidagi rasmini tayyorlaydi; bo'lmasa QuickChart URLiga qaytadi (edit uchun).
 function mt5ChartBuffer(trade, candles) {
   try { return renderMt5Chart(trade, candles) } catch { return null }
@@ -883,93 +820,65 @@ async function sendTradeWidget(account, pos, candles) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    current: pos.price_current, sl: pos.sl, tp: pos.tp,
+    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
   }
-  const caption = tradeCaption({ ...trade, profit: pos.profit, isCopy: isCopyPosition(pos) })
+  const openedAtMs = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
+  const caption = buildOpenCaption({
+    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
+    sl: pos.sl, tp: pos.tp, openedAtMs, isCopy: isCopyPosition(pos),
+  })
   const keyboard = tradeKeyboard(account.id, account.role)
-  // HTML-vijdetlar Telegram tomonidan oddiy botlar uchun yopilgan (INPUT_MEDIA_WIDGET_NOT_ALLOWED,
-  // 13-noy 2026). TELEGRAM_WIDGETS=1 bo'lsa yana uriniladi; aks holda jonli tahrirlanadigan foto-vijdet.
-  if (process.env.TELEGRAM_WIDGETS === '1') {
-    try {
-      const stateJson = buildWidgetState({ ...trade, profit: pos.profit, ticket: pos.ticket, role: account.role }, candles)
-      const sent = await tgSend('sendWidget', {
-        chat_id: account.user_id, html: WIDGET_HTML, caption: caption.slice(0, 1024),
-        chat_data: stateJson, allow_queries: true,
-      })
-      if (sent?.message_id) { startLiveWidget(account, pos, sent.message_id, 'widget', keyboard); return }
-    } catch (error) {
-      console.error('[bot] vijet yuborilmadi, fotoga o‘tamiz:', error.message)
-    }
+  const buf = mt5ChartBuffer(trade, candles)
+  if (buf) {
+    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] ochilish skrinshoti yuborilmadi:', error.message) }
   }
-  let sentId = null
-  let photoSent = false
-  const mt5Buf = mt5ChartBuffer(trade, candles)
-  if (mt5Buf) {
-    try {
-      const sent = await tgSendPhotoFile(account.user_id, mt5Buf, caption, keyboard)
-      sentId = sent?.message_id ?? null
-      photoSent = Boolean(sentId)
-    } catch (error) {
-      console.error('[bot] MT5 grafik yuborilmadi, QuickChartga o‘tamiz:', error.message)
-    }
+  try {
+    const photo = buildChartUrl(trade, candles)
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+  } catch {
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => {})
   }
-  if (!photoSent) {
-    try {
-      const photo = buildChartUrl(trade, candles)
-      const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
-      sentId = sent?.message_id ?? null
-      photoSent = Boolean(sentId)
-    } catch {
-      try {
-        const sent = await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
-        sentId = sent?.message_id ?? null
-      } catch {}
-    }
-  }
-  // Foto-vijdet jonli: har 15 soniyada yangi real grafik bilan tahrirlab turamiz.
-  if (photoSent && sentId) startLiveWidget(account, pos, sentId, 'photo', keyboard)
 }
 
-// Vijet so‘rovi: data = c/b/r + ticket. Egasi tekshiriladi, buyruq o‘sha hisobga ketadi.
-async function findAccountByTicket(userId, ticket) {
-  const rows = await listMt5Accounts(userId)
-  if (!rows.length) return null
-  const map = await getPositionsMap(rows.map((row) => row.id))
-  for (const row of rows) {
-    const posRow = map.get(row.id)
-    const positions = posRow ? parsePositionsJson(posRow.positions) : []
-    const pos = positions.find((item) => Number(item.ticket) === ticket)
-    if (pos) return { account: row, pos, posRow }
+async function notifyClosedTrade(account, info, candlesMap) {
+  if (!account) return
+  const key = trackerKey(account.id, info.ticket)
+  const tr = tradeTrackers.get(key)
+  tradeTrackers.delete(key)
+  const side = Number(info.type ?? tr?.type ?? 0) === 1 ? 'SELL' : 'BUY'
+  const entry = Number(info.openPrice) || tr?.entry || 0
+  const closePrice = Number(info.closePrice) || tr?.lastPrice || 0
+  const profit = Number(info.profit) || 0
+  const openedAt = tr?.openedAt ?? Date.now()
+  const closedAt = Number(info.closeTime) > 0 ? Number(info.closeTime) * 1000 : Date.now()
+  const sl = Number(info.sl) || tr?.sl || 0
+  const tp = Number(info.tp) || tr?.tp || 0
+  let reason = 'Qo‘lda yopildi'
+  if (tp > 0 && (side === 'BUY' ? closePrice >= tp : closePrice <= tp)) reason = 'TP ga yetdi'
+  else if (sl > 0 && (side === 'BUY' ? closePrice <= sl : closePrice >= sl)) reason = 'SL ga tegdi'
+  const digits = priceDigitsOf(entry)
+  const events = [...(tr?.events ?? [])]
+  events.push({ t: closedAt, emoji: profit >= 0 ? '✅' : '❌', label: `Bitim yopildi — ${fmtPrice(closePrice, digits)} (${profit >= 0 ? '+' : ''}${profit.toFixed(2)})` })
+  const caption = buildCloseCaption({
+    symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
+    entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, reason, events,
+    isCopy: account.role === 'copier',
+  })
+  const trade = {
+    symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
+    entry, current: closePrice, sl, tp, profit,
   }
-  return null
-}
-
-async function handleWidgetQuery(query) {
-  const answer = async (payload) => {
-    await tgSend('answerWidgetQuery', { widget_query_id: query.id, data: JSON.stringify(payload) }).catch(() => {})
+  const keyboard = tradeKeyboard(account.id, account.role)
+  const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
+  if (buf) {
+    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
   }
-  const match = String(query.data ?? '').match(/^([cbr])(\d{1,20})$/)
-  if (!match) return answer({ m: 'Nomaʼlum soʻrov' })
-  const [, action, ticketStr] = match
-  const ticket = Number(ticketStr)
-  const userId = query.from?.id
-  const found = userId ? await findAccountByTicket(userId, ticket) : null
-  if (action === 'r') {
-    if (!found) return answer({ closed: true, m: 'Bitim topilmadi' })
-    let candlesMap = {}
-    try { candlesMap = found.posRow?.candles ? JSON.parse(found.posRow.candles) : {} } catch {}
-    const stateJson = buildWidgetState({
-      symbol: found.pos.symbol, side: Number(found.pos.type) === 1 ? 'SELL' : 'BUY', volume: found.pos.volume,
-      entry: found.pos.price_open, current: found.pos.price_current, sl: found.pos.sl, tp: found.pos.tp,
-      profit: found.pos.profit, ticket, role: found.account.role,
-    }, candlesMap?.[found.pos.symbol])
-    return answer({ s: JSON.parse(stateJson) })
+  try {
+    const photo = buildChartUrl(trade, candlesMap?.[trade.symbol])
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+  } catch {
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => {})
   }
-  if (!found) return answer({ m: 'Hisob topilmadi' })
-  if (action === 'b' && found.account.role !== 'trader') return answer({ m: 'XAVFSIZ faqat treyderda' })
-  const type = action === 'c' ? 'close_all' : 'breakeven'
-  await createCommand(found.account.id, userId, type)
-  return answer({ m: type === 'close_all' ? '✅ Yopish buyrugʻi yuborildi' : '✅ XAVFSIZ yuborildi' })
 }
 
 async function notifyNewPositions(accountId, positions, candlesMap = {}) {
@@ -1022,7 +931,6 @@ async function handleBotMessage(message) {
 }
 
 async function handleBotUpdate(update) {
-  if (update.widget_query) return handleWidgetQuery(update.widget_query)
   if (update.callback_query) return handleBotCallback(update.callback_query)
   if (update.message) return handleBotMessage(update.message)
   return undefined
@@ -1031,7 +939,7 @@ async function handleBotUpdate(update) {
 async function botPollLoop() {
   while (true) {
     try {
-      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message', 'widget_query'] }, 40000)
+      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message'] }, 40000)
       for (const update of updates ?? []) {
         botOffset = update.update_id + 1
         await handleBotUpdate(update).catch((error) => console.error('[bot] update xato:', error.message))
@@ -1372,10 +1280,31 @@ const server = http.createServer(async (req, res) => {
         candlesJson,
       )
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
-      // Birinchi yozuv baseline hisoblanadi (eski bitimlarga xabar ketmaydi). Keyingi yangi ticketlar — bot vijdeti.
+      const accountBasic = await getAccountBasic(agentPositionsMatch[1])
+      const closedList = cleanClosed(body.closed)
+      const closedTickets = new Set(closedList.map((item) => item.ticket))
+      // Birinchi yozuv baseline: kuzatuv boshlanadi, xabar ketmaydi. Keyin ochilish/yopilish skrinshotlari.
       if (previousTickets) {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
+        for (const pos of fresh) trackOpen(accountBasic, pos)
+        for (const pos of positions) trackUpdate(agentPositionsMatch[1], pos)
+        const nowTickets = new Set(positions.map((item) => item.ticket))
+        for (const goneTicket of previousTickets) {
+          if (nowTickets.has(goneTicket) || closedTickets.has(goneTicket)) continue
+          const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], goneTicket))
+          if (!tr) continue
+          void notifyClosedTrade(accountBasic, {
+            ticket: goneTicket, symbol: tr.symbol, type: tr.type, volume: tr.volume,
+            openPrice: tr.entry, closePrice: tr.lastPrice, profit: tr.lastProfit,
+            closeTime: Math.floor(Date.now() / 1000), sl: tr.sl, tp: tr.tp,
+          }, candles)
+        }
         if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh, candles)
+      } else {
+        for (const pos of positions) trackOpen(accountBasic, pos)
+      }
+      for (const closedInfo of closedList) {
+        void notifyClosedTrade(accountBasic, closedInfo, candles)
       }
       return send(res, 200, { ok: true, count: positions.length })
     }
