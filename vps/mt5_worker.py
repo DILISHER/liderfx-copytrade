@@ -427,6 +427,7 @@ def stream_loop():
     threading.Thread(target=reader, daemon=True).start()
     emit({"type": "ready", "login": login, "account": summary})
     candles_cache = {}
+    contract_cache = {}
     known_positions = {}
     while True:
         positions = mt5.positions_get() or []
@@ -444,6 +445,14 @@ def stream_loop():
             "comment": p.comment,
             "time": int(p.time),
         } for p in positions]
+        for item, p in zip(snapshot, positions):
+            if item["symbol"] not in contract_cache:
+                try:
+                    sym_info = mt5.symbol_info(item["symbol"])
+                    contract_cache[item["symbol"]] = float(sym_info.trade_contract_size) if sym_info else 0.0
+                except Exception:
+                    contract_cache[item["symbol"]] = 0.0
+            item["contract"] = contract_cache[item["symbol"]]
         info = mt5.account_info()
         # Vijet grafigi uchun M1 shamlar (har simvol uchun 5 soniyada bir yangilanadi).
         candles_out = {}
@@ -500,6 +509,7 @@ def stream_loop():
                 "profit": close_profit,
                 "closeTime": close_time,
                 "sl": old_info["sl"],
+                "contract": old_info.get("contract", 0.0),
                 "tp": old_info["tp"],
             })
         for item in snapshot:
@@ -508,6 +518,7 @@ def stream_loop():
                 "price_open": item["price_open"], "time": item["time"],
                 "sl": item["sl"], "tp": item["tp"],
                 "last_price": item["price_current"], "last_profit": item["profit"],
+                "contract": item.get("contract", 0.0),
             }
         emit({
             "type": "positions",

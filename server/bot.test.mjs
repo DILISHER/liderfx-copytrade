@@ -73,48 +73,60 @@ test('haqiqiy M1 grafik: Close/High/Low va HH:MM yorliqlar', () => {
   assert.match(config.options.plugins.title.text, /M1/)
 })
 
-test('ochilish: BUY qator, ENTRY+lot, bo‘sh qator, TP, SL, Open vaqti', () => {
-  const cap = buildOpenCaption({ symbol: 'XAUUSD', side: 'BUY', volume: 0.2, entry: 2650.12, sl: 2640, tp: 2680, openedAtMs: 1733700000000, isCopy: false })
-  const lines = cap.split('\n')
-  assert.equal(lines.length, 6)
-  assert.match(lines[0], /^🟢 BUY · XAUUSD$/)
-  assert.match(lines[1], /^📊 ENTRY: 2650\.12 · 0\.2 lot$/)
-  assert.equal(lines[2], '')
-  assert.match(lines[3], /^🎯 TP: 2680\.00$/)
-  assert.match(lines[4], /^🛑 SL: 2640\.00$/)
-  assert.match(lines[5], /^📌 Open: \d{2}:\d{2}$/)
-})
-
-test('yopilish TP: 🎉💲 foyda, ENTRY narxlari, Open/Close va 🕰️', () => {
-  const cap = buildCloseCaption({
-    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.095, profit: 200,
-    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'tp', isCopy: false,
+test('ochilish: SELL qator, ENTRY/Lot, bo‘sh qator, TP (+kutilgan), SL (-kutilgan), Open', () => {
+  const cap = buildOpenCaption({
+    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2652.12, tp: 2647.12,
+    openedAtMs: 1733700000000, isCopy: false, tpExpProfit: 600, slExpLoss: 400,
   })
   const lines = cap.split('\n')
-  assert.match(lines[0], /^🎉 TP · 💲 \+200\.00 💲$/)
-  assert.match(lines[1], /^🟢 BUY · EURUSD$/)
-  assert.match(lines[2], /^📊 ENTRY: 1\.08500 → 1\.09500$/)
-  assert.match(lines[3], /^📌 Open: \d{2}:\d{2} → Close: \d{2}:\d{2} · 🕰️ 1 soat 15 daqiqa$/)
+  assert.equal(lines[0], '🔴 SELL - XAUUSD')
+  assert.equal(lines[1], '')
+  assert.equal(lines[2], '📊 ENTRY- 2650.12')
+  assert.equal(lines[3], '🎰 Lot - 0.2')
+  assert.equal(lines[4], '')
+  assert.equal(lines[5], '🎯 TP: 2647.12  +600💲')
+  assert.equal(lines[6], '🛑 SL: 2652.12  -400💲')
+  assert.match(lines[7], /^🕔 Open: \d{2}:\d{2}$/)
+})
+
+test('yopilish SL: 🤬🩸 zarar, TP potensiali, Open/Close va 🕛 davomiylik', () => {
+  const cap = buildCloseCaption({
+    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, closePrice: 2662.05, profit: -238.6,
+    openedAtMs: 1733700000000, closedAtMs: 1733702100000, cause: 'sl', isCopy: false,
+    tp: 2620, sl: 2662, tpExpProfit: 602.4, slExpLoss: 238.6,
+  })
+  const lines = cap.split('\n')
+  assert.equal(lines[0], '🔴 SELL - XAUUSD')
+  assert.equal(lines[1], '')
+  assert.equal(lines[2], '📊 ENTRY: 2650.12 - 2662.05')
+  assert.equal(lines[3], '🤬 SL - 🩸 -238.60💲🩸')
+  assert.equal(lines[4], '🎯 TP - 💲+602.40💲')
+  assert.match(lines[5], /^📌 Open: \d{2}:\d{2}$/)
+  assert.match(lines[6], /^🕐 Close: \d{2}:\d{2}$/)
+  assert.equal(lines[7], '🕛 35 daqiqa')
   assert.doesNotMatch(cap, /O‘zgarishlar/)
 })
 
-test('yopilish SL: 🤬🩸 zarar; SAVE va XAVFSIZ sabablari', () => {
-  const sl = buildCloseCaption({
-    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, closePrice: 2662.05, profit: -238.6,
-    openedAtMs: 1733700000000, closedAtMs: 1733702100000, cause: 'sl', isCopy: false,
+test('yopilish TP/SAVE/XAVFSIZ sabablari', () => {
+  const tp = buildCloseCaption({
+    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.095, profit: 200,
+    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'tp', isCopy: false,
+    tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100,
   })
-  assert.match(sl.split('\n')[0], /^🤬 SL · 🩸 -238\.60 🩸$/)
-  assert.match(sl, /^🔴 SELL · XAUUSD$/m)
+  assert.equal(tp.split('\n')[3], '🎉 TP - 💲+200💲')
+  assert.match(tp, /🛑 SL - 🩸 -100💲🩸/)
   const save = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0875, profit: 50,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'save', isCopy: false,
+    tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100,
   })
-  assert.match(save.split('\n')[0], /^🪓 SAVE bosildi · 💰 \+50\.00$/)
-  const xavfsiz = buildCloseCaption({
+  assert.equal(save.split('\n')[3], '🪓 SAVE - 💰 +50💲')
+  const xav = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0862, profit: 24,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'xavfsiz-sl', isCopy: false,
+    tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100,
   })
-  assert.match(xavfsiz.split('\n')[0], /^🛡️ XAVFSIZ → SL · 💰 \+24\.00$/)
+  assert.equal(xav.split('\n')[3], '🛡️ XAVFSIZ → SL - 💰 +24💲')
 })
 
 test('vaqt/davomiylik formatlari (HH:MM, xabar vaqtidek)', () => {

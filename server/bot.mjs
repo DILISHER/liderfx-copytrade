@@ -159,32 +159,50 @@ export function fmtPrice(value, digits) {
   return n.toFixed(digits ?? priceDigits(n))
 }
 
-export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy }) {
+function fmtMoney(value) {
+  const n = Number(value) || 0
+  const fixed = n.toFixed(2)
+  return fixed.endsWith('.00') ? fixed.slice(0, -3) : fixed
+}
+
+function fmtSignedMoney(value) {
+  const n = Number(value) || 0
+  return `${n >= 0 ? '+' : ''}${fmtMoney(n)}`
+}
+
+export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss }) {
   const d = priceDigits(entry)
   const lines = [
-    `${side === 'SELL' ? '🔴' : '🟢'} ${side} · ${symbol}`,
-    `📊 ENTRY: ${fmtPrice(entry, d)} · ${volume} lot${isCopy ? ' · 🔁 nusxa' : ''}`,
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}`,
+    '',
+    `📊 ENTRY- ${fmtPrice(entry, d)}`,
+    `🎰 Lot - ${volume}`,
     '',
   ]
-  if (Number(tp) > 0) lines.push(`🎯 TP: ${fmtPrice(tp, d)}`)
-  if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}`)
-  lines.push(`📌 Open: ${fmtClock(openedAtMs)}`)
+  if (Number(tp) > 0) lines.push(`🎯 TP: ${fmtPrice(tp, d)}  ${fmtSignedMoney(tpExpProfit)}💲`)
+  if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}  -${fmtMoney(slExpLoss)}💲`)
+  lines.push(`🕔 Open: ${fmtClock(openedAtMs)}`)
   return lines.join('\n')
 }
 
-export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy }) {
+export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, tp, sl, tpExpProfit, slExpLoss }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
-  const signed = `${p >= 0 ? '+' : ''}${p.toFixed(2)}`
-  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} · ${symbol}`
-  const entryLine = `📊 ENTRY: ${fmtPrice(entry, d)} → ${fmtPrice(closePrice, d)}`
-  const timeLine = `📌 Open: ${fmtClock(openedAtMs)} → Close: ${fmtClock(closedAtMs)} · 🕰️ ${fmtDuration(closedAtMs - openedAtMs)}`
-  let firstLine
-  if (cause === 'tp') firstLine = `🎉 TP · 💲 ${signed} 💲`
-  else if (cause === 'sl') firstLine = `🤬 SL · 🩸 ${p.toFixed(2)} 🩸`
-  else if (cause === 'xavfsiz-sl') firstLine = `🛡️ XAVFSIZ → SL · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
-  else if (cause === 'save') firstLine = `🪓 SAVE bosildi · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
-  else if (cause === 'trader') firstLine = `🪓 Treyder yopdi · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
-  else firstLine = `🪓 Yopildi: ${fmtClock(closedAtMs)} · ${p >= 0 ? '💰 +' : '🩸 '}${p.toFixed(2)}`
-  return [firstLine, head, entryLine, timeLine].join('\n')
+  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}`
+  const entryLine = `📊 ENTRY: ${fmtPrice(entry, d)} - ${fmtPrice(closePrice, d)}`
+  const money = (v) => `${v >= 0 ? '💰 +' : '🩸 '}${fmtMoney(v)}💲${v < 0 ? '🩸' : ''}`
+  let causeLine
+  if (cause === 'tp') causeLine = `🎉 TP - 💲${fmtSignedMoney(p)}💲`
+  else if (cause === 'sl') causeLine = `🤬 SL - 🩸 ${fmtMoney(p)}💲🩸`
+  else if (cause === 'xavfsiz-sl') causeLine = `🛡️ XAVFSIZ → SL - ${money(p)}`
+  else if (cause === 'save') causeLine = `🪓 SAVE - ${money(p)}`
+  else if (cause === 'trader') causeLine = `🪓 Treyder yopdi - ${money(p)}`
+  else causeLine = `🪓 Yopildi - ${money(p)}`
+  const lines = [head, '', entryLine, causeLine]
+  if (cause !== 'tp' && Number(tp) > 0) lines.push(`🎯 TP - 💲+${fmtMoney(tpExpProfit)}💲`)
+  if (cause !== 'sl' && cause !== 'xavfsiz-sl' && Number(sl) > 0) lines.push(`🛑 SL - 🩸 -${fmtMoney(slExpLoss)}💲🩸`)
+  lines.push(`📌 Open: ${fmtClock(openedAtMs)}`)
+  lines.push(`🕐 Close: ${fmtClock(closedAtMs)}`)
+  lines.push(`🕛 ${fmtDuration(closedAtMs - openedAtMs)}`)
+  return lines.join('\n')
 }

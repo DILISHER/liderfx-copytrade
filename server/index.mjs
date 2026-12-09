@@ -457,6 +457,7 @@ function cleanPositions(input) {
       magic: numOr0(item.magic),
       comment: String(item.comment ?? '').slice(0, 64),
       time: Math.round(numOr0(item.time)),
+      contract: numOr0(item.contract),
     })
   }
   return out
@@ -480,6 +481,25 @@ function cleanCandles(input) {
   return out
 }
 
+function fallbackContract(symbol) {
+  const s = String(symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (s.startsWith('XAU')) return 100
+  if (s.startsWith('XAG')) return 5000
+  if (s.includes('BTC') || s.includes('ETH')) return 1
+  if (s.length === 6) return 100000
+  return 1
+}
+
+function contractFor(posLike, symbol) {
+  const c = Number(posLike?.contract)
+  return Number.isFinite(c) && c > 0 ? c : fallbackContract(symbol)
+}
+
+function expectedAt(entry, level, side, volume, contract) {
+  const diff = side === 'SELL' ? (entry - level) : (level - entry)
+  return diff * (Number(volume) || 0) * (Number(contract) || 0)
+}
+
 function cleanClosed(input) {
   if (!Array.isArray(input)) return []
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
@@ -497,6 +517,7 @@ function cleanClosed(input) {
       closePrice: num(item.closePrice),
       profit: num(item.profit),
       closeTime: Math.round(num(item.closeTime)),
+      contract: num(item.contract),
       sl: num(item.sl),
       tp: num(item.tp),
     })
@@ -776,6 +797,7 @@ function trackOpen(account, pos) {
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
     entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
     initialSl: Number(pos.sl) || 0,
+    contract: Number(pos.contract) || 0,
     openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
   })
 }
@@ -788,6 +810,7 @@ function trackUpdate(accountId, pos) {
   if (newSl !== tr.sl) tr.sl = newSl
   if (newTp !== tr.tp) tr.tp = newTp
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
+  if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
 }
 
@@ -818,9 +841,12 @@ async function sendTradeWidget(account, pos, candles) {
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
   }
   const openedAtMs = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
+  const contract = contractFor(pos, pos.symbol)
   const caption = buildOpenCaption({
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     sl: pos.sl, tp: pos.tp, openedAtMs, isCopy: isCopyPosition(pos),
+    tpExpProfit: expectedAt(Number(pos.price_open) || 0, Number(pos.tp) || 0, side, pos.volume, contract),
+    slExpLoss: -expectedAt(Number(pos.price_open) || 0, Number(pos.sl) || 0, side, pos.volume, contract),
   })
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candles)
@@ -865,10 +891,14 @@ async function notifyClosedTrade(account, info, candlesMap) {
   else if (traderClosedRecently) cause = 'trader'
   recentCloses.push({ symbol: tradeSymbol, side, closedAt })
   while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
+  const contract = contractFor(info.contract ? info : tr, tradeSymbol)
   const caption = buildCloseCaption({
     symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
     entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, cause,
     isCopy: account.role === 'copier',
+    tp, sl,
+    tpExpProfit: expectedAt(entry, tp, side, info.volume ?? tr?.volume ?? 0, contract),
+    slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
   })
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
