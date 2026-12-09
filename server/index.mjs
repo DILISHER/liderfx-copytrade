@@ -9,6 +9,7 @@ import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
+import { buildAnimatedMt5Gif } from './chart-anim.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -768,30 +769,22 @@ function trackOpen(account, pos) {
   const key = trackerKey(account.id, pos.ticket)
   if (tradeTrackers.has(key)) return
   const openedAt = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
-  const digits = priceDigitsOf(pos.price_open)
   tradeTrackers.set(key, {
     accountId: account.id, userId: account.user_id, role: account.role,
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
     entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
+    initialSl: Number(pos.sl) || 0,
     openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
-    events: [{ t: openedAt, emoji: Number(pos.type) === 1 ? '🔴' : '🟢', label: `Bitim ochildi — ${fmtPrice(pos.price_open, digits)}` }],
   })
 }
 
 function trackUpdate(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
   if (!tr) return
-  const digits = priceDigitsOf(tr.entry)
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
-  if (newSl !== tr.sl) {
-    tr.events.push({ t: Date.now(), emoji: '🛡️', label: `SL ${tr.sl ? fmtPrice(tr.sl, digits) : '—'} → ${fmtPrice(newSl, digits)}` })
-    tr.sl = newSl
-  }
-  if (newTp !== tr.tp) {
-    tr.events.push({ t: Date.now(), emoji: '🎯', label: `TP ${tr.tp ? fmtPrice(tr.tp, digits) : '—'} → ${fmtPrice(newTp, digits)}` })
-    tr.tp = newTp
-  }
+  if (newSl !== tr.sl) tr.sl = newSl
+  if (newTp !== tr.tp) tr.tp = newTp
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   tr.lastProfit = Number(pos.profit) || 0
 }
@@ -816,6 +809,21 @@ function mt5ChartBuffer(trade, candles) {
   try { return renderMt5Chart(trade, candles) } catch { return null }
 }
 
+async function tgSendAnimation(chatId, gifBuffer, caption, keyboard) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const form = new FormData()
+  form.append('chat_id', String(chatId))
+  form.append('caption', caption.slice(0, 1024))
+  form.append('reply_markup', JSON.stringify(keyboard))
+  form.append('animation', new Blob([gifBuffer], { type: 'image/gif' }), 'chart.gif')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendAnimation`, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(`Telegram sendAnimation: ${data.description ?? response.status}`)
+  return data.result
+}
+
 async function sendTradeWidget(account, pos, candles) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
@@ -828,6 +836,11 @@ async function sendTradeWidget(account, pos, candles) {
     sl: pos.sl, tp: pos.tp, openedAtMs, isCopy: isCopyPosition(pos),
   })
   const keyboard = tradeKeyboard(account.id, account.role)
+  try {
+    const gif = await buildAnimatedMt5Gif(trade, candles)
+    await tgSendAnimation(account.user_id, gif, caption, keyboard)
+    return
+  } catch (error) { console.error('[bot] animatsiya yuborilmadi:', error.message) }
   const buf = mt5ChartBuffer(trade, candles)
   if (buf) {
     try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] ochilish skrinshoti yuborilmadi:', error.message) }
@@ -856,12 +869,10 @@ async function notifyClosedTrade(account, info, candlesMap) {
   let reason = 'Qo‘lda yopildi'
   if (tp > 0 && (side === 'BUY' ? closePrice >= tp : closePrice <= tp)) reason = 'TP ga yetdi'
   else if (sl > 0 && (side === 'BUY' ? closePrice <= sl : closePrice >= sl)) reason = 'SL ga tegdi'
-  const digits = priceDigitsOf(entry)
-  const events = [...(tr?.events ?? [])]
-  events.push({ t: closedAt, emoji: profit >= 0 ? '✅' : '❌', label: `Bitim yopildi — ${fmtPrice(closePrice, digits)} (${profit >= 0 ? '+' : ''}${profit.toFixed(2)})` })
   const caption = buildCloseCaption({
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
-    entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, reason, events,
+    entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, reason,
+    slFinal: tr && tr.sl !== tr.initialSl ? tr.sl : 0,
     isCopy: account.role === 'copier',
   })
   const trade = {
@@ -869,6 +880,11 @@ async function notifyClosedTrade(account, info, candlesMap) {
     entry, current: closePrice, sl, tp, profit,
   }
   const keyboard = tradeKeyboard(account.id, account.role)
+  try {
+    const gif = await buildAnimatedMt5Gif(trade, candlesMap?.[trade.symbol])
+    await tgSendAnimation(account.user_id, gif, caption, keyboard)
+    return
+  } catch (error) { console.error('[bot] yopilish animatsiyasi yuborilmadi:', error.message) }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (buf) {
     try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }

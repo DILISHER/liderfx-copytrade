@@ -94,8 +94,16 @@ function digitsFor(price) {
   return 2
 }
 
-export function renderMt5Chart(trade, candles) {
-  const rows = cleanCandleRows(candles).slice(-42)
+export function renderMt5Chart(trade, candles, motion) {
+  const rowsAll = cleanCandleRows(candles).slice(-42)
+  const motionProgress = motion ? Math.max(0, Math.min(1, Number(motion.progress) || 0)) : 1
+  const rows = motion && rowsAll.length
+    ? rowsAll.map((row, i) => (i === rowsAll.length - 1 ? { ...row, c: row.o + (row.c - row.o) * motionProgress } : row))
+    : rowsAll
+  const smoothProgress = motionProgress * motionProgress * (3 - 2 * motionProgress)
+  const motionFrom = motion && Number.isFinite(Number(motion.fromPrice))
+    ? Number(motion.fromPrice)
+    : (rowsAll.length > 1 ? rowsAll[rowsAll.length - 2].c : 0)
   if (rows.length < 2) throw new Error('Grafik uchun shamlar yetarli emas')
   const entry = Number(trade.entry) || 0
   const current = Number(trade.current) || rows[rows.length - 1].c
@@ -103,6 +111,7 @@ export function renderMt5Chart(trade, candles) {
   const tp = Number(trade.tp) || 0
   const profit = Number(trade.profit)
   const digits = digitsFor(entry || current)
+  const dotPrice = motion ? motionFrom + (current - motionFrom) * smoothProgress : current
   const fmt = (v) => Number(v).toFixed(digits)
   const side = String(trade.side || 'BUY').toUpperCase()
   const inProfit = side === 'SELL' ? current <= entry : current >= entry
@@ -167,6 +176,7 @@ export function renderMt5Chart(trade, candles) {
   if (sl) ext(sl)
   if (tp) ext(tp)
   ext(current)
+  ext(dotPrice)
   if (!(mx > mn)) { mx += 1; mn -= 1 }
   const pad = (mx - mn) * 0.14
   mn -= pad; mx += pad
@@ -236,8 +246,18 @@ export function renderMt5Chart(trade, candles) {
   tag(tp, COL.tpLine, COL.white)
   tag(sl, COL.slLine, COL.white)
   tag(entry, [232, 232, 232], COL.black)
-  dashedLine(current, curColor)
-  tag(current, inProfit ? COL.up : COL.down, COL.white)
+  dashedLine(dotPrice, curColor)
+  tag(dotPrice, inProfit ? COL.up : COL.down, COL.white)
+  if (motion) {
+    const lx = rows.length ? X(rows.length - 1) : x1 - 10
+    const ly = Y(dotPrice)
+    const radius = 9 + 6 * Math.abs(Math.sin((Number(motion.pulse) || 0) * 0.9))
+    for (let a = 0; a < Math.PI * 2; a += 0.12) {
+      setPx(lx + Math.round(Math.cos(a) * radius), ly + Math.round(Math.sin(a) * radius), curColor)
+      setPx(lx + Math.round(Math.cos(a) * (radius - 2)), ly + Math.round(Math.sin(a) * (radius - 2)), curColor)
+    }
+    fillRect(lx - 3, ly - 3, 7, 7, curColor)
+  }
 
   // Bitim yorlig'i
   if (entry) {

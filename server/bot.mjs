@@ -125,12 +125,12 @@ export function tradeCaption({ symbol, side, volume, entry, current, sl, tp, pro
 // Vijet canvasda shamlarni chizadi va narxni rAF bilan silliq animatsiya qiladi.
 
 const clockFmt = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
 
 export function fmtClock(ms) {
   const date = new Date(Number(ms))
-  return Number.isFinite(date.getTime()) ? clockFmt.format(date) : '--:--:--'
+  return Number.isFinite(date.getTime()) ? clockFmt.format(date) : '--:--'
 }
 
 export function fmtDuration(ms) {
@@ -162,35 +162,27 @@ export function fmtPrice(value, digits) {
 export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy }) {
   const d = priceDigits(entry)
   const lines = [
-    `${side === 'SELL' ? '🔴' : '🟢'} BITIM OCHILDI`,
-    '━━━━━━━━━━━━━━━━━━',
-    `📊 ${symbol} · ${side} · ${volume} lot${isCopy ? ' · 🔁 nusxa' : ''}`,
-    `🕐 Ochilgan vaqt: ${fmtClock(openedAtMs)}`,
-    `💵 Ochilish narxi: ${fmtPrice(entry, d)}`,
+    `${side === 'SELL' ? '🔴' : '🟢'} ${symbol} ${side} ${volume} lot${isCopy ? ' 🔁' : ''}`,
+    `💵 ${fmtPrice(entry, d)}`,
+    `🕐 ${fmtClock(openedAtMs)}`,
   ]
-  if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}`)
-  if (Number(tp) > 0) lines.push(`🎯 TP: ${fmtPrice(tp, d)}`)
+  const levels = []
+  if (Number(sl) > 0) levels.push(`🛑 ${fmtPrice(sl, d)}`)
+  if (Number(tp) > 0) levels.push(`🎯 ${fmtPrice(tp, d)}`)
+  if (levels.length) lines.push(levels.join(' · '))
   return lines.join('\n')
 }
 
-export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, reason, events, isCopy }) {
+export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, reason, slFinal, isCopy }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
   const lines = [
-    `${p >= 0 ? '✅' : '❌'} BITIM YOPILDI · ${p >= 0 ? '+' : ''}${p.toFixed(2)}`,
-    '━━━━━━━━━━━━━━━━━━',
-    `📊 ${symbol} · ${side} · ${volume} lot${isCopy ? ' · 🔁 nusxa' : ''}`,
-    `🕐 Ochilgan: ${fmtClock(openedAtMs)} — ${fmtPrice(entry, d)}`,
-    `🔔 Yopilgan: ${fmtClock(closedAtMs)} — ${fmtPrice(closePrice, d)}`,
-    `⏱ Davomiylik: ${fmtDuration(closedAtMs - openedAtMs)}`,
-    `💰 Natija: ${p >= 0 ? '+' : ''}${p.toFixed(2)}`,
+    `${p >= 0 ? '✅' : '❌'} ${p >= 0 ? '+' : ''}${p.toFixed(2)} 💰`,
+    `📊 ${symbol} · ${side} · ${volume} lot${isCopy ? ' · 🔁' : ''}`,
+    `💵 ${fmtPrice(entry, d)} → ${fmtPrice(closePrice, d)}`,
+    `🕐 ${fmtClock(openedAtMs)} → ${fmtClock(closedAtMs)} · ⏱ ${fmtDuration(closedAtMs - openedAtMs)}`,
   ]
-  if (reason) lines.push(`🏁 Sabab: ${reason}`)
-  if (Array.isArray(events) && events.length) {
-    lines.push('━━━━━━━━━━━━━━━━━━', '📝 O‘zgarishlar:')
-    for (const event of events) {
-      lines.push(`${event.emoji || '•'} ${fmtClock(event.t)} — ${event.label}`)
-    }
-  }
+  if (reason) lines.push(`🏁 ${reason}`)
+  if (Number(slFinal) > 0) lines.push(`🛡️ SL ${fmtPrice(slFinal, d)}`)
   return lines.join('\n')
 }

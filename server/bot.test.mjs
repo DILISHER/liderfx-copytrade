@@ -73,35 +73,31 @@ test('haqiqiy M1 grafik: Close/High/Low va HH:MM yorliqlar', () => {
   assert.match(config.options.plugins.title.text, /M1/)
 })
 
-test('ochilish bilmasi (caption): narx, SL/TP, vaqt', () => {
+test('ochilish bilmasi: qisqa, narx/SL/TP, HH:MM vaqt', () => {
   const cap = buildOpenCaption({ symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, sl: 1.08, tp: 1.095, openedAtMs: 1733700000000, isCopy: false })
-  assert.match(cap, /BITIM OCHILDI/)
-  assert.match(cap, /Ochilen narxi: 1\.08500|Ochilish narxi: 1\.08500/)
-  assert.match(cap, /SL: 1\.08000/)
-  assert.match(cap, /TP: 1\.09500/)
-  assert.match(cap, /\d{2}:\d{2}:\d{2}/)
+  assert.match(cap, /EURUSD BUY 0\.2 lot/)
+  assert.match(cap, /1\.08500/)
+  assert.match(cap, /🛑 1\.08000/)
+  assert.match(cap, /🎯 1\.09500/)
+  assert.match(cap, /🕐 \d{2}:\d{2}\n/)
+  assert.doesNotMatch(cap, /\d{2}:\d{2}:\d{2}/)
 })
 
-test('yopilish bilmasi: ochilish/yopilish narxi, foyda, davomiylik, tarix', () => {
-  const events = [
-    { t: 1733700000000, emoji: '🟢', label: 'Bitim ochildi — 1.08500' },
-    { t: 1733701800000, emoji: '🛡️', label: 'SL 1.08000 → 1.08620' },
-  ]
+test('yopilish bilmasi: natija, narxlar, vaqtlar, sabab — Ozgarishlarsiz', () => {
   const cap = buildCloseCaption({
-    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.099,
-    profit: 280, openedAtMs: 1733700000000, closedAtMs: 1733704500000,
-    reason: 'TP ga yetdi', events, isCopy: true,
+    symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.095, profit: 200,
+    openedAtMs: 1733700000000, closedAtMs: 1733704500000, reason: 'TP ga yetdi', slFinal: 1.0862, isCopy: true,
   })
-  assert.match(cap, /BITIM YOPILDI/)
-  assert.match(cap, /\+280\.00/)
-  assert.match(cap, /Yopilgan: .*1\.09900/)
-  assert.match(cap, /Davomiylik: 1 soat 15 daqiqa/)
-  assert.match(cap, /O‘zgarishlar:/)
-  assert.match(cap, /SL 1\.08000 → 1\.08620/)
+  assert.match(cap, /\+200\.00/)
+  assert.match(cap, /1\.08500 → 1\.09500/)
+  assert.match(cap, /1 soat 15 daqiqa/)
+  assert.match(cap, /TP ga yetdi/)
+  assert.match(cap, /🛡️ SL 1\.08620/)
+  assert.doesNotMatch(cap, /O‘zgarishlar/)
 })
 
-test('vaqt/davomiylik formatlari', () => {
-  assert.match(fmtClock(1733700000000), /^\d{2}:\d{2}:\d{2}$/)
+test('vaqt/davomiylik formatlari (HH:MM, xabar vaqtidek)', () => {
+  assert.match(fmtClock(1733700000000), /^\d{2}:\d{2}$/)
   assert.equal(fmtDuration(0), '0 soniya')
   assert.equal(fmtDuration(3661000), '1 soat 1 daqiqa 1 soniya')
   assert.equal(fmtDuration(4500000), '1 soat 15 daqiqa')
