@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildChartUrl, buildCloseCaption, buildOpenCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -134,4 +134,15 @@ test('vaqt/davomiylik formatlari (HH:MM, xabar vaqtidek)', () => {
   assert.equal(fmtDuration(0), '0 soniya')
   assert.equal(fmtDuration(3661000), '1 soat 1 daqiqa 1 soniya')
   assert.equal(fmtDuration(4500000), '1 soat 15 daqiqa')
+})
+
+test('SAVE/XAVFSIZ minimal caption: bitim, narx, saqlangan pul', () => {
+  const xav = buildSaveCaption({ kind: 'xavfsiz', symbol: 'XAUUSD', side: 'SELL', price: 2648, money: 42.4, isCopy: false })
+  assert.equal(xav, '🛡️ XAVFSIZ · SELL - XAUUSD\n🔒 2648.00\n💰 +42.40💲')
+  const save = buildSaveCaption({ kind: 'save', symbol: 'XAUUSD', side: 'SELL', price: 2641.28, money: 176.8, isCopy: true })
+  assert.match(save, /^🪓 SAVE · SELL - XAUUSD · 🔁$/m)
+  assert.match(save, /🔒 2641\.28/)
+  assert.match(save, /💰 \+176\.80💲/)
+  const loss = buildSaveCaption({ kind: 'save', symbol: 'EURUSD', side: 'BUY', price: 1.08, money: -30, isCopy: false })
+  assert.match(loss, /🩸 -30💲🩸/)
 })

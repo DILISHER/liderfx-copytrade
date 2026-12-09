@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
-import { buildChartUrl, buildCloseCaption, buildOpenCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -804,7 +804,8 @@ function trackOpen(account, pos) {
 
 function trackUpdate(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
-  if (!tr) return
+  if (!tr) return false
+  const wasProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
   if (newSl !== tr.sl) tr.sl = newSl
@@ -812,14 +813,17 @@ function trackUpdate(accountId, pos) {
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
+  const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
+  return nowProtected && !wasProtected
 }
 
-async function tgSendPhotoFile(chatId, buffer, caption, keyboard) {
+async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null) {
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
   const form = new FormData()
   form.append('chat_id', String(chatId))
   form.append('caption', caption.slice(0, 1024))
   form.append('reply_markup', JSON.stringify(keyboard))
+  if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
     method: 'POST', body: form, signal: AbortSignal.timeout(30000),
@@ -851,13 +855,20 @@ async function sendTradeWidget(account, pos, candles) {
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candles)
   if (buf) {
-    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] ochilish skrinshoti yuborilmadi:', error.message) }
+    try {
+      const sent = await tgSendPhotoFile(account.user_id, buf, caption, keyboard)
+      return sent?.message_id ?? null
+    } catch (error) { console.error('[bot] ochilish skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candles)
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+    return sent?.message_id ?? null
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => {})
+    try {
+      const sent = await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true })
+      return sent?.message_id ?? null
+    } catch { return null }
   }
 }
 
@@ -866,6 +877,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const key = trackerKey(account.id, info.ticket)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
+  const replyTo = tr?.openMessageId ?? null
   const side = Number(info.type ?? tr?.type ?? 0) === 1 ? 'SELL' : 'BUY'
   const entry = Number(info.openPrice) || tr?.entry || 0
   const closePrice = Number(info.closePrice) || tr?.lastPrice || 0
@@ -892,14 +904,16 @@ async function notifyClosedTrade(account, info, candlesMap) {
   recentCloses.push({ symbol: tradeSymbol, side, closedAt })
   while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
   const contract = contractFor(info.contract ? info : tr, tradeSymbol)
-  const caption = buildCloseCaption({
-    symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
-    entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, cause,
-    isCopy: account.role === 'copier',
-    tp, sl,
-    tpExpProfit: expectedAt(entry, tp, side, info.volume ?? tr?.volume ?? 0, contract),
-    slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
-  })
+  const caption = cause === 'save'
+    ? buildSaveCaption({ kind: 'save', symbol: tradeSymbol, side, price: closePrice, money: profit, isCopy: account.role === 'copier' })
+    : buildCloseCaption({
+      symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
+      entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, cause,
+      isCopy: account.role === 'copier',
+      tp, sl,
+      tpExpProfit: expectedAt(entry, tp, side, info.volume ?? tr?.volume ?? 0, contract),
+      slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
+    })
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit,
@@ -907,13 +921,43 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (buf) {
-    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
+    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[trade.symbol])
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => {})
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
+  }
+}
+
+async function notifyBreakeven(account, pos, candlesMap) {
+  if (!account) return
+  const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
+  const replyTo = tr?.openMessageId ?? null
+  const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
+  const entry = Number(pos.price_open) || tr?.entry || 0
+  const newSl = Number(pos.sl) || 0
+  const contract = contractFor(pos, pos.symbol)
+  const secured = expectedAt(entry, newSl, side, pos.volume, contract)
+  const caption = buildSaveCaption({
+    kind: 'xavfsiz', symbol: pos.symbol, side, price: newSl, money: secured,
+    isCopy: account.role === 'copier',
+  })
+  const trade = {
+    symbol: pos.symbol, side, volume: pos.volume, entry,
+    current: pos.price_current, sl: newSl, tp: pos.tp, profit: pos.profit,
+  }
+  const keyboard = tradeKeyboard(account.id, account.role)
+  const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
+  if (buf) {
+    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] xavfsiz skrinshoti yuborilmadi:', error.message) }
+  }
+  try {
+    const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
+  } catch {
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
   }
 }
 
@@ -923,7 +967,11 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
     const account = await getAccountBasic(accountId)
     if (!account) return
     for (const pos of positions) {
-      await sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => console.error('[bot] vijdet yuborilmadi:', error.message))
+      const sentId = await sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
+      if (sentId) {
+        const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
+        if (tr) tr.openMessageId = sentId
+      }
     }
   } catch (error) {
     console.error('[bot] notify xato:', error.message)
@@ -1323,7 +1371,16 @@ const server = http.createServer(async (req, res) => {
       if (previousTickets) {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
         for (const pos of fresh) trackOpen(accountBasic, pos)
-        for (const pos of positions) trackUpdate(agentPositionsMatch[1], pos)
+        for (const pos of positions) {
+          const crossed = trackUpdate(agentPositionsMatch[1], pos)
+          if (crossed) {
+            const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
+            if (tr && !tr.xavfsizSent) {
+              tr.xavfsizSent = true
+              void notifyBreakeven(accountBasic, pos, candles)
+            }
+          }
+        }
         const nowTickets = new Set(positions.map((item) => item.ticket))
         for (const goneTicket of previousTickets) {
           if (nowTickets.has(goneTicket) || closedTickets.has(goneTicket)) continue

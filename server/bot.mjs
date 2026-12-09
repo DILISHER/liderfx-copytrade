@@ -206,3 +206,16 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
   lines.push(`🕛 ${fmtDuration(closedAtMs - openedAtMs)}`)
   return lines.join('\n')
 }
+
+export function buildSaveCaption({ kind, symbol, side, price, money, isCopy }) {
+  const d = priceDigits(price)
+  const m = Number(money) || 0
+  const first = kind === 'xavfsiz'
+    ? `🛡️ XAVFSIZ · ${side} - ${symbol}`
+    : `🪓 SAVE · ${side} - ${symbol}`
+  return [
+    `${first}${isCopy ? ' · 🔁' : ''}`,
+    `🔒 ${fmtPrice(price, d)}`,
+    m >= 0 ? `💰 +${fmtMoney(m)}💲` : `🩸 ${fmtMoney(m)}💲🩸`,
+  ].join('\n')
+}
