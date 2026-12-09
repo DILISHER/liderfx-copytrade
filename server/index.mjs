@@ -768,7 +768,11 @@ async function tgSend(method, payload, timeoutMs = 15000) {
     signal: AbortSignal.timeout(timeoutMs),
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok || !data.ok) throw new Error(`Telegram ${method}: ${data.description ?? response.status}`)
+  if (!response.ok || !data.ok) {
+    const err = new Error(`Telegram ${method}: ${data.description ?? response.status}`)
+    err.retryAfter = data.parameters?.retry_after
+    throw err
+  }
   return data.result
 }
 
@@ -823,19 +827,44 @@ function trackUpdate(accountId, pos) {
   return nowProtected && !wasProtected
 }
 
-async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null) {
+// Bot skrinshotlari navbat bilan ketadi: bir vaqtda ikkita yuklash floodga uchrab birini yo'qotmasligi uchun.
+let botSendChain = Promise.resolve()
+function enqueueBotSend(fn) {
+  const run = botSendChain.then(fn, fn)
+  botSendChain = run.then(() => {}, () => {})
+  return run
+}
+
+async function sendPhotoQueued(chatId, buffer, caption, keyboard, replyTo, parseMode) {
+  return enqueueBotSend(async () => {
+    try {
+      return await tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo, parseMode)
+    } catch (error) {
+      const waitMs = Math.min(15000, (Number(error?.retryAfter) || 3) * 1000)
+      await new Promise((resolve) => setTimeout(resolve, waitMs))
+      return await tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo, parseMode)
+    }
+  })
+}
+
+async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null, parseMode = null) {
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
   const form = new FormData()
   form.append('chat_id', String(chatId))
   form.append('caption', caption.slice(0, 1024))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
+  if (parseMode) form.append('parse_mode', parseMode)
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
     method: 'POST', body: form, signal: AbortSignal.timeout(30000),
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok || !data.ok) throw new Error(`Telegram sendPhoto: ${data.description ?? response.status}`)
+  if (!response.ok || !data.ok) {
+    const err = new Error(`Telegram sendPhoto: ${data.description ?? response.status}`)
+    err.retryAfter = data.parameters?.retry_after
+    throw err
+  }
   return data.result
 }
 
@@ -863,7 +892,7 @@ async function sendTradeWidget(account, pos, candles) {
   const buf = mt5ChartBuffer(trade, candles)
   if (buf) {
     try {
-      const sent = await tgSendPhotoFile(account.user_id, buf, caption, keyboard)
+      const sent = await sendPhotoQueued(account.user_id, buf, caption, keyboard, null)
       return sent?.message_id ?? null
     } catch (error) { console.error('[bot] ochilish skrinshoti yuborilmadi:', error.message) }
   }
@@ -933,13 +962,13 @@ async function notifyClosedTrade(account, info, candlesMap) {
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (buf) {
-    try { await tgSendPhotoFile(account.user_id, buf, caption, null, replyTo); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
+    try { await sendPhotoQueued(account.user_id, buf, caption, null, replyTo, 'HTML'); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[trade.symbol])
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
   }
 }
 
@@ -963,7 +992,7 @@ async function notifyBreakeven(account, pos, candlesMap) {
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
   if (buf) {
-    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] xavfsiz skrinshoti yuborilmadi:', error.message) }
+    try { await sendPhotoQueued(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] xavfsiz skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])

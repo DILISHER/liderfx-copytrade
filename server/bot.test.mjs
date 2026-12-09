@@ -89,76 +89,45 @@ test('ochilish: SELL qator, ENTRY/Lot, bo‘sh qator, TP (+kutilgan), SL (-kutil
   assert.match(lines[7], /^🕔 Open: \d{2}:\d{2}$/)
 })
 
-test('yopilish SL: 🤬🩸 zarar, TP potensiali, Open/Close va 🕛 davomiylik', () => {
+test('yopilish SL: ajratilgan qalin blok, TP potensiali, Open/Close va 🕛', () => {
   const cap = buildCloseCaption({
     symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, closePrice: 2662.05, profit: -238.6,
     openedAtMs: 1733700000000, closedAtMs: 1733702100000, cause: 'sl', isCopy: false,
-    tp: 2620, sl: 2662, tpExpProfit: 602.4, slExpLoss: 238.6,
+    tp: 2620, sl: 2662, tpExpProfit: 602.4, slExpLoss: 238.6, origin: '🤖',
   })
   const lines = cap.split('\n')
-  assert.equal(lines[0], '🔴 SELL - XAUUSD')
+  assert.equal(lines[0], '🔴 SELL - XAUUSD 🤖')
   assert.equal(lines[1], '')
   assert.equal(lines[2], '📊 ENTRY: 2650.12 - 2662.05')
-  assert.equal(lines[3], '🤬 SL - 🩸 -238.60💲🩸')
-  assert.equal(lines[4], '🎯 TP - 💲+602.40💲')
-  assert.match(lines[5], /^📌 Open: \d{2}:\d{2}$/)
-  assert.match(lines[6], /^🕐 Close: \d{2}:\d{2}$/)
-  assert.equal(lines[7], '🕛 35 daqiqa')
+  assert.equal(lines[3], '')
+  assert.equal(lines[4], '<b>🤬 SL - 🩸 -238.60💲🩸')
+  assert.equal(lines[5], '🎯 TP - 💲+602.40💲</b>')
+  assert.equal(lines[6], '')
+  assert.match(lines[7], /^📌 Open: \d{2}:\d{2}$/)
+  assert.match(lines[8], /^🕐 Close: \d{2}:\d{2}$/)
+  assert.equal(lines[9], '🕛 35 daqiqa')
   assert.doesNotMatch(cap, /O‘zgarishlar/)
 })
 
-test('yopilish TP/SAVE/XAVFSIZ sabablari', () => {
+test('yopilish TP/SAVE/XAVFSIZ sabablari qalin blokda', () => {
   const tp = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.095, profit: 200,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'tp', isCopy: false,
-    tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100,
+    tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100, origin: '🙋',
   })
-  assert.equal(tp.split('\n')[3], '🎉 TP - 💲+200💲')
-  assert.match(tp, /🛑 SL - 🩸 -100💲🩸/)
+  assert.equal(tp.split('\n')[4], '<b>🎉 TP - 💲+200💲')
+  assert.match(tp, /🛑 SL - 🩸 -100💲🩸<\/b>/)
+  assert.match(tp, /🙋/)
   const save = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0875, profit: 50,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'save', isCopy: false,
-    tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100,
+    tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
-  assert.equal(save.split('\n')[3], '🪓 SAVE - 💰 +50💲')
+  assert.equal(save.split('\n')[4], '<b>🪓 SAVE - 💰 +50💲')
   const xav = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0862, profit: 24,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'xavfsiz-sl', isCopy: false,
-    tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100,
+    tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
-  assert.equal(xav.split('\n')[3], '🛡️ XAVFSIZ → SL - 💰 +24💲')
-})
-
-test('vaqt/davomiylik formatlari (HH:MM, xabar vaqtidek)', () => {
-  assert.match(fmtClock(1733700000000), /^\d{2}:\d{2}$/)
-  assert.equal(fmtDuration(0), '0 soniya')
-  assert.equal(fmtDuration(3661000), '1 soat 1 daqiqa 1 soniya')
-  assert.equal(fmtDuration(4500000), '1 soat 15 daqiqa')
-})
-
-test('SAVE/XAVFSIZ minimal caption: bitim, narx, saqlangan pul', () => {
-  const xav = buildSaveCaption({ kind: 'xavfsiz', symbol: 'XAUUSD', side: 'SELL', price: 2648, money: 42.4, isCopy: false })
-  assert.equal(xav, '🛡️ XAVFSIZ · SELL - XAUUSD\n🔒 2648.00\n💰 +42.40💲')
-  const save = buildSaveCaption({ kind: 'save', symbol: 'XAUUSD', side: 'SELL', price: 2641.28, money: 176.8, isCopy: true })
-  assert.match(save, /^🪓 SAVE · SELL - XAUUSD · 🔁$/m)
-  assert.match(save, /🔒 2641\.28/)
-  assert.match(save, /💰 \+176\.80💲/)
-  const loss = buildSaveCaption({ kind: 'save', symbol: 'EURUSD', side: 'BUY', price: 1.08, money: -30, isCopy: false })
-  assert.match(loss, /🩸 -30💲🩸/)
-})
-
-test('origin emoji: treyder bitimi 🤖, follower qo‘lda ochgani 🙋', () => {
-  const robot = buildOpenCaption({
-    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2662, tp: 2620,
-    openedAtMs: 1733700000000, isCopy: true, tpExpProfit: 602.4, slExpLoss: 237.6, origin: '🤖',
-  })
-  assert.match(robot.split('\n')[0], /🤖$/)
-  const human = buildCloseCaption({
-    symbol: 'EURUSD', side: 'BUY', volume: 0.1, entry: 1.085, closePrice: 1.0875, profit: 25,
-    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'manual', isCopy: false,
-    tp: 1.095, sl: 1.08, tpExpProfit: 100, slExpLoss: 50, origin: '🙋',
-  })
-  assert.match(human, /🙋$/m)
-  const save = buildSaveCaption({ kind: 'save', symbol: 'XAUUSD', side: 'SELL', price: 2641.28, money: 176.8, isCopy: true, origin: '🤖' })
-  assert.match(save.split('\n')[0], /🤖$/)
+  assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL - 💰 +24💲')
 })

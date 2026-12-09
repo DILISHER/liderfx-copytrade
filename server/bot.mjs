@@ -188,7 +188,8 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
 export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, tp, sl, tpExpProfit, slExpLoss, origin }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
-  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${esc(symbol)}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`
   const entryLine = `📊 ENTRY: ${fmtPrice(entry, d)} - ${fmtPrice(closePrice, d)}`
   const money = (v) => `${v >= 0 ? '💰 +' : '🩸 '}${fmtMoney(v)}💲${v < 0 ? '🩸' : ''}`
   let causeLine
@@ -198,21 +199,29 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
   else if (cause === 'save') causeLine = `🪓 SAVE - ${money(p)}`
   else if (cause === 'trader') causeLine = `🪓 Treyder yopdi - ${money(p)}`
   else causeLine = `🪓 Yopildi - ${money(p)}`
-  const lines = [head, '', entryLine, causeLine]
-  if (cause !== 'tp' && Number(tp) > 0) lines.push(`🎯 TP - 💲+${fmtMoney(tpExpProfit)}💲`)
-  if (cause !== 'sl' && cause !== 'xavfsiz-sl' && Number(sl) > 0) lines.push(`🛑 SL - 🩸 -${fmtMoney(slExpLoss)}💲🩸`)
-  lines.push(`📌 Open: ${fmtClock(openedAtMs)}`)
-  lines.push(`🕐 Close: ${fmtClock(closedAtMs)}`)
-  lines.push(`🕛 ${fmtDuration(closedAtMs - openedAtMs)}`)
-  return lines.join('\n')
+  const block = [causeLine]
+  if (cause !== 'tp' && Number(tp) > 0) block.push(`🎯 TP - 💲+${fmtMoney(tpExpProfit)}💲`)
+  if (cause !== 'sl' && cause !== 'xavfsiz-sl' && Number(sl) > 0) block.push(`🛑 SL - 🩸 -${fmtMoney(slExpLoss)}💲🩸`)
+  return [
+    head,
+    '',
+    entryLine,
+    '',
+    `<b>${block.join('\n')}</b>`,
+    '',
+    `📌 Open: ${fmtClock(openedAtMs)}`,
+    `🕐 Close: ${fmtClock(closedAtMs)}`,
+    `🕛 ${fmtDuration(closedAtMs - openedAtMs)}`,
+  ].join('\n')
 }
 
 export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, origin }) {
   const d = priceDigits(price)
   const m = Number(money) || 0
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const first = kind === 'xavfsiz'
-    ? `🛡️ XAVFSIZ · ${side} - ${symbol}`
-    : `🪓 SAVE · ${side} - ${symbol}`
+    ? `🛡️ XAVFSIZ · ${side} - ${esc(symbol)}`
+    : `🪓 SAVE · ${side} - ${esc(symbol)}`
   return [
     `${first}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
     `🔒 ${fmtPrice(price, d)}`,

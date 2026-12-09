@@ -39,9 +39,10 @@ test('MT5 grafik: PNG imzosi, o‘lchami va sham ranglari bor', () => {
   assert.ok(dark > 100000, `dark=${dark}`)
 })
 
-test('yetarli sham bo‘lmasa xato tashlaydi', () => {
-  assert.throws(() => renderMt5Chart(TRADE, []))
-  assert.throws(() => renderMt5Chart(TRADE, [[1, 2, 3, 4, 5]]))
+test('shamsiz ham darajalar chiziladi; maʼlumot bo‘lmasa xato', () => {
+  const buf = renderMt5Chart(TRADE, [])
+  assert.equal(buf.toString('ascii', 1, 4), 'PNG')
+  assert.throws(() => renderMt5Chart({ symbol: 'X', side: 'BUY', volume: 1, entry: 0 }, []))
 })
 
 test('SELL va indeks narxlari ham chiziladi', () => {

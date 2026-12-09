@@ -104,9 +104,9 @@ export function renderMt5Chart(trade, candles, motion) {
   const motionFrom = motion && Number.isFinite(Number(motion.fromPrice))
     ? Number(motion.fromPrice)
     : (rowsAll.length > 1 ? rowsAll[rowsAll.length - 2].c : 0)
-  if (rows.length < 2) throw new Error('Grafik uchun shamlar yetarli emas')
   const entry = Number(trade.entry) || 0
-  const current = Number(trade.current) || rows[rows.length - 1].c
+  const current = Number(trade.current) || (rows.length ? rows[rows.length - 1].c : entry)
+  if (rows.length < 2 && !(entry > 0) && !(current > 0)) throw new Error('Grafik uchun maʼlumot yetarli emas')
   const sl = Number(trade.sl) || 0
   const tp = Number(trade.tp) || 0
   const profit = Number(trade.profit)
@@ -183,7 +183,7 @@ export function renderMt5Chart(trade, candles, motion) {
   const pad = (mx - mn) * 0.14
   mn -= pad; mx += pad
   const Y = (v) => Math.round(y1 - ((v - mn) / (mx - mn)) * plotH)
-  const slot = plotW / rows.length
+  const slot = rows.length ? plotW / rows.length : plotW
   const bodyW = Math.max(3, Math.min(20, Math.round(slot * 0.62)))
   const X = (i) => Math.round(x0 + slot * i + slot / 2)
 
