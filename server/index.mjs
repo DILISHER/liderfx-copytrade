@@ -872,7 +872,6 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const caption = buildCloseCaption({
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, reason,
-    slFinal: tr && tr.sl !== tr.initialSl ? tr.sl : 0,
     isCopy: account.role === 'copier',
   })
   const trade = {

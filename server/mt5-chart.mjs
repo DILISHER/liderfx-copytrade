@@ -152,8 +152,10 @@ export function renderMt5Chart(trade, candles, motion) {
   // Fon + yuqori panel (telefondagi MT5 kabi)
   fillRect(0, 0, W, H, COL.bg)
   const symbolText = String(trade.symbol || '').toUpperCase()
-  const symW = drawText(symbolText, 14, 14, 4, COL.title)
-  drawText('M1', 36 + symW, 14, 4, COL.timeText)
+  const sideText = String(trade.side || 'BUY').toUpperCase()
+  const titleText = `${sideText} ${symbolText}`
+  const titleScale = textWidth(titleText, 4) > 300 ? 3 : 4
+  drawText(titleText, W / 2, 14, titleScale, sideText === 'SELL' ? COL.downBorder : COL.upBorder, 'center')
   drawText(fmt(current), W - 14, 12, 4, curColor, 'right')
   if (Number.isFinite(profit)) {
     const profitColor = profit >= 0 ? COL.upBorder : COL.downBorder
