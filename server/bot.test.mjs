@@ -146,3 +146,19 @@ test('SAVE/XAVFSIZ minimal caption: bitim, narx, saqlangan pul', () => {
   const loss = buildSaveCaption({ kind: 'save', symbol: 'EURUSD', side: 'BUY', price: 1.08, money: -30, isCopy: false })
   assert.match(loss, /🩸 -30💲🩸/)
 })
+
+test('origin emoji: treyder bitimi 🤖, follower qo‘lda ochgani 🙋', () => {
+  const robot = buildOpenCaption({
+    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2662, tp: 2620,
+    openedAtMs: 1733700000000, isCopy: true, tpExpProfit: 602.4, slExpLoss: 237.6, origin: '🤖',
+  })
+  assert.match(robot.split('\n')[0], /🤖$/)
+  const human = buildCloseCaption({
+    symbol: 'EURUSD', side: 'BUY', volume: 0.1, entry: 1.085, closePrice: 1.0875, profit: 25,
+    openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'manual', isCopy: false,
+    tp: 1.095, sl: 1.08, tpExpProfit: 100, slExpLoss: 50, origin: '🙋',
+  })
+  assert.match(human, /🙋$/m)
+  const save = buildSaveCaption({ kind: 'save', symbol: 'XAUUSD', side: 'SELL', price: 2641.28, money: 176.8, isCopy: true, origin: '🤖' })
+  assert.match(save.split('\n')[0], /🤖$/)
+})

@@ -91,7 +91,7 @@ export function Portfolio({
       }
     }
     void load()
-    const timer = setInterval(() => { void load() }, 10000)
+    const timer = setInterval(() => { void load() }, 5000)
     return () => {
       cancelled = true
       clearInterval(timer)
@@ -196,6 +196,7 @@ export function Portfolio({
                   {account.positions!.map((pos) => {
                     const isBuy = pos.type === 0
                     const isCopy = pos.magic === 770077 || String(pos.comment || '').startsWith('LF:')
+                    const originEmoji = account.role === 'trader' || isCopy ? '🤖' : '🙋'
                     const rowKey = `${account.id}:${pos.ticket}`
                     return (
                       <Fragment key={pos.ticket}>
@@ -206,7 +207,7 @@ export function Portfolio({
                         >
                           <span className={`pos-side ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? 'BUY' : 'SELL'}</span>
                           <span className="pos-symbol">
-                            {pos.symbol}
+                            <span aria-hidden="true">{originEmoji}</span> {pos.symbol}
                             {isCopy && <em className="pos-copy">nusxa</em>}
                           </span>
                           <span className="pos-vol">{pos.volume} lot</span>

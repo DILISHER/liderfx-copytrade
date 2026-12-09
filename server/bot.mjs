@@ -170,10 +170,10 @@ function fmtSignedMoney(value) {
   return `${n >= 0 ? '+' : ''}${fmtMoney(n)}`
 }
 
-export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss }) {
+export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin }) {
   const d = priceDigits(entry)
   const lines = [
-    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}`,
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
     '',
     `📊 ENTRY- ${fmtPrice(entry, d)}`,
     `🎰 Lot - ${volume}`,
@@ -185,10 +185,10 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
   return lines.join('\n')
 }
 
-export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, tp, sl, tpExpProfit, slExpLoss }) {
+export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, tp, sl, tpExpProfit, slExpLoss, origin }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
-  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}`
+  const head = `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`
   const entryLine = `📊 ENTRY: ${fmtPrice(entry, d)} - ${fmtPrice(closePrice, d)}`
   const money = (v) => `${v >= 0 ? '💰 +' : '🩸 '}${fmtMoney(v)}💲${v < 0 ? '🩸' : ''}`
   let causeLine
@@ -207,14 +207,14 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
   return lines.join('\n')
 }
 
-export function buildSaveCaption({ kind, symbol, side, price, money, isCopy }) {
+export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, origin }) {
   const d = priceDigits(price)
   const m = Number(money) || 0
   const first = kind === 'xavfsiz'
     ? `🛡️ XAVFSIZ · ${side} - ${symbol}`
     : `🪓 SAVE · ${side} - ${symbol}`
   return [
-    `${first}${isCopy ? ' · 🔁' : ''}`,
+    `${first}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
     `🔒 ${fmtPrice(price, d)}`,
     m >= 0 ? `💰 +${fmtMoney(m)}💲` : `🩸 ${fmtMoney(m)}💲🩸`,
   ].join('\n')

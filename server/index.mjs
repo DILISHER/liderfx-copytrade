@@ -779,6 +779,11 @@ const recentCloses = [] // {symbol, side, closedAt} — nusxa yopilish sababi uc
 
 function trackerKey(accountId, ticket) { return `${accountId}:${ticket}` }
 
+// 🤖 — treyder ochgan/nusxa bitimlar, 🙋 — follower o'zi ochgan qo'lda bitimlar.
+function originEmojiFor(account, pos, tr) {
+  return account?.role === 'trader' || tr?.isCopy || isCopyPosition(pos) ? '🤖' : '🙋'
+}
+
 function priceDigitsOf(entry) {
   const v = Math.abs(Number(entry) || 0)
   if (v < 20) return 5
@@ -797,6 +802,7 @@ function trackOpen(account, pos) {
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
     entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
     initialSl: Number(pos.sl) || 0,
+    isCopy: isCopyPosition(pos),
     contract: Number(pos.contract) || 0,
     openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
   })
@@ -822,7 +828,7 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null
   const form = new FormData()
   form.append('chat_id', String(chatId))
   form.append('caption', caption.slice(0, 1024))
-  form.append('reply_markup', JSON.stringify(keyboard))
+  if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
@@ -851,6 +857,7 @@ async function sendTradeWidget(account, pos, candles) {
     sl: pos.sl, tp: pos.tp, openedAtMs, isCopy: isCopyPosition(pos),
     tpExpProfit: expectedAt(Number(pos.price_open) || 0, Number(pos.tp) || 0, side, pos.volume, contract),
     slExpLoss: -expectedAt(Number(pos.price_open) || 0, Number(pos.sl) || 0, side, pos.volume, contract),
+    origin: originEmojiFor(account, pos),
   })
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candles)
@@ -878,6 +885,10 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
   const replyTo = tr?.openMessageId ?? null
+  if (replyTo) {
+    // Bitim yopildi: ochilish xabaridagi SAVE/XAVFSIZ tugmalari darhol olib tashlanadi.
+    await tgSend('editMessageReplyMarkup', { chat_id: account.user_id, message_id: replyTo, reply_markup: { inline_keyboard: [] } }).catch(() => {})
+  }
   const side = Number(info.type ?? tr?.type ?? 0) === 1 ? 'SELL' : 'BUY'
   const entry = Number(info.openPrice) || tr?.entry || 0
   const closePrice = Number(info.closePrice) || tr?.lastPrice || 0
@@ -904,8 +915,9 @@ async function notifyClosedTrade(account, info, candlesMap) {
   recentCloses.push({ symbol: tradeSymbol, side, closedAt })
   while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
   const contract = contractFor(info.contract ? info : tr, tradeSymbol)
+  const origin = originEmojiFor(account, info, tr)
   const caption = cause === 'save'
-    ? buildSaveCaption({ kind: 'save', symbol: tradeSymbol, side, price: closePrice, money: profit, isCopy: account.role === 'copier' })
+    ? buildSaveCaption({ kind: 'save', symbol: tradeSymbol, side, price: closePrice, money: profit, isCopy: account.role === 'copier', origin })
     : buildCloseCaption({
       symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
       entry, closePrice, profit, openedAtMs: openedAt, closedAtMs: closedAt, cause,
@@ -913,21 +925,21 @@ async function notifyClosedTrade(account, info, candlesMap) {
       tp, sl,
       tpExpProfit: expectedAt(entry, tp, side, info.volume ?? tr?.volume ?? 0, contract),
       slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
+      origin,
     })
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit,
   }
-  const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (buf) {
-    try { await tgSendPhotoFile(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
+    try { await tgSendPhotoFile(account.user_id, buf, caption, null, replyTo); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[trade.symbol])
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
   }
 }
 
@@ -942,7 +954,7 @@ async function notifyBreakeven(account, pos, candlesMap) {
   const secured = expectedAt(entry, newSl, side, pos.volume, contract)
   const caption = buildSaveCaption({
     kind: 'xavfsiz', symbol: pos.symbol, side, price: newSl, money: secured,
-    isCopy: account.role === 'copier',
+    isCopy: account.role === 'copier', origin: originEmojiFor(account, pos, tr),
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
