@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { CopySettings } from './CopySettings'
+import { LiveChart } from './LiveChart'
 import { getBackendSession, getMt5Command, listMt5Accounts, sendMt5Command, type Mt5Account } from '../backend'
 import { useT } from '../i18n'
 import { money, pct } from '../utils/format'
@@ -47,6 +48,7 @@ export function Portfolio({
   const tr = useT()
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [reloadKey, setReloadKey] = useState(0)
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [confirmCmd, setConfirmCmd] = useState<{ accountId: string; type: 'close_all' | 'breakeven' } | null>(null)
   const [cmdFeedback, setCmdFeedback] = useState<Record<string, string>>({})
   const [cmdBusy, setCmdBusy] = useState(false)
@@ -194,19 +196,28 @@ export function Portfolio({
                   {account.positions!.map((pos) => {
                     const isBuy = pos.type === 0
                     const isCopy = pos.magic === 770077 || String(pos.comment || '').startsWith('LF:')
+                    const rowKey = `${account.id}:${pos.ticket}`
                     return (
-                      <div className="pos-row" key={pos.ticket}>
-                        <span className={`pos-side ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? 'BUY' : 'SELL'}</span>
-                        <span className="pos-symbol">
-                          {pos.symbol}
-                          {isCopy && <em className="pos-copy">nusxa</em>}
-                        </span>
-                        <span className="pos-vol">{pos.volume} lot</span>
-                        <span className="pos-price">{pos.price_open}</span>
-                        <strong className={pos.profit >= 0 ? 'up' : 'down'}>
-                          {pos.profit >= 0 ? '+' : ''}{money(Number(pos.profit) || 0, 2)}
-                        </strong>
-                      </div>
+                      <Fragment key={pos.ticket}>
+                        <button
+                          type="button"
+                          className="pos-row pos-row-btn"
+                          onClick={() => setExpandedKey((prev) => (prev === rowKey ? null : rowKey))}
+                        >
+                          <span className={`pos-side ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? 'BUY' : 'SELL'}</span>
+                          <span className="pos-symbol">
+                            {pos.symbol}
+                            {isCopy && <em className="pos-copy">nusxa</em>}
+                          </span>
+                          <span className="pos-vol">{pos.volume} lot</span>
+                          <span className="pos-price">{pos.price_open}</span>
+                          <strong className={pos.profit >= 0 ? 'up' : 'down'}>
+                            {pos.profit >= 0 ? '+' : ''}{money(Number(pos.profit) || 0, 2)}
+                          </strong>
+                          <span className="pos-open" aria-hidden="true">{expandedKey === rowKey ? '‹' : '›'}</span>
+                        </button>
+                        {expandedKey === rowKey && <LiveChart accountId={account.id} ticket={pos.ticket} />}
+                      </Fragment>
                     )
                   })}
                 </div>

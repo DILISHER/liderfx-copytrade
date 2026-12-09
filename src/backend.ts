@@ -180,6 +180,25 @@ export async function getMt5Command(id: string): Promise<Mt5Command> {
   return data.command as Mt5Command
 }
 
+export interface Mt5ChartData {
+  accountId: string
+  role: string
+  position: Mt5Position
+  candles: number[][]
+  updatedAt: string | null
+}
+
+export async function getPositionChart(accountId: string, ticket: number): Promise<Mt5ChartData> {
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(accountId)}/positions/${ticket}/chart`, { headers: authHeaders() })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) {
+    const error = new Error(data.error ?? 'Grafik olinmadi') as Error & { closed?: boolean }
+    error.closed = Boolean(data.closed)
+    throw error
+  }
+  return data as Mt5ChartData
+}
+
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',

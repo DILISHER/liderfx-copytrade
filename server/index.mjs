@@ -1410,6 +1410,25 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) })
     }
 
+    // Ilova ichidagi jonli grafik: bitim + uning simvoli M1 shamlar (agent yuborgan).
+    const chartMatch = url.pathname.match(/^\/api\/mt5\/accounts\/([A-Za-z0-9-]+)\/positions\/(\d+)\/chart$/)
+    if (req.method === 'GET' && chartMatch) {
+      const account = await findAccountForUser(chartMatch[1], userId)
+      if (!account) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      const map = await getPositionsMap([account.id])
+      const row = map.get(account.id)
+      if (!row) return send(res, 404, { ok: false, error: 'Pozitsiyalar topilmadi', closed: true })
+      const positions = parsePositionsJson(row.positions)
+      const pos = positions.find((item) => Number(item.ticket) === Number(chartMatch[2]))
+      if (!pos) return send(res, 404, { ok: false, error: 'Bitim yopilgan', closed: true })
+      let candlesMap = {}
+      try { candlesMap = row.candles ? JSON.parse(row.candles) : {} } catch {}
+      return send(res, 200, {
+        ok: true, accountId: account.id, role: account.role,
+        position: pos, candles: candlesMap?.[pos.symbol] ?? [], updatedAt: row.updated_at,
+      })
+    }
+
     // Telefon/bot buyruqlari: SAVE (ochiq bitimlarni yopish), XAVFSIZ (faqat treyder: SLni foydaga).
     if (req.method === 'POST' && url.pathname === '/api/mt5/commands') {
       const body = await readJson(req)

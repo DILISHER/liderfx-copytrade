@@ -529,3 +529,17 @@ input, select, textarea { border-radius: 12px; }
 .cmd-safe { background: #2563eb; border-color: #2563eb; color: #fff; }
 .cmd-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
 .portfolio-cmd-feedback { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; }
+
+.pos-row-btn { width: 100%; text-align: left; cursor: pointer; }
+.pos-open { color: var(--accent); font-size: 14px; font-weight: 700; }
+.live-chart { margin: 8px 0 12px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #0a0a0a; }
+.live-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 12px 4px; color: #e9eef6; }
+.live-chart-head strong { font-size: 13px; display: block; }
+.live-chart-head small { color: #8b95a5; font-size: 11px; }
+.live-chart-price { text-align: right; display: flex; flex-direction: column; }
+.live-chart-cur { font-size: 16px; font-weight: 700; color: #e9eef6; font-variant-numeric: tabular-nums; }
+.live-chart-wrap { position: relative; }
+.live-chart-wrap canvas { display: block; }
+.live-chart-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8b95a5; font-size: 12px; }
+.live-chart-closed { position: absolute; top: 8px; right: 10px; background: #16a34a; color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; }
+.live-chart-hint { display: block; padding: 0 12px 10px; color: #8b95a5; }
