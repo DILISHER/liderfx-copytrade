@@ -188,13 +188,14 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
     for (const h of changeHistory.slice(-10)) {
       const icon = h.kind === 'xavfsiz' ? '🛡️' : h.kind === 'tp' ? '🎯' : '🛑'
       const label = h.kind === 'xavfsiz' ? 'XAVFSIZ' : h.kind === 'tp' ? 'TP' : 'SL'
-      lines.push(`${icon} ${label} · ${fmtClock(h.t)}`)
+      const pricePart = h.price != null && Number.isFinite(Number(h.price)) ? ` ${fmtPrice(h.price, d)}` : ''
+      lines.push(`${icon} ${label}${pricePart} · ${fmtClock(h.t)}`)
     }
   }
   return lines.join('\n')
 }
 
-export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, tp, sl, tpExpProfit, slExpLoss, origin }) {
+export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, origin }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -208,21 +209,14 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
   else if (cause === 'save') causeLine = `🪓 SAVE bosildi · ${money(p)}`
   else if (cause === 'trader') causeLine = `🪓 Treyder yopdi · ${money(p)}`
   else causeLine = `🪓 Qo'lda yopildi · ${money(p)}`
-  const block = [causeLine]
-  if (cause !== 'tp' && Number(tp) > 0) block.push(`🎯 TP - 💲+${fmtMoney(tpExpProfit)}💲`)
-  if (cause !== 'sl' && cause !== 'xavfsiz-sl' && Number(sl) > 0) block.push(`🛑 SL - 🩸 -${fmtMoney(slExpLoss)}💲🩸`)
   return [
     head,
     '',
     entryLine,
     '',
-    `<b>${block.join('\n')}</b>`,
+    `<b>${causeLine}</b>`,
     '',
-    `📌 Open: ${fmtClock(openedAtMs)}`,
-    `🕐 Close: ${fmtClock(closedAtMs)}`,
     `🕛 ${fmtDuration(closedAtMs - openedAtMs)}`,
-    '',
-    '🔴 BITIM YOPILDI',
   ].join('\n')
 }
 

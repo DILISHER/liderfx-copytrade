@@ -737,7 +737,7 @@ function startWorker(account, terminalPath, portable) {
         // Serverga pozitsiyalar: o'zgarganda kamida 2 soniyada bir, o'zgarmasa 15 soniyada bir (holat yangilanishi uchun).
         const json = JSON.stringify(state.positions)
         const now = Date.now()
-        if ((json !== state.lastPositionsJson && now - state.lastPositionsAt >= 2000) || now - state.lastPositionsAt > 15000) {
+        if ((json !== state.lastPositionsJson && now - state.lastPositionsAt >= 1000) || now - state.lastPositionsAt > 15000) {
           state.lastPositionsJson = json
           state.lastPositionsAt = now
           const sentClosed = (state.pendingClosed || []).slice()
@@ -806,7 +806,7 @@ function shouldSend(key) {
     }
   }
   const last = pending.get(key) || 0
-  if (Date.now() - last < 3000) return false
+  if (Date.now() - last < (key.includes(':modify:') ? 700 : 3000)) return false
   pending.set(key, Date.now())
   return true
 }

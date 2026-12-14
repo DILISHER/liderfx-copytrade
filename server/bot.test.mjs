@@ -1,3 +1,22 @@
+test('ochilish bilmasi: O‘zgartirildi tarixi abzasda, narx va vaqt bilan', () => {
+  const abs = buildOpenCaption({
+    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2662, tp: 2620,
+    openedAtMs: 1733700000000, isCopy: false, tpExpProfit: 602.4, slExpLoss: 237.6, origin: '🤖',
+    changeHistory: [
+      { t: 1733700600000, kind: 'sl', price: 2662 },
+      { t: 1733701200000, kind: 'tp', price: 2620 },
+      { t: 1733701800000, kind: 'xavfsiz', price: 2648 },
+    ],
+  })
+  const alines = abs.split('\n')
+  const ahead = alines.indexOf("✏️ O'zgartirildi:")
+  assert.ok(ahead > alines.indexOf('🟢 OCHILDI'))
+  assert.equal(alines[ahead + 1], `🛑 SL 2662.00 · ${fmtClock(1733700600000)}`)
+  assert.equal(alines[ahead + 2], `🎯 TP 2620.00 · ${fmtClock(1733701200000)}`)
+  assert.equal(alines[ahead + 3], `🛡️ XAVFSIZ 2648.00 · ${fmtClock(1733701800000)}`)
+  assert.equal(alines.at(-1), `🛡️ XAVFSIZ 2648.00 · ${fmtClock(1733701800000)}`)
+})
+
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -91,77 +110,42 @@ test('ochilish: SELL qator, ENTRY/Lot, bo‘sh qator, TP (+kutilgan), SL (-kutil
   assert.equal(lines[9], '🟢 OCHILDI')
 })
 
-test('yopilish SL: ajratilgan qalin blok, TP potensiali, Open/Close va 🕛', () => {
+test('yopilish SL: sabab, ENTRY narxlari, davomiylik — ortiqchasi yo‘q', () => {
   const cap = buildCloseCaption({
     symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, closePrice: 2662.05, profit: -238.6,
     openedAtMs: 1733700000000, closedAtMs: 1733702100000, cause: 'sl', isCopy: false,
     tp: 2620, sl: 2662, tpExpProfit: 602.4, slExpLoss: 238.6, origin: '🤖',
   })
   const lines = cap.split('\n')
+  assert.equal(lines.length, 7)
   assert.equal(lines[0], '🔴 SELL - XAUUSD 🤖')
   assert.equal(lines[1], '')
   assert.equal(lines[2], '📊 ENTRY: 2650.12 - 2662.05')
   assert.equal(lines[3], '')
-  assert.equal(lines[4], '<b>🤬 SL ga tegib yopildi · 🩸 -238.60💲🩸')
-  assert.equal(lines[5], '🎯 TP - 💲+602.40💲</b>')
-  assert.equal(lines[6], '')
-  assert.match(lines[7], /^📌 Open: \d{2}:\d{2}$/)
-  assert.match(lines[8], /^🕐 Close: \d{2}:\d{2}$/)
-  assert.equal(lines[9], '🕛 35 daqiqa')
-  assert.equal(lines[10], '')
-  assert.equal(lines[11], '🔴 BITIM YOPILDI')
+  assert.equal(lines[4], '<b>🤬 SL ga tegib yopildi · 🩸 -238.60💲🩸</b>')
+  assert.equal(lines[5], '')
+  assert.equal(lines[6], '🕛 35 daqiqa')
   assert.doesNotMatch(cap, /O‘zgarishlar/)
+  assert.doesNotMatch(cap, /📌 Open/)
 })
 
-test('yopilish TP/SAVE/XAVFSIZ sabablari qalin blokda', () => {
+test('yopilish TP/SAVE/XAVFSIZ sabablari', () => {
   const tp = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.095, profit: 200,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'tp', isCopy: false,
     tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100, origin: '🙋',
   })
-  assert.equal(tp.split('\n')[4], '<b>🎉 TP ga tegib yopildi · 💲+200💲')
-  assert.match(tp, /🛑 SL - 🩸 -100💲🩸<\/b>/)
-  assert.match(tp, /🙋/)
+  assert.equal(tp.split('\n')[4], '<b>🎉 TP ga tegib yopildi · 💲+200💲</b>')
   const save = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0875, profit: 50,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'save', isCopy: false,
     tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
-  assert.equal(save.split('\n')[4], '<b>🪓 SAVE bosildi · 💰 +50💲')
+  assert.equal(save.split('\n')[4], '<b>🪓 SAVE bosildi · 💰 +50💲</b>')
   const xav = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0862, profit: 24,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'xavfsiz-sl', isCopy: false,
     tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
-  assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL ga tegib yopildi · 💰 +24💲')
-})
-
-test('SL o‘zgarishi bilmasi: Stop loss qo‘yildi, bitim, narx, vaqt', () => {
-  const cap = buildSlChangeCaption({ symbol: 'XAUUSD', side: 'SELL', sl: 2648, changedAtMs: 1733700000000, origin: '🤖' })
-  const lines = cap.split('\n')
-  assert.equal(lines[0], "🛑 Stop loss qo'yildi❗")
-  assert.equal(lines[1], '🔴 SELL - XAUUSD 🤖')
-  assert.equal(lines[2], '🔒 SL: 2648.00')
-  assert.match(lines[3], /^🕐 \d{2}:\d{2}$/)
-})
-
-
-test('ochilish bilmasi: O‘zgartirildi tarixi abzasda, har o‘zgarish vaqti bilan', () => {
-  const history = [
-    { t: 1733700600000, kind: 'sl' },
-    { t: 1733701200000, kind: 'tp' },
-    { t: 1733701800000, kind: 'xavfsiz' },
-  ]
-  const cap = buildOpenCaption({
-    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2662, tp: 2620,
-    openedAtMs: 1733700000000, isCopy: false, tpExpProfit: 602.4, slExpLoss: 237.6, origin: '🤖',
-    changeHistory: history,
-  })
-  const lines = cap.split('\n')
-  const headIdx = lines.indexOf("✏️ O'zgartirildi:")
-  assert.ok(headIdx > lines.indexOf('🟢 OCHILDI'))
-  assert.equal(lines[headIdx + 1], `🛑 SL · ${fmtClock(history[0].t)}`)
-  assert.equal(lines[headIdx + 2], `🎯 TP · ${fmtClock(history[1].t)}`)
-  assert.equal(lines[headIdx + 3], `🛡️ XAVFSIZ · ${fmtClock(history[2].t)}`)
-  assert.equal(lines.at(-1), `🛡️ XAVFSIZ · ${fmtClock(history[2].t)}`)
+  assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL ga tegib yopildi · 💰 +24💲</b>')
 })

@@ -930,9 +930,9 @@ function trackUpdate(accountId, pos) {
   if (newTp > 0 && newTp !== tr.tp) { tr.tp = newTp; tpChanged = true }
   const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   if (!Array.isArray(tr.modHistory)) tr.modHistory = []
-  if (nowProtected && !wasProtected) tr.modHistory.push({ t: Date.now(), kind: 'xavfsiz' })
-  else if (slChanged) tr.modHistory.push({ t: Date.now(), kind: 'sl' })
-  if (tpChanged) tr.modHistory.push({ t: Date.now(), kind: 'tp' })
+  if (nowProtected && !wasProtected) tr.modHistory.push({ t: Date.now(), kind: 'xavfsiz', price: tr.sl })
+  else if (slChanged) tr.modHistory.push({ t: Date.now(), kind: 'sl', price: tr.sl })
+  if (tpChanged) tr.modHistory.push({ t: Date.now(), kind: 'tp', price: tr.tp })
   while (tr.modHistory.length > 10) tr.modHistory.shift()
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
