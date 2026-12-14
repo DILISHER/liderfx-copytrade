@@ -144,3 +144,15 @@ test('SL o‘zgarishi bilmasi: Stop loss qo‘yildi, bitim, narx, vaqt', () => {
   assert.equal(lines[2], '🔒 SL: 2648.00')
   assert.match(lines[3], /^🕐 \d{2}:\d{2}$/)
 })
+
+test('ochilish bilmasi tahriri: pastda O‘zgartirildi qatori', () => {
+  const cap = buildOpenCaption({
+    symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2662, tp: 2620,
+    openedAtMs: 1733700000000, isCopy: false, tpExpProfit: 602.4, slExpLoss: 237.6, origin: '🤖',
+    changedNote: '✏️ O‘zgartirildi: 🛑 SL · 09:05',
+  })
+  const lines = cap.split('\n')
+  assert.equal(lines.at(-1), '✏️ O‘zgartirildi: 🛑 SL · 09:05')
+  assert.equal(lines.at(-2), '')
+  assert.equal(lines.at(-3), '🟢 OCHILDI')
+})

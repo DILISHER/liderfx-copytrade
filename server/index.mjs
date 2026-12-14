@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
-import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -814,9 +814,10 @@ function trackOpen(account, pos) {
 
 function trackUpdate(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
-  if (!tr) return { crossed: false, slChanged: false }
+  if (!tr) return { crossed: false, slChanged: false, tpChanged: false }
   const wasProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   const prevSl = tr.sl
+  const prevTp = tr.tp
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
   if (newSl !== tr.sl) tr.sl = newSl
@@ -825,7 +826,7 @@ function trackUpdate(accountId, pos) {
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
   const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
-  return { crossed: nowProtected && !wasProtected, slChanged: tr.sl !== prevSl }
+  return { crossed: nowProtected && !wasProtected, slChanged: tr.sl !== prevSl, tpChanged: tr.tp !== prevTp }
 }
 
 // Bot skrinshotlari navbat bilan ketadi: bir vaqtda ikkita yuklash floodga uchrab birini yo'qotmasligi uchun.
@@ -973,59 +974,92 @@ async function notifyClosedTrade(account, info, candlesMap) {
   }
 }
 
-async function notifySlChange(account, pos, candlesMap) {
-  if (!account) return
-  const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
-  const replyTo = tr?.openMessageId ?? null
-  const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
-  const caption = buildSlChangeCaption({
-    symbol: pos.symbol, side, sl: pos.sl, changedAtMs: Date.now(),
-    origin: originEmojiFor(account, pos, tr),
+async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
+  const form = new FormData()
+  form.append('chat_id', String(chatId))
+  form.append('message_id', String(messageId))
+  form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: caption.slice(0, 1024) }))
+  if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
+  form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
   })
-  const trade = {
-    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) {
+    const err = new Error(`Telegram editMessageMedia: ${data.description ?? response.status}`)
+    err.retryAfter = data.parameters?.retry_after
+    throw err
   }
-  const keyboard = tradeKeyboard(account.id, account.role)
-  const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
-  if (buf) {
-    try { await sendPhotoQueued(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] SL skrinshoti yuborilmadi:', error.message) }
-  }
-  try {
-    const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
-  } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
-  }
+  return data.result
 }
 
-async function notifyBreakeven(account, pos, candlesMap) {
+// SL/TP o'zgarishi: yangi xabar ketmaydi — OCHILISH xabarining o'zi tahrirlanadi.
+// Pastda "O'zgartirildi" qatori vaqt bilan chiqadi. Anchor bo'lmasa (baseline) alohida xabar ketadi.
+async function notifyModify(account, pos, candlesMap, kind) {
   if (!account) return
   const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
-  const replyTo = tr?.openMessageId ?? null
+  const editId = tr?.openMessageId ?? null
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
-  const entry = Number(pos.price_open) || tr?.entry || 0
-  const newSl = Number(pos.sl) || 0
+  const changedAtMs = Date.now()
+  const changedNote = kind === 'xavfsiz'
+    ? `✏️ O'zgartirildi: 🛡️ XAVFSIZ · ${fmtClock(changedAtMs)}`
+    : kind === 'tp'
+      ? `✏️ O'zgartirildi: 🎯 TP · ${fmtClock(changedAtMs)}`
+      : kind === 'sltp'
+        ? `✏️ O'zgartirildi: 🛑 SL 🎯 TP · ${fmtClock(changedAtMs)}`
+        : `✏️ O'zgartirildi: 🛑 SL · ${fmtClock(changedAtMs)}`
   const contract = contractFor(pos, pos.symbol)
-  const secured = expectedAt(entry, newSl, side, pos.volume, contract)
-  const caption = buildSaveCaption({
-    kind: 'xavfsiz', symbol: pos.symbol, side, price: newSl, money: secured,
-    isCopy: account.role === 'copier', origin: originEmojiFor(account, pos, tr),
+  const entry = Number(pos.price_open) || 0
+  const caption = buildOpenCaption({
+    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
+    sl: pos.sl, tp: pos.tp, openedAtMs: tr?.openedAt ?? (Number(pos.time) > 0 ? Number(pos.time) * 1000 : changedAtMs),
+    isCopy: isCopyPosition(pos),
+    tpExpProfit: expectedAt(entry, Number(pos.tp) || 0, side, pos.volume, contract),
+    slExpLoss: -expectedAt(entry, Number(pos.sl) || 0, side, pos.volume, contract),
+    origin: originEmojiFor(account, pos, tr),
+    changedNote,
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
-    current: pos.price_current, sl: newSl, tp: pos.tp, profit: pos.profit,
+    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open',
   }
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
+  if (editId) {
+    try {
+      if (buf) {
+        await enqueueBotSend(() => tgEditPhotoFile(account.user_id, editId, buf, caption, keyboard))
+      } else {
+        const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+        await enqueueBotSend(() => tgSend('editMessageMedia', {
+          chat_id: account.user_id, message_id: editId,
+          media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
+          reply_markup: keyboard,
+        }))
+      }
+      return
+    } catch (error) {
+      console.error('[bot] xabar tahriri o‘tmadi, yangi xabar yuboramiz:', error.message)
+    }
+  }
+  const slCaption = buildSlChangeCaption({
+    symbol: pos.symbol, side, sl: pos.sl, changedAtMs,
+    origin: originEmojiFor(account, pos, tr),
+  })
   if (buf) {
-    try { await sendPhotoQueued(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] xavfsiz skrinshoti yuborilmadi:', error.message) }
+    try {
+      const sent = await sendPhotoQueued(account.user_id, buf, slCaption, keyboard, null)
+      if (tr && sent?.message_id) tr.openMessageId = sent.message_id
+      return
+    } catch (error) { console.error('[bot] SL skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
+    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: slCaption.slice(0, 1024), reply_markup: keyboard })
+    if (tr && sent?.message_id) tr.openMessageId = sent.message_id
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
+    await tgSend('sendMessage', { chat_id: account.user_id, text: slCaption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => {})
   }
 }
 
@@ -1449,10 +1483,11 @@ const server = http.createServer(async (req, res) => {
             const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
             if (tr && !tr.xavfsizSent) {
               tr.xavfsizSent = true
-              void notifyBreakeven(accountBasic, pos, candlesMerged)
+              void notifyModify(accountBasic, pos, candlesMerged, 'xavfsiz')
             }
-          } else if (upd.slChanged) {
-            void notifySlChange(accountBasic, pos, candlesMerged)
+          } else if (upd.slChanged || upd.tpChanged) {
+            const kind = upd.slChanged && upd.tpChanged ? 'sltp' : upd.slChanged ? 'sl' : 'tp'
+            void notifyModify(accountBasic, pos, candlesMerged, kind)
           }
         }
         const nowTickets = new Set(positions.map((item) => item.ticket))

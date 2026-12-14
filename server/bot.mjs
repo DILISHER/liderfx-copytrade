@@ -170,7 +170,7 @@ function fmtSignedMoney(value) {
   return `${n >= 0 ? '+' : ''}${fmtMoney(n)}`
 }
 
-export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin }) {
+export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changedNote }) {
   const d = priceDigits(entry)
   const lines = [
     `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
@@ -183,6 +183,7 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
   if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}  -${fmtMoney(slExpLoss)}💲`)
   lines.push(`🕔 Open: ${fmtClock(openedAtMs)}`)
   lines.push('', '🟢 OCHILDI')
+  if (changedNote) lines.push('', changedNote)
   return lines.join('\n')
 }
 
