@@ -432,6 +432,7 @@ def stream_loop():
     pending_closed = []
     known_positions = {}
     def stream_iteration():
+        nonlocal pending_closed
         positions = mt5.positions_get() or []
         snapshot = [{
             "ticket": p.ticket,
