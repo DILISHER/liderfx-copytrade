@@ -822,6 +822,7 @@ async function tgSend(method, payload, timeoutMs = 15000) {
 
 // Bitim tarixi: ochilish + SL/TP o'zgarishlari (vaqtlari bilan) — yopilish skrinshoti uchun.
 const tradeTrackers = new Map()
+const notifiedCloses = new Map() // "accountId:ticket" -> ts (takroriy yopilish xabarini bloklash)
 const saveMarks = new Map() // accountId -> oxirgi SAVE (close_all) buyrug'i vaqti
 const recentCloses = [] // {symbol, side, closedAt} — nusxa yopilish sababi uchun
 
@@ -1025,6 +1026,9 @@ async function sendTradeWidget(account, pos, candles) {
 async function notifyClosedTrade(account, info, candlesMap) {
   if (!account) return
   const key = trackerKey(account.id, info.ticket)
+  if (Date.now() - (notifiedCloses.get(key) || 0) < 600000) return
+  notifiedCloses.set(key, Date.now())
+  for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
   void deleteTrackerRow(account.id, info.ticket)
@@ -1621,13 +1625,19 @@ const server = http.createServer(async (req, res) => {
         const nowTickets = new Set(positions.map((item) => item.ticket))
         for (const goneTicket of previousTickets) {
           if (nowTickets.has(goneTicket) || closedTickets.has(goneTicket)) continue
-          const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], goneTicket))
-          if (!tr) continue
-          void notifyClosedTrade(accountBasic, {
-            ticket: goneTicket, symbol: tr.symbol, type: tr.type, volume: tr.volume,
-            openPrice: tr.entry, closePrice: tr.lastPrice, profit: tr.lastProfit,
-            closeTime: Math.floor(Date.now() / 1000), sl: tr.sl, tp: tr.tp,
-          }, candlesMerged)
+          const goneKey = trackerKey(agentPositionsMatch[1], goneTicket)
+          if (!tradeTrackers.has(goneKey)) continue
+          // Worker avval pozitsiyani, keyin tarixdan yopilish ma'lumotini yuboradi:
+          // 2.5s kutamiz — closedList kelib trackerni o'chirsa, synth kerak emas (bitta xabar chiqadi).
+          setTimeout(() => {
+            const tr2 = tradeTrackers.get(goneKey)
+            if (!tr2) return
+            void notifyClosedTrade(accountBasic, {
+              ticket: goneTicket, symbol: tr2.symbol, type: tr2.type, volume: tr2.volume,
+              openPrice: tr2.entry, closePrice: tr2.lastPrice, profit: tr2.lastProfit,
+              closeTime: Math.floor(Date.now() / 1000), sl: tr2.sl, tp: tr2.tp,
+            }, candlesMerged)
+          }, 2500)
         }
         if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh, candlesMerged)
       } else {
