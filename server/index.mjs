@@ -806,6 +806,7 @@ function trackOpen(account, pos) {
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
     entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
     initialSl: Number(pos.sl) || 0,
+    modHistory: [],
     isCopy: isCopyPosition(pos),
     contract: Number(pos.contract) || 0,
     openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
@@ -823,10 +824,15 @@ function trackUpdate(accountId, pos) {
   // 0 qiymat = vaqtincha ko'rinmagan: eski SL/TP xabarda saqlanib qoladi (o'chib ketmaydi).
   if (newSl > 0 && newSl !== tr.sl) { tr.sl = newSl; slChanged = true }
   if (newTp > 0 && newTp !== tr.tp) { tr.tp = newTp; tpChanged = true }
+  const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
+  if (!Array.isArray(tr.modHistory)) tr.modHistory = []
+  if (nowProtected && !wasProtected) tr.modHistory.push({ t: Date.now(), kind: 'xavfsiz' })
+  else if (slChanged) tr.modHistory.push({ t: Date.now(), kind: 'sl' })
+  if (tpChanged) tr.modHistory.push({ t: Date.now(), kind: 'tp' })
+  while (tr.modHistory.length > 10) tr.modHistory.shift()
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
-  const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   return { crossed: nowProtected && !wasProtected, slChanged, tpChanged }
 }
 
@@ -1003,13 +1009,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const editId = tr?.openMessageId ?? null
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const changedAtMs = Date.now()
-  const changedNote = kind === 'xavfsiz'
-    ? `✏️ O'zgartirildi: 🛡️ XAVFSIZ · ${fmtClock(changedAtMs)}`
-    : kind === 'tp'
-      ? `✏️ O'zgartirildi: 🎯 TP · ${fmtClock(changedAtMs)}`
-      : kind === 'sltp'
-        ? `✏️ O'zgartirildi: 🛑 SL 🎯 TP · ${fmtClock(changedAtMs)}`
-        : `✏️ O'zgartirildi: 🛑 SL · ${fmtClock(changedAtMs)}`
+  const changeHistory = tr?.modHistory ?? []
   const contract = contractFor(pos, pos.symbol)
   const entry = Number(pos.price_open) || 0
   const effSl = Number(pos.sl) > 0 ? Number(pos.sl) : (tr?.sl || 0)
@@ -1021,7 +1021,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
     tpExpProfit: expectedAt(entry, effTp, side, pos.volume, contract),
     slExpLoss: -expectedAt(entry, effSl, side, pos.volume, contract),
     origin: originEmojiFor(account, pos, tr),
-    changedNote,
+    changeHistory,
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
@@ -1047,7 +1047,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
     }
   }
   const slCaption = buildSlChangeCaption({
-    symbol: pos.symbol, side, sl: pos.sl, changedAtMs,
+    symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs,
     origin: originEmojiFor(account, pos, tr),
   })
   if (buf) {

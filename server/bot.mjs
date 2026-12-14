@@ -170,7 +170,7 @@ function fmtSignedMoney(value) {
   return `${n >= 0 ? '+' : ''}${fmtMoney(n)}`
 }
 
-export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changedNote }) {
+export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changeHistory }) {
   const d = priceDigits(entry)
   const lines = [
     `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
@@ -183,7 +183,14 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
   if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}  -${fmtMoney(slExpLoss)}💲`)
   lines.push(`🕔 Open: ${fmtClock(openedAtMs)}`)
   lines.push('', '🟢 OCHILDI')
-  if (changedNote) lines.push('', changedNote)
+  if (Array.isArray(changeHistory) && changeHistory.length) {
+    lines.push('', "✏️ O'zgartirildi:")
+    for (const h of changeHistory.slice(-10)) {
+      const icon = h.kind === 'xavfsiz' ? '🛡️' : h.kind === 'tp' ? '🎯' : '🛑'
+      const label = h.kind === 'xavfsiz' ? 'XAVFSIZ' : h.kind === 'tp' ? 'TP' : 'SL'
+      lines.push(`${icon} ${label} · ${fmtClock(h.t)}`)
+    }
+  }
   return lines.join('\n')
 }
 
@@ -235,12 +242,15 @@ export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, ori
   return out.join('\n')
 }
 
-export function buildSlChangeCaption({ symbol, side, sl, changedAtMs, origin }) {
-  const d = priceDigits(sl)
+export function buildSlChangeCaption({ symbol, side, sl, tp, kind = 'sl', changedAtMs, origin }) {
+  const level = kind === 'tp' ? tp : sl
+  const d = priceDigits(level)
+  const first = kind === 'tp' ? "🎯 TP qo'yildi❗" : kind === 'xavfsiz' ? '🛡️ XAVFSIZ❗' : "🛑 Stop loss qo'yildi❗"
+  const levelLine = kind === 'tp' ? `🎯 TP: ${fmtPrice(tp, d)}` : `🔒 SL: ${fmtPrice(sl, d)}`
   return [
-    `🛑 Stop loss qo'yildi❗`,
+    first,
     `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${origin ? ' ' + origin : ''}`,
-    `🔒 SL: ${fmtPrice(sl, d)}`,
+    levelLine,
     `🕐 ${fmtClock(changedAtMs)}`,
   ].join('\n')
 }

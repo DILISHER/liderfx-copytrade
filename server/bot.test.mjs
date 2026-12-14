@@ -145,14 +145,23 @@ test('SL o‘zgarishi bilmasi: Stop loss qo‘yildi, bitim, narx, vaqt', () => {
   assert.match(lines[3], /^🕐 \d{2}:\d{2}$/)
 })
 
-test('ochilish bilmasi tahriri: pastda O‘zgartirildi qatori', () => {
+
+test('ochilish bilmasi: O‘zgartirildi tarixi abzasda, har o‘zgarish vaqti bilan', () => {
+  const history = [
+    { t: 1733700600000, kind: 'sl' },
+    { t: 1733701200000, kind: 'tp' },
+    { t: 1733701800000, kind: 'xavfsiz' },
+  ]
   const cap = buildOpenCaption({
     symbol: 'XAUUSD', side: 'SELL', volume: 0.2, entry: 2650.12, sl: 2662, tp: 2620,
     openedAtMs: 1733700000000, isCopy: false, tpExpProfit: 602.4, slExpLoss: 237.6, origin: '🤖',
-    changedNote: '✏️ O‘zgartirildi: 🛑 SL · 09:05',
+    changeHistory: history,
   })
   const lines = cap.split('\n')
-  assert.equal(lines.at(-1), '✏️ O‘zgartirildi: 🛑 SL · 09:05')
-  assert.equal(lines.at(-2), '')
-  assert.equal(lines.at(-3), '🟢 OCHILDI')
+  const headIdx = lines.indexOf("✏️ O'zgartirildi:")
+  assert.ok(headIdx > lines.indexOf('🟢 OCHILDI'))
+  assert.equal(lines[headIdx + 1], `🛑 SL · ${fmtClock(history[0].t)}`)
+  assert.equal(lines[headIdx + 2], `🎯 TP · ${fmtClock(history[1].t)}`)
+  assert.equal(lines[headIdx + 3], `🛡️ XAVFSIZ · ${fmtClock(history[2].t)}`)
+  assert.equal(lines.at(-1), `🛡️ XAVFSIZ · ${fmtClock(history[2].t)}`)
 })
