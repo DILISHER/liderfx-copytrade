@@ -460,7 +460,7 @@ def stream_loop():
         candles_out = {}
         stamp = time.time()
         for p in positions:
-            recent_candle_symbols[p["symbol"]] = stamp
+            recent_candle_symbols[p.symbol] = stamp
         for symbol in [sym for sym, seen_at in list(recent_candle_symbols.items()) if stamp - seen_at <= 600]:
             cached = candles_cache.get(symbol)
             if not cached or stamp - cached[0] >= 5:
