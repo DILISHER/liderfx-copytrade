@@ -216,7 +216,11 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
     '',
     `<b>${causeLine}</b>`,
     '',
+    `📌 Open: ${fmtClock(openedAtMs)}`,
+    `🕐 Close: ${fmtClock(closedAtMs)}`,
     `🕛 ${fmtDuration(closedAtMs - openedAtMs)}`,
+    '',
+    '🔴 BITIM YOPILDI',
   ].join('\n')
 }
 

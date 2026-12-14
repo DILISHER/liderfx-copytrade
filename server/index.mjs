@@ -1048,7 +1048,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const saveAt = saveMarks.get(account.id) || 0
   const isSaveClose = saveAt > 0 && closedAt - saveAt >= 0 && closedAt - saveAt < 120000
   const traderClosedRecently = account.role === 'copier' && recentCloses.some(
-    (item) => item.symbol === tradeSymbol && item.side === side && closedAt - item.closedAt >= 0 && closedAt - item.closedAt < 180000,
+    (item) => item.role === 'trader' && item.symbol === tradeSymbol && item.side === side && closedAt - item.closedAt >= 0 && closedAt - item.closedAt < 180000,
   )
   let cause = 'manual'
   if (tpHit) cause = 'tp'
@@ -1056,10 +1056,10 @@ async function notifyClosedTrade(account, info, candlesMap) {
   else if (slHit) cause = 'sl'
   else if (isSaveClose) cause = 'save'
   else if (traderClosedRecently) cause = 'trader'
-  recentCloses.push({ symbol: tradeSymbol, side, closedAt })
+  recentCloses.push({ symbol: tradeSymbol, side, closedAt, role: account.role })
   while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
   const contract = contractFor(info.contract ? info : tr, tradeSymbol)
-  const origin = originEmojiFor(account, info, tr)
+  const origin = account.role === 'copier' && (cause === 'manual' || cause === 'save') ? '🙋' : originEmojiFor(account, info, tr)
   const caption = cause === 'save'
     ? buildSaveCaption({ kind: 'save', symbol: tradeSymbol, side, price: closePrice, money: profit, isCopy: account.role === 'copier', origin })
     : buildCloseCaption({
@@ -1112,6 +1112,9 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
 async function notifyModify(account, pos, candlesMap, kind) {
   if (!account) return
   const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
+  if (!tr?.openMessageId && tr?.openSendPromise) {
+    try { await Promise.race([tr.openSendPromise, new Promise((resolve) => setTimeout(resolve, 10000))]) } catch {}
+  }
   const editId = tr?.openMessageId ?? null
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const changedAtMs = Date.now()
@@ -1136,7 +1139,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
   if (editId) {
-    try {
+    const attemptEdit = async () => {
       if (buf) {
         await enqueueBotSend(() => tgEditPhotoFile(account.user_id, editId, buf, caption, keyboard))
       } else {
@@ -1147,9 +1150,19 @@ async function notifyModify(account, pos, candlesMap, kind) {
           reply_markup: keyboard,
         }))
       }
+    }
+    try {
+      await attemptEdit()
       return
     } catch (error) {
-      console.error('[bot] xabar tahriri o‘tmadi, yangi xabar yuboramiz:', error.message)
+      console.error('[bot] xabar tahriri o‘tmadi, qayta urinamiz:', error.message)
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      try {
+        await attemptEdit()
+        return
+      } catch (retryError) {
+        console.error('[bot] xabar tahriri yana o‘tmadi, yangi xabar yuboramiz:', retryError.message)
+      }
     }
   }
   const slCaption = buildSlChangeCaption({
@@ -1179,7 +1192,10 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
     const account = await getAccountBasic(accountId)
     if (!account) return
     for (const pos of positions) {
-      const sentId = await sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
+      const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
+      const sendPromise = sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
+      if (tr0) tr0.openSendPromise = sendPromise
+      const sentId = await sendPromise
       if (sentId) {
         const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
         if (tr) tr.openMessageId = sentId
