@@ -106,6 +106,7 @@ const sqliteSchema = `
     mod_history TEXT,
     last_price REAL,
     last_profit REAL,
+    closed_notified_at INTEGER,
     PRIMARY KEY (account_id, ticket)
   );
   CREATE TABLE IF NOT EXISTS mt5_commands (
@@ -188,6 +189,7 @@ const postgresSchema = `
     mod_history TEXT,
     last_price REAL,
     last_profit REAL,
+    closed_notified_at INTEGER,
     PRIMARY KEY (account_id, ticket)
   );
   CREATE TABLE IF NOT EXISTS mt5_commands (
@@ -245,6 +247,15 @@ async function ensurePositionsColumn() {
   if (!existing.has('candles')) db.exec('ALTER TABLE mt5_positions ADD COLUMN candles TEXT')
 }
 await ensurePositionsColumn()
+async function ensureTrackerColumn() {
+  if (pgPool) {
+    await pgPool.query('ALTER TABLE trade_trackers ADD COLUMN IF NOT EXISTS closed_notified_at INTEGER')
+    return
+  }
+  const existing = new Set(db.prepare('PRAGMA table_info(trade_trackers)').all().map((row) => row.name))
+  if (!existing.has('closed_notified_at')) db.exec('ALTER TABLE trade_trackers ADD COLUMN closed_notified_at INTEGER')
+}
+await ensureTrackerColumn()
 
 await ensureAccountColumns()
 
@@ -868,6 +879,34 @@ async function persistTracker(tr) {
   } catch (e) { console.error('[persistTracker]', e.message) }
 }
 
+async function getClosedNotifiedAt(accountId, ticket) {
+  try {
+    const row = pgPool
+      ? (await pgPool.query('SELECT closed_notified_at FROM trade_trackers WHERE account_id = $1 AND ticket = $2', [accountId, ticket])).rows[0]
+      : db.prepare('SELECT closed_notified_at FROM trade_trackers WHERE account_id = ? AND ticket = ?').get(accountId, ticket)
+    return row?.closed_notified_at ? Number(row.closed_notified_at) : 0
+  } catch { return 0 }
+}
+
+async function markClosedNotified(accountId, ticket, ts) {
+  try {
+    if (pgPool) {
+      await pgPool.query(
+        `INSERT INTO trade_trackers (account_id, ticket, closed_notified_at) VALUES ($1,$2,$3)
+         ON CONFLICT(account_id, ticket) DO UPDATE SET closed_notified_at = excluded.closed_notified_at`,
+        [accountId, ticket, ts],
+      )
+      await pgPool.query('DELETE FROM trade_trackers WHERE closed_notified_at IS NOT NULL AND closed_notified_at < $1', [Date.now() - 7 * 86400000])
+    } else {
+      db.prepare(
+        `INSERT INTO trade_trackers (account_id, ticket, closed_notified_at) VALUES (?,?,?)
+         ON CONFLICT(account_id, ticket) DO UPDATE SET closed_notified_at = excluded.closed_notified_at`,
+      ).run(accountId, ticket, ts)
+      db.prepare('DELETE FROM trade_trackers WHERE closed_notified_at IS NOT NULL AND closed_notified_at < ?').run(Date.now() - 7 * 86400000)
+    }
+  } catch {}
+}
+
 async function deleteTrackerRow(accountId, ticket) {
   try {
     if (pgPool) await pgPool.query('DELETE FROM trade_trackers WHERE account_id = $1 AND ticket = $2', [accountId, ticket])
@@ -883,7 +922,7 @@ async function hydrateTrackers(account) {
       : db.prepare('SELECT * FROM trade_trackers WHERE account_id = ?').all(account.id)
     for (const row of rows) {
       const key = trackerKey(account.id, row.ticket)
-      if (tradeTrackers.has(key)) continue
+      if (tradeTrackers.has(key) || row.closed_notified_at) continue
       let modHistory = []
       try { modHistory = row.mod_history ? JSON.parse(row.mod_history) : [] } catch {}
       tradeTrackers.set(key, {
@@ -1028,10 +1067,13 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const key = trackerKey(account.id, info.ticket)
   if (Date.now() - (notifiedCloses.get(key) || 0) < 600000) return
   notifiedCloses.set(key, Date.now())
+  const dbNotifiedAt = await getClosedNotifiedAt(account.id, info.ticket)
+  if (dbNotifiedAt && Date.now() - dbNotifiedAt < 600000) return
+  await markClosedNotified(account.id, info.ticket, Date.now())
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
-  void deleteTrackerRow(account.id, info.ticket)
+  // DB qatori dedupe belgisi sifatida qoladi (closed_notified_at), faqat xotiradan o'chadi.
   const replyTo = tr?.openMessageId ?? null
   if (replyTo) {
     // Bitim yopildi: ochilish xabaridagi SAVE/XAVFSIZ tugmalari darhol olib tashlanadi.
