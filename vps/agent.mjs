@@ -737,7 +737,7 @@ function startWorker(account, terminalPath, portable) {
         // Serverga pozitsiyalar: o'zgarganda kamida 2 soniyada bir, o'zgarmasa 15 soniyada bir (holat yangilanishi uchun).
         const json = JSON.stringify(state.positions)
         const now = Date.now()
-        if ((json !== state.lastPositionsJson && now - state.lastPositionsAt >= 1000) || now - state.lastPositionsAt > 15000) {
+        if ((json !== state.lastPositionsJson && now - state.lastPositionsAt >= 600) || now - state.lastPositionsAt > 15000) {
           state.lastPositionsJson = json
           state.lastPositionsAt = now
           const sentClosed = (state.pendingClosed || []).slice()
@@ -806,7 +806,7 @@ function shouldSend(key) {
     }
   }
   const last = pending.get(key) || 0
-  if (Date.now() - last < (key.includes(':modify:') ? 700 : 3000)) return false
+  if (Date.now() - last < (key.includes(':modify:') ? 700 : key.includes(':open:') ? 800 : 3000)) return false
   pending.set(key, Date.now())
   return true
 }
@@ -1070,7 +1070,7 @@ async function main() {
   process.on('SIGINT', () => stop('SIGINT'))
   process.on('SIGTERM', () => stop('SIGTERM'))
 
-  const copyTimer = setInterval(copyTick, Number(process.env.MT5_COPY_INTERVAL_MS || 300))
+  const copyTimer = setInterval(copyTick, Number(process.env.MT5_COPY_INTERVAL_MS || 150))
   if (typeof copyTimer.unref === 'function') copyTimer.unref()
   const commandTimer = setInterval(() => { void pollCommands() }, 1500)
   if (typeof commandTimer.unref === 'function') commandTimer.unref()

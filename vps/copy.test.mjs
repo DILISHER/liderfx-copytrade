@@ -105,3 +105,10 @@ test('planActions: follower o‘zi yopgan bitim (blocked) qayta ochilmaydi', () 
   assert.equal(actions[0].traderTicket, 1002)
   assert.equal(actions[0].type, 'open')
 })
+
+test('translateStop: bir xil shkalada narx aynan qoladi (siljimasdan)', () => {
+  assert.equal(translateStop(1.08, 1.1, 1.1002), 1.08)
+  assert.equal(translateStop(2662, 2650.12, 2649.9), 2662)
+  // Shkala 10x farq qilsa nisbat saqlanadi
+  assert.equal(translateStop(38800, 39000, 3900), 3880)
+})

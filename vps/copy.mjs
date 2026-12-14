@@ -56,7 +56,10 @@ export function translateStop(traderLevel, traderOpen, followerOpen) {
   const to = Number(traderOpen) || 0
   const fo = Number(followerOpen) || 0
   if (!(to > 0) || !(fo > 0)) return level
-  return Number((fo + (level - to) * (fo / to)).toFixed(8))
+  const ratio = fo / to
+  // Bir xil broker/shkala (narxlar ±2%): treyder SL/TP aynan o'sha narxda qoladi.
+  if (ratio >= 0.98 && ratio <= 1.02) return Number(level.toFixed(8))
+  return Number((fo + (level - to) * ratio).toFixed(8))
 }
 
 // planActions: sof funksiya.

@@ -48,7 +48,7 @@ server = env("MT5_SERVER")
 terminal = env("MT5_TERMINAL")
 portable = env("MT5_PORTABLE", "1") == "1"
 action = env("WORKER_ACTION", "account")
-stream_ms = max(100, int(env("MT5_STREAM_MS", "300")))
+stream_ms = max(100, int(env("MT5_STREAM_MS", "150")))
 deviation = max(10, int(env("MT5_DEVIATION", "100")))
 symbol_wanted = env("MT5_SYMBOL", "EURUSD")
 lot = float(env("MT5_LOT", "0.01"))
@@ -246,7 +246,11 @@ def shifted_stops(command, entry, side, symbol):
         if level <= 0:
             return 0.0
         if trader_open > 0 and entry > 0:
-            level = entry + (level - trader_open) * (entry / trader_open)
+            ratio = entry / trader_open
+            # Bir xil broker/shkala: treyder SL/TP aynan o'sha narxda qoladi.
+            if 0.98 <= ratio <= 1.02:
+                return round(level, digits)
+            level = entry + (level - trader_open) * ratio
         return round(level, digits)
 
     sl = translate(sl)
@@ -393,7 +397,7 @@ def do_modify(command_id, command):
     if tick is not None and sym_info is not None:
         point = float(sym_info.point or 0)
         stops = int(sym_info.trade_stops_level or 0) * point
-        margin = stops + point * 5
+        margin = stops + point * 2
         if position.type == mt5.POSITION_TYPE_BUY:
             if sl > 0 and sl >= float(tick.bid) - margin: sl = max(0.0, float(tick.bid) - margin)
             if tp > 0 and tp <= float(tick.ask) + margin: tp = float(tick.ask) + margin
@@ -575,6 +579,8 @@ def stream_loop():
             except queue.Empty:
                 break
             handle_command(line)
+            if not inbox.empty():
+                deadline = time.time() + 1.5
 
     while True:
         try:
