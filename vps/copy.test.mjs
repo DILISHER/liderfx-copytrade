@@ -98,3 +98,10 @@ test('planActions: turli broker narxida modify follower narxiga o‘giriladi', (
   const actions = planActions(trader, follower, {})
   assert.equal(actions.length, 0)
 })
+
+test('planActions: follower o‘zi yopgan bitim (blocked) qayta ochilmaydi', () => {
+  const actions = planActions([traderPos(1001), traderPos(1002)], [], { blockedTickets: new Set([1001]) })
+  assert.equal(actions.length, 1)
+  assert.equal(actions[0].traderTicket, 1002)
+  assert.equal(actions[0].type, 'open')
+})

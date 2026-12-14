@@ -385,12 +385,27 @@ def do_modify(command_id, command):
         send_result(command_id, {"ok": False, "error": "position topilmadi"})
         return
     position = positions[0]
+    sl = float(command.get("sl") or 0)
+    tp = float(command.get("tp") or 0)
+    # Stop darajasiga juda yaqin bo'lsa MT5 rad etadi (10016): narx tomoniga qonuniy qilib qisamiz.
+    tick = mt5.symbol_info_tick(position.symbol)
+    sym_info = mt5.symbol_info(position.symbol)
+    if tick is not None and sym_info is not None:
+        point = float(sym_info.point or 0)
+        stops = int(sym_info.trade_stops_level or 0) * point
+        margin = stops + point * 5
+        if position.type == mt5.POSITION_TYPE_BUY:
+            if sl > 0 and sl >= float(tick.bid) - margin: sl = max(0.0, float(tick.bid) - margin)
+            if tp > 0 and tp <= float(tick.ask) + margin: tp = float(tick.ask) + margin
+        else:
+            if sl > 0 and sl <= float(tick.ask) + margin: sl = float(tick.ask) + margin
+            if tp > 0 and tp >= float(tick.bid) - margin: tp = max(0.0, float(tick.bid) - margin)
     request = {
         "action": mt5.TRADE_ACTION_SLTP,
         "symbol": position.symbol,
         "position": position.ticket,
-        "sl": float(command.get("sl") or 0),
-        "tp": float(command.get("tp") or 0),
+        "sl": sl,
+        "tp": tp,
     }
     result = mt5.order_send(request)
     if result is None:

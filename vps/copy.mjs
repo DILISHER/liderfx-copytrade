@@ -84,6 +84,7 @@ export function planActions(traderPositions, followerPositions, ctx = {}) {
 
     const existing = followerByTicket.get(ticket)
     if (!existing) {
+      if (ctx.blockedTickets?.has?.(ticket)) continue
       actions.push({
         type: 'open',
         traderTicket: ticket,

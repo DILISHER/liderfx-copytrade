@@ -816,17 +816,18 @@ function trackUpdate(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
   if (!tr) return { crossed: false, slChanged: false, tpChanged: false }
   const wasProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
-  const prevSl = tr.sl
-  const prevTp = tr.tp
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
-  if (newSl !== tr.sl) tr.sl = newSl
-  if (newTp !== tr.tp) tr.tp = newTp
+  let slChanged = false
+  let tpChanged = false
+  // 0 qiymat = vaqtincha ko'rinmagan: eski SL/TP xabarda saqlanib qoladi (o'chib ketmaydi).
+  if (newSl > 0 && newSl !== tr.sl) { tr.sl = newSl; slChanged = true }
+  if (newTp > 0 && newTp !== tr.tp) { tr.tp = newTp; tpChanged = true }
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
   const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
-  return { crossed: nowProtected && !wasProtected, slChanged: tr.sl !== prevSl, tpChanged: tr.tp !== prevTp }
+  return { crossed: nowProtected && !wasProtected, slChanged, tpChanged }
 }
 
 // Bot skrinshotlari navbat bilan ketadi: bir vaqtda ikkita yuklash floodga uchrab birini yo'qotmasligi uchun.
@@ -1011,18 +1012,20 @@ async function notifyModify(account, pos, candlesMap, kind) {
         : `✏️ O'zgartirildi: 🛑 SL · ${fmtClock(changedAtMs)}`
   const contract = contractFor(pos, pos.symbol)
   const entry = Number(pos.price_open) || 0
+  const effSl = Number(pos.sl) > 0 ? Number(pos.sl) : (tr?.sl || 0)
+  const effTp = Number(pos.tp) > 0 ? Number(pos.tp) : (tr?.tp || 0)
   const caption = buildOpenCaption({
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    sl: pos.sl, tp: pos.tp, openedAtMs: tr?.openedAt ?? (Number(pos.time) > 0 ? Number(pos.time) * 1000 : changedAtMs),
+    sl: effSl, tp: effTp, openedAtMs: tr?.openedAt ?? (Number(pos.time) > 0 ? Number(pos.time) * 1000 : changedAtMs),
     isCopy: isCopyPosition(pos),
-    tpExpProfit: expectedAt(entry, Number(pos.tp) || 0, side, pos.volume, contract),
-    slExpLoss: -expectedAt(entry, Number(pos.sl) || 0, side, pos.volume, contract),
+    tpExpProfit: expectedAt(entry, effTp, side, pos.volume, contract),
+    slExpLoss: -expectedAt(entry, effSl, side, pos.volume, contract),
     origin: originEmojiFor(account, pos, tr),
     changedNote,
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
-    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open',
+    current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open',
   }
   const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
