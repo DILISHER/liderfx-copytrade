@@ -86,6 +86,28 @@ const sqliteSchema = `
     candles TEXT,
     updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS trade_trackers (
+    account_id TEXT NOT NULL,
+    ticket INTEGER NOT NULL,
+    user_id INTEGER,
+    role TEXT,
+    symbol TEXT,
+    type INTEGER,
+    volume REAL,
+    entry REAL,
+    sl REAL,
+    tp REAL,
+    initial_sl REAL,
+    contract REAL,
+    is_copy INTEGER,
+    opened_at INTEGER,
+    open_message_id INTEGER,
+    xavfsiz_sent INTEGER,
+    mod_history TEXT,
+    last_price REAL,
+    last_profit REAL,
+    PRIMARY KEY (account_id, ticket)
+  );
   CREATE TABLE IF NOT EXISTS mt5_commands (
     id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL,
@@ -145,6 +167,28 @@ const postgresSchema = `
     profit REAL,
     candles TEXT,
     updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS trade_trackers (
+    account_id TEXT NOT NULL,
+    ticket INTEGER NOT NULL,
+    user_id INTEGER,
+    role TEXT,
+    symbol TEXT,
+    type INTEGER,
+    volume REAL,
+    entry REAL,
+    sl REAL,
+    tp REAL,
+    initial_sl REAL,
+    contract REAL,
+    is_copy INTEGER,
+    opened_at INTEGER,
+    open_message_id INTEGER,
+    xavfsiz_sent INTEGER,
+    mod_history TEXT,
+    last_price REAL,
+    last_profit REAL,
+    PRIMARY KEY (account_id, ticket)
   );
   CREATE TABLE IF NOT EXISTS mt5_commands (
     id TEXT PRIMARY KEY,
@@ -796,13 +840,72 @@ function priceDigitsOf(entry) {
   return 2
 }
 
+async function persistTracker(tr) {
+  if (!tr) return
+  try {
+    const hist = JSON.stringify(tr.modHistory ?? [])
+    if (pgPool) {
+      await pgPool.query(
+        `INSERT INTO trade_trackers (account_id, ticket, user_id, role, symbol, type, volume, entry, sl, tp, initial_sl, contract, is_copy, opened_at, open_message_id, xavfsiz_sent, mod_history, last_price, last_profit)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+         ON CONFLICT(account_id, ticket) DO UPDATE SET sl=excluded.sl, tp=excluded.tp, contract=excluded.contract,
+           open_message_id=COALESCE(excluded.open_message_id, trade_trackers.open_message_id),
+           xavfsiz_sent=excluded.xavfsiz_sent, mod_history=excluded.mod_history,
+           last_price=excluded.last_price, last_profit=excluded.last_profit`,
+        [tr.accountId, tr.ticket, tr.userId ?? null, tr.role ?? null, tr.symbol, tr.type, tr.volume, tr.entry, tr.sl, tr.tp, tr.initialSl, tr.contract || 0, tr.isCopy ? 1 : 0, tr.openedAt, tr.openMessageId ?? null, tr.xavfsizSent ? 1 : 0, hist, tr.lastPrice || 0, tr.lastProfit || 0],
+      )
+    } else {
+      db.prepare(
+        `INSERT INTO trade_trackers (account_id, ticket, user_id, role, symbol, type, volume, entry, sl, tp, initial_sl, contract, is_copy, opened_at, open_message_id, xavfsiz_sent, mod_history, last_price, last_profit)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(account_id, ticket) DO UPDATE SET sl=excluded.sl, tp=excluded.tp, contract=excluded.contract,
+           open_message_id=COALESCE(excluded.open_message_id, trade_trackers.open_message_id),
+           xavfsiz_sent=excluded.xavfsiz_sent, mod_history=excluded.mod_history,
+           last_price=excluded.last_price, last_profit=excluded.last_profit`,
+      ).run(tr.accountId, tr.ticket, tr.userId ?? null, tr.role ?? null, tr.symbol, tr.type, tr.volume, tr.entry, tr.sl, tr.tp, tr.initialSl, tr.contract || 0, tr.isCopy ? 1 : 0, tr.openedAt, tr.openMessageId ?? null, tr.xavfsizSent ? 1 : 0, hist, tr.lastPrice || 0, tr.lastProfit || 0)
+    }
+  } catch (e) { console.error('[persistTracker]', e.message) }
+}
+
+async function deleteTrackerRow(accountId, ticket) {
+  try {
+    if (pgPool) await pgPool.query('DELETE FROM trade_trackers WHERE account_id = $1 AND ticket = $2', [accountId, ticket])
+    else db.prepare('DELETE FROM trade_trackers WHERE account_id = ? AND ticket = ?').run(accountId, ticket)
+  } catch {}
+}
+
+async function hydrateTrackers(account) {
+  if (!account?.id) return
+  try {
+    const rows = pgPool
+      ? (await pgPool.query('SELECT * FROM trade_trackers WHERE account_id = $1', [account.id])).rows
+      : db.prepare('SELECT * FROM trade_trackers WHERE account_id = ?').all(account.id)
+    for (const row of rows) {
+      const key = trackerKey(account.id, row.ticket)
+      if (tradeTrackers.has(key)) continue
+      let modHistory = []
+      try { modHistory = row.mod_history ? JSON.parse(row.mod_history) : [] } catch {}
+      tradeTrackers.set(key, {
+        accountId: account.id, ticket: Number(row.ticket), userId: account.user_id, role: account.role,
+        symbol: row.symbol || '', type: Number(row.type) || 0, volume: Number(row.volume) || 0,
+        entry: Number(row.entry) || 0, sl: Number(row.sl) || 0, tp: Number(row.tp) || 0,
+        initialSl: Number(row.initial_sl) || 0, contract: Number(row.contract) || 0,
+        isCopy: Number(row.is_copy) === 1, openedAt: Number(row.opened_at) || Date.now(),
+        openMessageId: row.open_message_id ? Number(row.open_message_id) : null,
+        xavfsizSent: Number(row.xavfsiz_sent) === 1, modHistory: Array.isArray(modHistory) ? modHistory : [],
+        lastPrice: Number(row.last_price) || 0, lastProfit: Number(row.last_profit) || 0,
+      })
+    }
+  } catch {}
+}
+
 function trackOpen(account, pos) {
   if (!account) return
   const key = trackerKey(account.id, pos.ticket)
   if (tradeTrackers.has(key)) return
   const openedAt = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
   tradeTrackers.set(key, {
-    accountId: account.id, userId: account.user_id, role: account.role,
+    accountId: account.id, ticket: Number(pos.ticket), userId: account.user_id, role: account.role,
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
     entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
     initialSl: Number(pos.sl) || 0,
@@ -811,6 +914,7 @@ function trackOpen(account, pos) {
     contract: Number(pos.contract) || 0,
     openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
   })
+  void persistTracker(tradeTrackers.get(key))
 }
 
 function trackUpdate(accountId, pos) {
@@ -833,6 +937,7 @@ function trackUpdate(accountId, pos) {
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
+  if (slChanged || tpChanged || (nowProtected && !wasProtected)) void persistTracker(tr)
   return { crossed: nowProtected && !wasProtected, slChanged, tpChanged }
 }
 
@@ -922,6 +1027,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const key = trackerKey(account.id, info.ticket)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
+  void deleteTrackerRow(account.id, info.ticket)
   const replyTo = tr?.openMessageId ?? null
   if (replyTo) {
     // Bitim yopildi: ochilish xabaridagi SAVE/XAVFSIZ tugmalari darhol olib tashlanadi.
@@ -1053,16 +1159,17 @@ async function notifyModify(account, pos, candlesMap, kind) {
   if (buf) {
     try {
       const sent = await sendPhotoQueued(account.user_id, buf, slCaption, keyboard, null)
-      if (tr && sent?.message_id) tr.openMessageId = sent.message_id
+      if (tr && sent?.message_id) { tr.openMessageId = sent.message_id; void persistTracker(tr) }
       return
     } catch (error) { console.error('[bot] SL skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
     const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: slCaption.slice(0, 1024), reply_markup: keyboard })
-    if (tr && sent?.message_id) tr.openMessageId = sent.message_id
+    if (tr && sent?.message_id) { tr.openMessageId = sent.message_id; void persistTracker(tr) }
   } catch {
-    await tgSend('sendMessage', { chat_id: account.user_id, text: slCaption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => {})
+    const sentText = await tgSend('sendMessage', { chat_id: account.user_id, text: slCaption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => null)
+    if (tr && sentText?.message_id) { tr.openMessageId = sentText.message_id; void persistTracker(tr) }
   }
 }
 
@@ -1076,6 +1183,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       if (sentId) {
         const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
         if (tr) tr.openMessageId = sentId
+        if (tr) void persistTracker(tr)
       }
     }
   } catch (error) {
@@ -1474,6 +1582,7 @@ const server = http.createServer(async (req, res) => {
       )
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       const accountBasic = await getAccountBasic(agentPositionsMatch[1])
+      await hydrateTrackers(accountBasic)
       const closedList = cleanClosed(body.closed)
       const closedTickets = new Set(closedList.map((item) => item.ticket))
       // Birinchi yozuv baseline: kuzatuv boshlanadi, xabar ketmaydi. Keyin ochilish/yopilish skrinshotlari.

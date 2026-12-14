@@ -102,7 +102,7 @@ test('yopilish SL: ajratilgan qalin blok, TP potensiali, Open/Close va 🕛', ()
   assert.equal(lines[1], '')
   assert.equal(lines[2], '📊 ENTRY: 2650.12 - 2662.05')
   assert.equal(lines[3], '')
-  assert.equal(lines[4], '<b>🤬 SL - 🩸 -238.60💲🩸')
+  assert.equal(lines[4], '<b>🤬 SL ga tegib yopildi · 🩸 -238.60💲🩸')
   assert.equal(lines[5], '🎯 TP - 💲+602.40💲</b>')
   assert.equal(lines[6], '')
   assert.match(lines[7], /^📌 Open: \d{2}:\d{2}$/)
@@ -119,7 +119,7 @@ test('yopilish TP/SAVE/XAVFSIZ sabablari qalin blokda', () => {
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'tp', isCopy: false,
     tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100, origin: '🙋',
   })
-  assert.equal(tp.split('\n')[4], '<b>🎉 TP - 💲+200💲')
+  assert.equal(tp.split('\n')[4], '<b>🎉 TP ga tegib yopildi · 💲+200💲')
   assert.match(tp, /🛑 SL - 🩸 -100💲🩸<\/b>/)
   assert.match(tp, /🙋/)
   const save = buildCloseCaption({
@@ -127,13 +127,13 @@ test('yopilish TP/SAVE/XAVFSIZ sabablari qalin blokda', () => {
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'save', isCopy: false,
     tp: 1.095, sl: 1.08, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
-  assert.equal(save.split('\n')[4], '<b>🪓 SAVE - 💰 +50💲')
+  assert.equal(save.split('\n')[4], '<b>🪓 SAVE bosildi · 💰 +50💲')
   const xav = buildCloseCaption({
     symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, closePrice: 1.0862, profit: 24,
     openedAtMs: 1733700000000, closedAtMs: 1733704500000, cause: 'xavfsiz-sl', isCopy: false,
     tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
-  assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL - 💰 +24💲')
+  assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL ga tegib yopildi · 💰 +24💲')
 })
 
 test('SL o‘zgarishi bilmasi: Stop loss qo‘yildi, bitim, narx, vaqt', () => {

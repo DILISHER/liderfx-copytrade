@@ -202,12 +202,12 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
   const entryLine = `📊 ENTRY: ${fmtPrice(entry, d)} - ${fmtPrice(closePrice, d)}`
   const money = (v) => `${v >= 0 ? '💰 +' : '🩸 '}${fmtMoney(v)}💲${v < 0 ? '🩸' : ''}`
   let causeLine
-  if (cause === 'tp') causeLine = `🎉 TP - 💲${fmtSignedMoney(p)}💲`
-  else if (cause === 'sl') causeLine = `🤬 SL - 🩸 ${fmtMoney(p)}💲🩸`
-  else if (cause === 'xavfsiz-sl') causeLine = `🛡️ XAVFSIZ → SL - ${money(p)}`
-  else if (cause === 'save') causeLine = `🪓 SAVE - ${money(p)}`
-  else if (cause === 'trader') causeLine = `🪓 Treyder yopdi - ${money(p)}`
-  else causeLine = `🪓 Yopildi - ${money(p)}`
+  if (cause === 'tp') causeLine = `🎉 TP ga tegib yopildi · 💲${fmtSignedMoney(p)}💲`
+  else if (cause === 'sl') causeLine = `🤬 SL ga tegib yopildi · 🩸 ${fmtMoney(p)}💲🩸`
+  else if (cause === 'xavfsiz-sl') causeLine = `🛡️ XAVFSIZ → SL ga tegib yopildi · ${money(p)}`
+  else if (cause === 'save') causeLine = `🪓 SAVE bosildi · ${money(p)}`
+  else if (cause === 'trader') causeLine = `🪓 Treyder yopdi · ${money(p)}`
+  else causeLine = `🪓 Qo'lda yopildi · ${money(p)}`
   const block = [causeLine]
   if (cause !== 'tp' && Number(tp) > 0) block.push(`🎯 TP - 💲+${fmtMoney(tpExpProfit)}💲`)
   if (cause !== 'sl' && cause !== 'xavfsiz-sl' && Number(sl) > 0) block.push(`🛑 SL - 🩸 -${fmtMoney(slExpLoss)}💲🩸`)
