@@ -738,6 +738,11 @@ function startWorker(account, terminalPath, portable) {
       } else if (message.type === 'result') {
         const key = sent.get(message.id)
         if (key) sent.delete(message.id)
+        if (Array.isArray(message.results)) {
+          for (const r of message.results) {
+            if (!r.ok) log(`  ${account.login}: close_many xato ticket=${r.ticket} — ${r.error || r.comment || ''} (${r.retcode ?? ''})`)
+          }
+        }
         if (!message.ok) {
           log(`  ${account.login}: amal xatosi — ${message.error || message.comment} (${message.retcode ?? ''})`)
           if (key) {
@@ -926,7 +931,13 @@ function copyTick() {
         followerBalance: copier.balance,
         lot,
       })
+      const closeTickets = []
       for (const action of actions) {
+        if (action.type === 'close') {
+          closeTickets.push(Number(action.followerTicket))
+          log(`  [copy] close ${action.symbol} ${action.traderTicket} -> ${copier.account.login}`)
+          continue
+        }
         const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
         if (!shouldSend(key)) continue
         const label = `${action.type} ${action.symbol} ${action.traderTicket}`
@@ -943,9 +954,18 @@ function copyTick() {
         } else if (action.type === 'modify') {
           sendCommand(copier.account.id, { cmd: 'modify', ticket: action.followerTicket, sl: action.sl, tp: action.tp }, key)
           log(`  [copy] modify SL/TP ${label} -> ${copier.account.login}`)
-        } else if (action.type === 'close') {
-          sendCommand(copier.account.id, { cmd: 'close', ticket: action.followerTicket }, key)
-          log(`  [copy] close ${label} -> ${copier.account.login}`)
+        }
+      }
+      // Yopishlar bitta buyruq bilan: worker hammasini ketma-ket, pauzasiz yopadi (bir vaqtda degani).
+      if (closeTickets.length) {
+        if (COPY_DRY) {
+          for (const t of closeTickets) log(`  [copy dry] close ${t} -> ${copier.account.login}`)
+        } else {
+          const batchKey = `${copier.account.id}:close_many:${closeTickets.join(',')}`
+          if (shouldSend(batchKey)) {
+            sendCommand(copier.account.id, { cmd: 'close_many', tickets: closeTickets }, batchKey)
+            log(`  [copy] close_many ${closeTickets.length} ta bitim -> ${copier.account.login}`)
+          }
         }
       }
     }

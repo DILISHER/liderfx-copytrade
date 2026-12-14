@@ -233,3 +233,13 @@ export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, ori
   if (kind === 'save') out.push('', '🔴 BITIM YOPILDI')
   return out.join('\n')
 }
+
+export function buildSlChangeCaption({ symbol, side, sl, changedAtMs, origin }) {
+  const d = priceDigits(sl)
+  return [
+    `🛑 Stop loss qo'yildi❗`,
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}${origin ? ' ' + origin : ''}`,
+    `🔒 SL: ${fmtPrice(sl, d)}`,
+    `🕐 ${fmtClock(changedAtMs)}`,
+  ].join('\n')
+}

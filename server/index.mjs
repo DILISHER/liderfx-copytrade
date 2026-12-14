@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
-import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -814,8 +814,9 @@ function trackOpen(account, pos) {
 
 function trackUpdate(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
-  if (!tr) return false
+  if (!tr) return { crossed: false, slChanged: false }
   const wasProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
+  const prevSl = tr.sl
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
   if (newSl !== tr.sl) tr.sl = newSl
@@ -824,7 +825,7 @@ function trackUpdate(accountId, pos) {
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
   const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
-  return nowProtected && !wasProtected
+  return { crossed: nowProtected && !wasProtected, slChanged: tr.sl !== prevSl }
 }
 
 // Bot skrinshotlari navbat bilan ketadi: bir vaqtda ikkita yuklash floodga uchrab birini yo'qotmasligi uchun.
@@ -969,6 +970,32 @@ async function notifyClosedTrade(account, info, candlesMap) {
     await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
     await tgSend('sendMessage', { chat_id: account.user_id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
+  }
+}
+
+async function notifySlChange(account, pos, candlesMap) {
+  if (!account) return
+  const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
+  const replyTo = tr?.openMessageId ?? null
+  const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
+  const caption = buildSlChangeCaption({
+    symbol: pos.symbol, side, sl: pos.sl, changedAtMs: Date.now(),
+    origin: originEmojiFor(account, pos, tr),
+  })
+  const trade = {
+    symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
+    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
+  }
+  const keyboard = tradeKeyboard(account.id, account.role)
+  const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
+  if (buf) {
+    try { await sendPhotoQueued(account.user_id, buf, caption, keyboard, replyTo); return } catch (error) { console.error('[bot] SL skrinshoti yuborilmadi:', error.message) }
+  }
+  try {
+    const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
+  } catch {
+    await tgSend('sendMessage', { chat_id: account.user_id, text: caption, reply_markup: keyboard, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
   }
 }
 
@@ -1417,13 +1444,15 @@ const server = http.createServer(async (req, res) => {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
         for (const pos of fresh) trackOpen(accountBasic, pos)
         for (const pos of positions) {
-          const crossed = trackUpdate(agentPositionsMatch[1], pos)
-          if (crossed) {
+          const upd = trackUpdate(agentPositionsMatch[1], pos)
+          if (upd.crossed) {
             const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
             if (tr && !tr.xavfsizSent) {
               tr.xavfsizSent = true
               void notifyBreakeven(accountBasic, pos, candlesMerged)
             }
+          } else if (upd.slChanged) {
+            void notifySlChange(accountBasic, pos, candlesMerged)
           }
         }
         const nowTickets = new Set(positions.map((item) => item.ticket))

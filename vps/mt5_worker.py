@@ -330,17 +330,14 @@ def do_open(command_id, command):
     })
 
 
-def do_close(command_id, command):
-    ticket = int(command.get("ticket", 0))
+def _close_one(ticket):
     positions = mt5.positions_get(ticket=ticket) or []
     if not positions:
-        send_result(command_id, {"ok": True, "note": "position allaqachon yopilgan"})
-        return
+        return {"ok": True, "note": "position allaqachon yopilgan", "ticket": ticket}
     position = positions[0]
     tick = mt5.symbol_info_tick(position.symbol)
     if tick is None:
-        send_result(command_id, {"ok": False, "error": f"tick yoq: {position.symbol}"})
-        return
+        return {"ok": False, "error": f"tick yoq: {position.symbol}", "ticket": ticket}
     is_buy = position.type == mt5.POSITION_TYPE_BUY
     request = {
         "action": mt5.TRADE_ACTION_DEAL,
@@ -357,14 +354,28 @@ def do_close(command_id, command):
     }
     result = mt5.order_send(request)
     if result is None:
-        send_result(command_id, {"ok": False, "error": f"order_send None: {mt5.last_error()}"})
-        return
-    send_result(command_id, {
+        return {"ok": False, "error": f"order_send None: {mt5.last_error()}", "ticket": ticket}
+    return {
         "ok": result.retcode == mt5.TRADE_RETCODE_DONE,
         "retcode": result.retcode,
         "comment": result.comment,
         "ticket": position.ticket,
-    })
+    }
+
+
+def do_close(command_id, command):
+    send_result(command_id, _close_one(int(command.get("ticket", 0))))
+
+
+def do_close_many(command_id, command):
+    tickets = command.get("tickets") or []
+    results = []
+    for t in tickets:
+        try:
+            results.append(_close_one(int(t)))
+        except Exception as exc:  # noqa: BLE001
+            results.append({"ok": False, "error": str(exc), "ticket": t})
+    send_result(command_id, {"ok": all(r.get("ok") for r in results), "results": results})
 
 
 def do_modify(command_id, command):
@@ -405,6 +416,8 @@ def handle_command(line):
             do_open(command_id, command)
         elif kind == "close":
             do_close(command_id, command)
+        elif kind == "close_many":
+            do_close_many(command_id, command)
         elif kind == "modify":
             do_modify(command_id, command)
         elif kind == "ping":

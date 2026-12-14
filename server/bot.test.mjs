@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -134,4 +134,13 @@ test('yopilish TP/SAVE/XAVFSIZ sabablari qalin blokda', () => {
     tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
   assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL - 💰 +24💲')
+})
+
+test('SL o‘zgarishi bilmasi: Stop loss qo‘yildi, bitim, narx, vaqt', () => {
+  const cap = buildSlChangeCaption({ symbol: 'XAUUSD', side: 'SELL', sl: 2648, changedAtMs: 1733700000000, origin: '🤖' })
+  const lines = cap.split('\n')
+  assert.equal(lines[0], "🛑 Stop loss qo'yildi❗")
+  assert.equal(lines[1], '🔴 SELL - XAUUSD 🤖')
+  assert.equal(lines[2], '🔒 SL: 2648.00')
+  assert.match(lines[3], /^🕐 \d{2}:\d{2}$/)
 })
