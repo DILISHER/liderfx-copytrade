@@ -86,7 +86,9 @@ test('ochilish: SELL qator, ENTRY/Lot, bo‘sh qator, TP (+kutilgan), SL (-kutil
   assert.equal(lines[4], '')
   assert.equal(lines[5], '🎯 TP: 2647.12  +600💲')
   assert.equal(lines[6], '🛑 SL: 2652.12  -400💲')
-  assert.match(lines[7], /^🕔 Open: \d{2}:\d{2} · Ochildi$/)
+  assert.match(lines[7], /^🕔 Open: \d{2}:\d{2}$/)
+  assert.equal(lines[8], '')
+  assert.equal(lines[9], '🟢 OCHILDI')
 })
 
 test('yopilish SL: ajratilgan qalin blok, TP potensiali, Open/Close va 🕛', () => {
@@ -105,7 +107,9 @@ test('yopilish SL: ajratilgan qalin blok, TP potensiali, Open/Close va 🕛', ()
   assert.equal(lines[6], '')
   assert.match(lines[7], /^📌 Open: \d{2}:\d{2}$/)
   assert.match(lines[8], /^🕐 Close: \d{2}:\d{2}$/)
-  assert.equal(lines[9], '🕛 35 daqiqa · Bitim yopildi')
+  assert.equal(lines[9], '🕛 35 daqiqa')
+  assert.equal(lines[10], '')
+  assert.equal(lines[11], '🔴 BITIM YOPILDI')
   assert.doesNotMatch(cap, /O‘zgarishlar/)
 })
 

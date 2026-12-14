@@ -877,7 +877,7 @@ async function sendTradeWidget(account, pos, candles) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit,
+    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open',
   }
   const openedAtMs = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
   const contract = contractFor(pos, pos.symbol)
@@ -958,7 +958,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
     })
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
-    entry, current: closePrice, sl, tp, profit,
+    entry, current: closePrice, sl, tp, profit, state: 'closed',
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (buf) {

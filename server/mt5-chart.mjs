@@ -269,6 +269,21 @@ export function renderMt5Chart(trade, candles, motion) {
     drawText(label, x0 + 9, labelY, 2, COL.white)
   }
 
+  // Holat banneri: OCHILDI (yashil) / BITIM YOPILDI (qizil) — plot pastida ajralib turadi.
+  const bannerText = trade.state === 'closed' ? 'BITIM YOPILDI' : trade.state === 'open' ? 'OCHILDI' : null
+  if (bannerText) {
+    const bColor = trade.state === 'closed' ? COL.downBorder : COL.upBorder
+    const bW = textWidth(bannerText, 4) + 36
+    const bX = Math.round((x0 + x1) / 2 - bW / 2)
+    const bY = y1 - 52
+    fillRect(bX, bY, bW, 36, [16, 16, 16])
+    hLine(bX, bX + bW - 1, bY, bColor)
+    hLine(bX, bX + bW - 1, bY + 35, bColor)
+    vLine(bX, bY, bY + 35, bColor)
+    vLine(bX + bW - 1, bY, bY + 35, bColor)
+    drawText(bannerText, (x0 + x1) / 2, bY + 6, 4, bColor, 'center')
+  }
+
   // Pastki taymfreym paneli (telefondagi MT5 kabi): 1m faol
   const barY = H - 56
   fillRect(0, barY, W, 56, COL.bar)

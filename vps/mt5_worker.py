@@ -429,6 +429,7 @@ def stream_loop():
     candles_cache = {}
     contract_cache = {}
     recent_candle_symbols = {}
+    pending_closed = []
     known_positions = {}
     while True:
         positions = mt5.positions_get() or []
@@ -472,7 +473,17 @@ def stream_loop():
                 cached = candles_cache[symbol]
             if cached and cached[1]:
                 candles_out[symbol] = cached[1]
+        emit({
+            "type": "positions",
+            "positions": snapshot,
+            "candles": candles_out,
+            "closed": pending_closed,
+            "balance": float(info.balance) if info else None,
+            "equity": float(info.equity) if info else None,
+        })
+        pending_closed = []
         # Yopilgan bitimlar: yo'qolgan ticket uchun history deal'dan haqiqiy yopilish narxi/vaqti.
+        # Emitdan KEYIN bajariladi — history scan pozitsiya oqimi va nusxa buyruqlarini kechiktirmasin.
         closed_out = []
         current_tickets = {item["ticket"] for item in snapshot}
         for gone_ticket in [t for t in list(known_positions) if t not in current_tickets]:
@@ -523,14 +534,7 @@ def stream_loop():
                 "last_price": item["price_current"], "last_profit": item["profit"],
                 "contract": item.get("contract", 0.0),
             }
-        emit({
-            "type": "positions",
-            "positions": snapshot,
-            "candles": candles_out,
-            "closed": closed_out,
-            "balance": float(info.balance) if info else None,
-            "equity": float(info.equity) if info else None,
-        })
+        pending_closed = closed_out
 
         deadline = time.time() + (stream_ms / 1000.0)
         while True:
