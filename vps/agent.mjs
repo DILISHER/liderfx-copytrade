@@ -806,7 +806,7 @@ function shouldSend(key) {
     }
   }
   const last = pending.get(key) || 0
-  if (Date.now() - last < (key.includes(':modify:') ? 700 : key.includes(':open:') ? 800 : 3000)) return false
+  if (Date.now() - last < (key.includes(':modify:') ? 400 : key.includes(':open:') ? 500 : 3000)) return false
   pending.set(key, Date.now())
   return true
 }

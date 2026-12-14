@@ -1011,7 +1011,7 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+    method: 'POST', body: form, signal: AbortSignal.timeout(15000),
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
@@ -1142,7 +1142,7 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
   form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+    method: 'POST', body: form, signal: AbortSignal.timeout(15000),
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {

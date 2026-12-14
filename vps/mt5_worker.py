@@ -264,11 +264,13 @@ def shifted_stops(command, entry, side, symbol):
             if tp > 0 and abs(tp - entry) < min_dist:
                 tp = round(entry + min_dist if tp >= entry else entry - min_dist, digits)
 
-    # Noto'g'ri tomonda qolgan stop orderni rad ettiradi — uni yubormaymiz.
+    # Noto'g'ri tomonda qolgan stop: o'chirmaymiz — treyder masofasini saqlab, kirishdan nariga suramiz.
     if sl > 0 and ((side == "buy" and sl >= entry) or (side == "sell" and sl <= entry)):
-        sl = 0.0
+        dist = abs(trader_open - sl) if trader_open > 0 else 0.0
+        sl = round(entry - dist, digits) if side == "buy" and dist > 0 else (round(entry + dist, digits) if dist > 0 else 0.0)
     if tp > 0 and ((side == "buy" and tp <= entry) or (side == "sell" and tp >= entry)):
-        tp = 0.0
+        dist = abs(trader_open - tp) if trader_open > 0 else 0.0
+        tp = round(entry + dist, digits) if side == "buy" and dist > 0 else (round(entry - dist, digits) if dist > 0 else 0.0)
     return sl, tp
 
 
@@ -494,9 +496,16 @@ def stream_loop():
         stamp = time.time()
         for p in positions:
             recent_candle_symbols[p.symbol] = stamp
+        refreshed_this_round = 0
         for symbol in [sym for sym, seen_at in list(recent_candle_symbols.items()) if stamp - seen_at <= 600]:
             cached = candles_cache.get(symbol)
+            # Har iteratsiyada ko'pi bilan bitta simvol yangilanadi: copy_rates bloklasa ham oqim to'xtamaydi.
+            if (not cached or stamp - cached[0] >= 5) and refreshed_this_round >= 1:
+                if cached and cached[1]:
+                    candles_out[symbol] = cached[1]
+                continue
             if not cached or stamp - cached[0] >= 5:
+                refreshed_this_round += 1
                 try:
                     rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 60)
                     rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in rates] if rates is not None else []
