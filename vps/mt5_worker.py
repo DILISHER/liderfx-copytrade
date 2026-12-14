@@ -428,6 +428,7 @@ def stream_loop():
     emit({"type": "ready", "login": login, "account": summary})
     candles_cache = {}
     contract_cache = {}
+    recent_candle_symbols = {}
     known_positions = {}
     while True:
         positions = mt5.positions_get() or []
@@ -457,7 +458,9 @@ def stream_loop():
         # Vijet grafigi uchun M1 shamlar (har simvol uchun 5 soniyada bir yangilanadi).
         candles_out = {}
         stamp = time.time()
-        for symbol in {p.symbol for p in positions}:
+        for p in positions:
+            recent_candle_symbols[p["symbol"]] = stamp
+        for symbol in [sym for sym, seen_at in list(recent_candle_symbols.items()) if stamp - seen_at <= 600]:
             cached = candles_cache.get(symbol)
             if not cached or stamp - cached[0] >= 5:
                 try:

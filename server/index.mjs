@@ -1394,11 +1394,15 @@ const server = http.createServer(async (req, res) => {
       const positions = cleanPositions(body.positions)
       if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
       const candles = cleanCandles(body.candles)
-      const candlesJson = JSON.stringify(candles)
       const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
       const previous = await getPositionsMap([agentPositionsMatch[1]])
       const previousRow = previous.get(agentPositionsMatch[1])
       const previousTickets = previousRow ? new Set(parsePositionsJson(previousRow.positions).map((item) => item.ticket)) : null
+      // Yopilgan simvol shamlarini saqlab qolamiz: yopilish skrinshotida grafik ko'rinishi uchun.
+      let previousCandles = {}
+      try { previousCandles = previousRow?.candles ? JSON.parse(previousRow.candles) : {} } catch {}
+      const candlesMerged = { ...previousCandles, ...candles }
+      const candlesJson = JSON.stringify(candlesMerged)
       const updated = await setAccountPositions(
         agentPositionsMatch[1], positions,
         numOrNull(body.balance), numOrNull(body.equity), numOrNull(body.profit),
@@ -1418,7 +1422,7 @@ const server = http.createServer(async (req, res) => {
             const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
             if (tr && !tr.xavfsizSent) {
               tr.xavfsizSent = true
-              void notifyBreakeven(accountBasic, pos, candles)
+              void notifyBreakeven(accountBasic, pos, candlesMerged)
             }
           }
         }
@@ -1431,14 +1435,14 @@ const server = http.createServer(async (req, res) => {
             ticket: goneTicket, symbol: tr.symbol, type: tr.type, volume: tr.volume,
             openPrice: tr.entry, closePrice: tr.lastPrice, profit: tr.lastProfit,
             closeTime: Math.floor(Date.now() / 1000), sl: tr.sl, tp: tr.tp,
-          }, candles)
+          }, candlesMerged)
         }
-        if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh, candles)
+        if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh, candlesMerged)
       } else {
         for (const pos of positions) trackOpen(accountBasic, pos)
       }
       for (const closedInfo of closedList) {
-        void notifyClosedTrade(accountBasic, closedInfo, candles)
+        void notifyClosedTrade(accountBasic, closedInfo, candlesMerged)
       }
       return send(res, 200, { ok: true, count: positions.length })
     }

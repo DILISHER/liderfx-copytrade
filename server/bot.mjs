@@ -181,7 +181,7 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
   ]
   if (Number(tp) > 0) lines.push(`🎯 TP: ${fmtPrice(tp, d)}  ${fmtSignedMoney(tpExpProfit)}💲`)
   if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}  -${fmtMoney(slExpLoss)}💲`)
-  lines.push(`🕔 Open: ${fmtClock(openedAtMs)}`)
+  lines.push(`🕔 Open: ${fmtClock(openedAtMs)} · Ochildi`)
   return lines.join('\n')
 }
 
@@ -211,7 +211,7 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
     '',
     `📌 Open: ${fmtClock(openedAtMs)}`,
     `🕐 Close: ${fmtClock(closedAtMs)}`,
-    `🕛 ${fmtDuration(closedAtMs - openedAtMs)}`,
+    `🕛 ${fmtDuration(closedAtMs - openedAtMs)} · Bitim yopildi`,
   ].join('\n')
 }
 
@@ -225,6 +225,6 @@ export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, ori
   return [
     `${first}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
     `🔒 ${fmtPrice(price, d)}`,
-    m >= 0 ? `💰 +${fmtMoney(m)}💲` : `🩸 ${fmtMoney(m)}💲🩸`,
+    (m >= 0 ? `💰 +${fmtMoney(m)}💲` : `🩸 ${fmtMoney(m)}💲🩸`) + (kind === 'save' ? ' · Bitim yopildi' : ''),
   ].join('\n')
 }
