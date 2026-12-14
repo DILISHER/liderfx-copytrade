@@ -431,7 +431,7 @@ def stream_loop():
     recent_candle_symbols = {}
     pending_closed = []
     known_positions = {}
-    while True:
+    def stream_iteration():
         positions = mt5.positions_get() or []
         snapshot = [{
             "ticket": p.ticket,
@@ -498,10 +498,10 @@ def stream_loop():
                     deals = mt5.history_deals_get(
                         position=gone_ticket,
                         date_from=datetime.fromtimestamp(max(0, old_info["time"] - 3600), tz=timezone.utc),
-                        date_to=datetime.fromtimestamp(stamp + 86400, tz=timezone.utc),
+                        date_to=datetime.fromtimestamp(stamp + 3600, tz=timezone.utc),
                     )
                 except Exception:
-                    deals = mt5.history_deals_get(position=gone_ticket)
+                    deals = None
                 best = None
                 if deals:
                     for deal in deals:
@@ -546,6 +546,13 @@ def stream_loop():
             except queue.Empty:
                 break
             handle_command(line)
+
+    while True:
+        try:
+            stream_iteration()
+        except Exception as iteration_error:
+            print(f"worker iteration xatosi: {iteration_error}", file=sys.stderr, flush=True)
+            time.sleep(0.5)
 
 
 if action == "stream":

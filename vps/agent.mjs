@@ -394,6 +394,14 @@ async function sync() {
     const state = workers.get(account.id)
     if (state) state.account = account
   }
+  // Worker javob bermayapti (masalan history tekshiruvida tiqilib qolgan) — qayta ishga tushiramiz.
+  for (const [workerId, state] of workers) {
+    if (state.lastStreamAt && Date.now() - state.lastStreamAt > 90000) {
+      log(`  ${state.account.login}: worker 90 soniyadan beri javob bermayapti — qayta ishga tushiriladi`)
+      workers.delete(workerId)
+      try { state.child?.kill() } catch {}
+    }
+  }
 
   const seen = new Set()
   for (const [index, account] of accounts.entries()) {
@@ -666,7 +674,7 @@ function startWorker(account, terminalPath, portable) {
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 
-  const state = { child, account, positions: [], candles: {}, pendingClosed: [], balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
+  const state = { child, account, positions: [], candles: {}, pendingClosed: [], lastStreamAt: Date.now(), balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
   workers.set(account.id, state)
 
   let buffer = ''
@@ -693,6 +701,7 @@ function startWorker(account, terminalPath, portable) {
         }
         tradeFlagRestarts = 0
         state.ready = true
+        state.lastStreamAt = Date.now()
         state.balance = Number(message.account?.balance) || 0
         state.currency = message.account?.currency || ''
         log(`  ${account.login}: copy engine tayyor (${message.account?.currency} ${message.account?.balance})`)
@@ -701,6 +710,7 @@ function startWorker(account, terminalPath, portable) {
           { balance: Number(message.account?.balance) || null, currency: message.account?.currency || null })
       } else if (message.type === 'positions') {
         state.positions = Array.isArray(message.positions) ? message.positions : []
+        state.lastStreamAt = Date.now()
         if (message.candles && typeof message.candles === 'object') state.candles = message.candles
         if (Array.isArray(message.closed) && message.closed.length) {
           for (const item of message.closed) {
@@ -879,7 +889,13 @@ async function pollCommands() {
 
 function copyTick() {
   if (!COPY_ENABLED) return
-  if (fs.existsSync(PAUSE_FILE)) return
+  if (fs.existsSync(PAUSE_FILE)) {
+    if (Date.now() - lastCopyWarn > 60000) {
+      lastCopyWarn = Date.now()
+      log('copy: PAUSE fayli bor — nusxa to‘xtatilgan (PAUSE faylini o‘chiring)')
+    }
+    return
+  }
   const accounts = [...workers.values()].filter((state) => state.ready)
   const traders = accounts.filter((state) => state.account.role === 'trader')
   const copiers = accounts.filter((state) => state.account.role === 'copier')
