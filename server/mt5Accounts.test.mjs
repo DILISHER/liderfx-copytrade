@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList } from './mt5-accounts.mjs'
 
 const KEY = deriveAccountKey('test-session-secret-0123456789')
 
@@ -54,4 +54,12 @@ test('copy sozlamalari validatsiyasi', () => {
   assert.equal(validateCopySettings({ lotMode: 'percent', lotValue: 0, maxLot: 5 }).ok, false)
   assert.equal(validateCopySettings({ lotMode: 'nonsense', lotValue: 1, maxLot: 5 }).ok, false)
   assert.equal(validateCopySettings({ lotMode: 'fixed', lotValue: 1, maxLot: 0 }).ok, false)
+})
+
+test('follow ro‘yxati validatsiyasi', () => {
+  assert.deepEqual(validateFollowList(['a1234567-uuid', 'a1234567-uuid', 'b1234567-uuid']), { ok: true, value: ['a1234567-uuid', 'b1234567-uuid'] })
+  assert.deepEqual(validateFollowList([]), { ok: true, value: [] })
+  assert.equal(validateFollowList('x').ok, false)
+  assert.equal(validateFollowList(['short']).ok, false)
+  assert.equal(validateFollowList(Array.from({ length: 21 }, (_, i) => `id-${i}-12345678`)).ok, false)
 })

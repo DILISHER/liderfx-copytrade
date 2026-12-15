@@ -184,6 +184,7 @@ export function Mt5AccountLink() {
                       account={account}
                       traderBalance={accounts.find((item) => item.role === 'trader')?.balance ?? null}
                       traderCurrency={accounts.find((item) => item.role === 'trader')?.currency ?? null}
+                      traderAccounts={accounts.filter((item) => item.role === 'trader')}
                       onSaved={refresh}
                     />
                   )}

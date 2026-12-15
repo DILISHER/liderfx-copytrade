@@ -75,3 +75,15 @@ export function validateCopySettings(body = {}) {
   }
   return { ok: true, value: { lotMode, lotValue, maxLot } }
 }
+
+export function validateFollowList(value) {
+  if (!Array.isArray(value)) return { ok: false, error: 'followTraderIds massiv bo‘lishi kerak' }
+  const out = []
+  for (const item of value) {
+    const id = String(item ?? '').trim()
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return { ok: false, error: 'followTraderIds: noto‘g‘ri id' }
+    if (!out.includes(id)) out.push(id)
+  }
+  if (out.length > 20) return { ok: false, error: 'followTraderIds: ko‘pi bilan 20 ta' }
+  return { ok: true, value: out }
+}

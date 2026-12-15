@@ -116,6 +116,7 @@ export interface Mt5Account {
   maxLot: number
   balance: number | null
   currency: string | null
+  followTraderIds?: string[]
   positions?: Mt5Position[]
   equity?: number | null
   profit?: number | null
@@ -149,7 +150,7 @@ export async function linkMt5Account(input: { login: string; server: string; pas
 
 export async function setMt5AccountSettings(
   id: string,
-  settings: { lotMode: 'proportional' | 'fixed' | 'percent'; lotValue: number; maxLot: number },
+  settings: { lotMode: 'proportional' | 'fixed' | 'percent'; lotValue: number; maxLot: number; followTraderIds?: string[] },
 ): Promise<void> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',

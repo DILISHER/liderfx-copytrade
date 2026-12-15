@@ -543,3 +543,8 @@ input, select, textarea { border-radius: 12px; }
 .live-chart-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8b95a5; font-size: 12px; }
 .live-chart-closed { position: absolute; top: 8px; right: 10px; background: #16a34a; color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; }
 .live-chart-hint { display: block; padding: 0 12px 10px; color: #8b95a5; }
+
+.copy-follow { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.copy-follow-title { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.copy-follow-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; cursor: pointer; }
+.copy-follow-row small { margin-left: auto; color: var(--muted); }

@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
-import { planActions, COPY_MAGIC, traderTicketFromComment, normalizeBalance } from './copy.mjs'
+import { planActions, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -932,6 +932,7 @@ function copyTick() {
     }
     for (const copier of copiers) {
       if (copier.account.accountType !== 'demo' && !ALLOW_LIVE) continue
+      if (!followsTrader(copier.account, trader.account.id)) continue
       // Follower nusxani o'zi yopgani: bot uni qayta ochmaydi (treyder ochiq turgan bo'lsa ham).
       const prevCopy = copier.prevCopyTickets || new Map()
       const currentCopy = new Map()

@@ -271,6 +271,7 @@ export function Portfolio({
                   account={account}
                   traderBalance={traderAccount?.balance ?? null}
                   traderCurrency={traderAccount?.currency ?? null}
+                  traderAccounts={accounts.filter((a) => a.role === 'trader')}
                   onSaved={() => setReloadKey((value) => value + 1)}
                 />
               )}

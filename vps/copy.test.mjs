@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance } from './copy.mjs'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader } from './copy.mjs'
 
 test('roundLot: qadam va chegaralar', () => {
   assert.equal(roundLot(0.014), 0.01)
@@ -128,4 +128,11 @@ test('normalizeBalance: proporsional lot cent hisobda 100x emas, teng chiqadi', 
   assert.equal(normalizeBalance(10000, 'EUR'), 10800)
   const lot = copyLot(1.0, normalizeBalance(50000, 'USD'), normalizeBalance(5000000, 'USC'), {})
   assert.equal(lot, 1)
+})
+
+test('followsTrader: bo‘sh ro‘yxat = hammasi, aks holda faqat tanlanganlar', () => {
+  assert.equal(followsTrader({}, 't1'), true)
+  assert.equal(followsTrader({ followTraderIds: [] }, 't1'), true)
+  assert.equal(followsTrader({ followTraderIds: ['t1'] }, 't1'), true)
+  assert.equal(followsTrader({ followTraderIds: ['t1'] }, 't2'), false)
 })

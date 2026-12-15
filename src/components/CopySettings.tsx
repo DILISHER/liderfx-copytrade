@@ -27,15 +27,17 @@ function hintFor(mode: LotMode, value: number, balance: number | null, traderBal
   return 'Hajm treyder loti × (sizning balansingiz / treyder balansi) qoidasi bilan hisoblanadi.'
 }
 
-export function CopySettings({ account, traderBalance, traderCurrency, onSaved }: {
+export function CopySettings({ account, traderBalance, traderCurrency, traderAccounts, onSaved }: {
   account: Mt5Account
   traderBalance?: number | null
   traderCurrency?: string | null
+  traderAccounts?: Mt5Account[]
   onSaved: () => void
 }) {
   const [mode, setMode] = useState<LotMode>(account.lotMode)
   const [value, setValue] = useState(String(account.lotValue || (account.lotMode === 'fixed' ? 0.01 : 100)))
   const [maxLot, setMaxLot] = useState(String(account.maxLot || 5))
+  const [selectedIds, setSelectedIds] = useState<string[]>(account.followTraderIds ?? [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
@@ -63,6 +65,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, onSaved }
         lotMode: mode,
         lotValue: mode === 'proportional' ? 0 : numericValue,
         maxLot: numericMax,
+        followTraderIds: selectedIds,
       })
       setSaved('Saqlandi. Agent 15 soniya ichida qo‘llaydi.')
       onSaved()
@@ -123,6 +126,26 @@ export function CopySettings({ account, traderBalance, traderCurrency, onSaved }
           Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(traderBalance, traderCurrency)) * 100).toFixed(1)}%</strong>
           {' '}— treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(traderBalance, traderCurrency)) * 100) / 100)} lot tushadi.
         </p>
+      )}
+
+      {traderAccounts && traderAccounts.length > 0 && (
+        <div className="copy-follow">
+          <span className="copy-follow-title">Qaysi treyderlarni kuzatish</span>
+          {traderAccounts.map((t) => (
+            <label key={t.id} className="copy-follow-row">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(t.id)}
+                onChange={() => setSelectedIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
+              />
+              <span>{t.loginMasked} · {t.server}</span>
+              <small>{formatMoney(t.balance, t.currency)}</small>
+            </label>
+          ))}
+          <small className="copy-settings-hint">
+            {selectedIds.length === 0 ? 'Hech biri belgilanmagan — barcha treyderlar kuzatiladi.' : `${selectedIds.length} ta treyder tanlandi.`}
+          </small>
+        </div>
       )}
 
       {error && <p className="mt5-error">{error}</p>}

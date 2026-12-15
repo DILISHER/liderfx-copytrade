@@ -151,3 +151,9 @@ export function normalizeBalance(balance, currency) {
   const b = Number(balance)
   return Number.isFinite(b) ? b * currencyFactor(currency) : NaN
 }
+
+// Follower qaysi treyderlarni kuzatishi: ro'yxat bo'sh bo'lsa — hammasini.
+export function followsTrader(copierAccount, traderAccountId) {
+  const list = copierAccount?.followTraderIds
+  return !Array.isArray(list) || list.length === 0 || list.includes(traderAccountId)
+}

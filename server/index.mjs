@@ -6,7 +6,7 @@ import { mkdirSync, createReadStream, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
-import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings } from './mt5-accounts.mjs'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList } from './mt5-accounts.mjs'
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 
@@ -73,6 +73,7 @@ const sqliteSchema = `
     max_lot REAL NOT NULL DEFAULT 5,
     balance REAL,
     currency TEXT,
+    follow_trader_ids TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
@@ -156,6 +157,7 @@ const postgresSchema = `
     max_lot REAL NOT NULL DEFAULT 5,
     balance REAL,
     currency TEXT,
+    follow_trader_ids TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
@@ -226,6 +228,7 @@ async function ensureAccountColumns() {
     ['max_lot', 'REAL NOT NULL DEFAULT 5'],
     ['balance', 'REAL'],
     ['currency', 'TEXT'],
+    ['follow_trader_ids', 'TEXT'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -323,7 +326,11 @@ async function putState(userId, key, value) {
   `).run(userId, key, value, now)
 }
 
-const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, created_at, updated_at'
+const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, created_at, updated_at'
+
+function parseIdList(raw) {
+  try { const value = JSON.parse(raw || '[]'); return Array.isArray(value) ? value.filter((x) => typeof x === 'string') : [] } catch { return [] }
+}
 
 function parsePositionsJson(raw) {
   try { const value = JSON.parse(raw); return Array.isArray(value) ? value : [] } catch { return [] }
@@ -345,6 +352,7 @@ function publicAccount(row, posRow = null) {
     maxLot: Number(row.max_lot ?? 5),
     balance: liveBalance != null && Number.isFinite(liveBalance) ? liveBalance : (row.balance == null ? null : Number(row.balance)),
     currency: row.currency ?? null,
+    followTraderIds: parseIdList(row.follow_trader_ids),
     // Agent yuboradigan jonli ochiq pozitsiyalar (Portfel kartasi uchun).
     positions: posRow ? parsePositionsJson(posRow.positions) : [],
     equity: posRow?.equity == null ? null : Number(posRow.equity),
@@ -433,6 +441,25 @@ async function setMt5AccountSettings(userId, id, settings) {
   return result.changes > 0
 }
 
+async function getAccountById(id) {
+  if (pgPool) {
+    const result = await pgPool.query('SELECT id, role FROM mt5_accounts WHERE id = $1', [id])
+    return result.rows[0] ?? null
+  }
+  return db.prepare('SELECT id, role FROM mt5_accounts WHERE id = ?').get(id) ?? null
+}
+
+async function setAccountFollowList(userId, id, list) {
+  const now = new Date().toISOString()
+  const json = JSON.stringify(list ?? [])
+  if (pgPool) {
+    const result = await pgPool.query('UPDATE mt5_accounts SET follow_trader_ids = $1, updated_at = $2 WHERE id = $3 AND user_id = $4', [json, now, id, userId])
+    return result.rowCount > 0
+  }
+  const result = db.prepare('UPDATE mt5_accounts SET follow_trader_ids = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(json, now, id, userId)
+  return result.changes > 0
+}
+
 async function setMt5AccountRole(userId, id, role) {
   const now = new Date().toISOString()
   if (pgPool) {
@@ -467,6 +494,7 @@ async function listAccountsForAgent() {
       maxLot: Number(row.max_lot ?? 5),
       balance: row.balance == null ? null : Number(row.balance),
       currency: row.currency ?? null,
+      followTraderIds: parseIdList(row.follow_trader_ids),
       password,
     }
   })
@@ -1799,7 +1827,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PATCH' && mt5AccountMatch) {
       const body = await readJson(req)
       const hasRole = Object.prototype.hasOwnProperty.call(body, 'role')
-      const hasSettings = ['lotMode', 'lotValue', 'maxLot'].some((key) => Object.prototype.hasOwnProperty.call(body, key))
+      const hasLot = ['lotMode', 'lotValue', 'maxLot'].some((key) => Object.prototype.hasOwnProperty.call(body, key))
+      const hasFollow = Object.prototype.hasOwnProperty.call(body, 'followTraderIds')
+      const hasSettings = hasLot || hasFollow
       if (!hasRole && !hasSettings) return send(res, 400, { ok: false, error: 'O‘zgartirish uchun maydon yo‘q' })
       let updated = false
       if (hasRole) {
@@ -1807,7 +1837,7 @@ const server = http.createServer(async (req, res) => {
         if (!['trader', 'copier'].includes(role)) return send(res, 400, { ok: false, error: 'role yaroqsiz' })
         updated = await setMt5AccountRole(userId, mt5AccountMatch[1], role) || updated
       }
-      if (hasSettings) {
+      if (hasLot) {
         const current = await getAccountSettings(userId, mt5AccountMatch[1])
         if (!current) return send(res, 404, { ok: false, error: 'Account topilmadi' })
         const merged = {
@@ -1818,6 +1848,17 @@ const server = http.createServer(async (req, res) => {
         const checked = validateCopySettings(merged)
         if (!checked.ok) return send(res, 400, { ok: false, error: checked.error })
         updated = await setMt5AccountSettings(userId, mt5AccountMatch[1], checked.value) || updated
+      }
+      if (hasFollow) {
+        const checkedFollow = validateFollowList(body.followTraderIds)
+        if (!checkedFollow.ok) return send(res, 400, { ok: false, error: checkedFollow.error })
+        for (const tid of checkedFollow.value) {
+          const trow = await getAccountById(tid)
+          if (!trow || trow.role !== 'trader') return send(res, 400, { ok: false, error: 'Treyder hisob topilmadi' })
+        }
+        const exists = await getAccountSettings(userId, mt5AccountMatch[1])
+        if (!exists) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        updated = await setAccountFollowList(userId, mt5AccountMatch[1], checkedFollow.value) || updated
       }
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       return send(res, 200, { ok: true })
