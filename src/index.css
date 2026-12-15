@@ -561,3 +561,5 @@ input, select, textarea { border-radius: 12px; }
 .agent-token-box code { word-break: break-all; font-size: 12px; }
 .agent-token-box small { color: var(--muted-foreground); }
 .agent-token-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+#mt5-account-link { scroll-margin-top: 12px; }

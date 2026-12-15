@@ -138,6 +138,11 @@ export function Settings({
         <button className="menu-row" onClick={onOpenProfile}><Icon name="user" size={18} /><span>{tr('profile')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenPortfolio}><Icon name="portfolio" size={18} /><span>{tr('portfolio')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenNotifications}><Icon name="bell" size={18} /><span>{tr('notifications')}</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>📱</span><span>MT5 hisobni ulash</span><Icon name="arrow" size={15} /></button>
+      </div>
+
+      <div id="mt5-account-link">
+        <Mt5AccountLink />
       </div>
 
       <section className="settings-card">
@@ -199,7 +204,6 @@ export function Settings({
         <div className="settings-actions"><button className="btn-outline" onClick={onClearLocalData}>{tr('clearLocalData')}</button></div>
       </section>
 
-      <Mt5AccountLink />
 
       <section className="settings-card">
         <h3>{tr('notifications')}</h3>
