@@ -357,6 +357,69 @@ function writeLoginConfig(dataDir, account) {
   return file
 }
 
+const COPY_SKIP_TOP = new Set(['bases', 'logs', 'temp', 'tester'])
+
+function isSkippedEntry(segments, name) {
+  const lower = name.toLowerCase()
+  if (segments.length === 0 && COPY_SKIP_TOP.has(lower)) return true
+  if (segments.length === 1 && segments[0].toLowerCase() === 'mql5' && (lower === 'logs' || lower === 'files')) return true
+  if (segments.length === 1 && segments[0].toLowerCase() === 'config' && lower === 'accounts.dat') return true
+  return false
+}
+
+function dirSizeSkipping(src, segments = []) {
+  let total = 0
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (isSkippedEntry(segments, entry.name)) continue
+    const full = path.join(src, entry.name)
+    if (entry.isDirectory()) total += dirSizeSkipping(full, [...segments, entry.name])
+    else { try { total += fs.statSync(full).size } catch {} }
+  }
+  return total
+}
+
+function freeBytes(dir) {
+  try {
+    const stat = fs.statfsSync(dir)
+    return Number(stat.bavail) * Number(stat.bsize)
+  } catch { return Infinity }
+}
+
+// Terminalni yengil nusxalaymiz: Bases tarixi/loglar ko'chirilmaydi (MT5 o'zi qayta yuklab oladi).
+function copyTerminalTree(sourceDir, target) {
+  const walk = (src, dst, segments) => {
+    fs.mkdirSync(dst, { recursive: true })
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+      if (isSkippedEntry(segments, entry.name)) continue
+      const srcPath = path.join(src, entry.name)
+      const dstPath = path.join(dst, entry.name)
+      if (entry.isDirectory()) walk(srcPath, dstPath, [...segments, entry.name])
+      else { try { fs.copyFileSync(srcPath, dstPath) } catch {} }
+    }
+  }
+  walk(sourceDir, target, [])
+  for (const extra of ['Bases/Default/History', 'Bases/Default/Alerts']) {
+    fs.mkdirSync(path.join(target, extra), { recursive: true })
+  }
+}
+
+// Disk deyarli to'lgan bo'lsa, eski nusxalarning tarix keshini tozalaymiz (MT5 qayta yuklaydi).
+function pruneTerminalHistory() {
+  try {
+    const free = freeBytes(TERMINALS_DIR)
+    if (free > 3_000_000_000) return
+    let removed = 0
+    for (const name of fs.readdirSync(TERMINALS_DIR)) {
+      const dir = path.join(TERMINALS_DIR, name)
+      for (const sub of ['Bases', 'Logs']) {
+        const full = path.join(dir, sub)
+        if (fs.existsSync(full)) { fs.rmSync(full, { recursive: true, force: true }); removed++ }
+      }
+    }
+    if (removed) log('  disk joyi kam: eski terminal tarix keshi tozalandi')
+  } catch {}
+}
+
 function prepareTerminal(account) {
   // Har bir hisob uchun alohida nusxa: MT5 /portable rejimida ma'lumotni
   // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
@@ -373,7 +436,19 @@ function prepareTerminal(account) {
   const sourceDir = path.dirname(TERMINAL)
   log(`  terminal nusxasi yaratilmoqda: ${target}`)
   fs.mkdirSync(path.dirname(target), { recursive: true })
-  fs.cpSync(sourceDir, target, { recursive: true, dereference: true })
+  // Yarim qolgan nusxa (exe yo'q) — tozalab, yangidan boshlaymiz.
+  if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true })
+  const needed = dirSizeSkipping(sourceDir)
+  const free = freeBytes(path.dirname(target))
+  if (free < needed) {
+    throw new Error(`Kompyuter diskida joy yetmayapti: nusxa uchun +${Math.round(needed / 1048576)} MB kerak, bo'sh joy ${Math.round(free / 1048576)} MB. Keraksiz fayllarni tozalang.`)
+  }
+  try {
+    copyTerminalTree(sourceDir, target)
+  } catch (error) {
+    try { fs.rmSync(target, { recursive: true, force: true }) } catch {}
+    throw new Error(`Terminal nusxasi yaratilmadi (disk xatosi ${error.code || ''}): ${error.message}`)
+  }
   if (!fs.existsSync(terminalExe(target))) {
     throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
   }
@@ -1141,6 +1216,7 @@ async function main() {
   if (!DRY) {
     killAllTerminals()
     await new Promise((resolve) => setTimeout(resolve, 4000))
+    pruneTerminalHistory()
   }
 
   let stopping = false
