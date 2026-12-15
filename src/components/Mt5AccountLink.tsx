@@ -80,7 +80,7 @@ export function Mt5AccountLink() {
     try {
       await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim(), confirmLive: form.accountType !== 'demo' ? confirmLive : undefined })
       setForm({ ...form, password: '' })
-      setDone('Hisob yuborildi. Parol shifrlandi va boshqa ko‘rsatilmaydi.')
+      setDone('Hisob yuborildi va shifrlandi. Agent uni avtomatik oladi — telefonda boshqa hech narsa qilish shart emas.')
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hisob ulanmadi')
@@ -161,7 +161,8 @@ export function Mt5AccountLink() {
     <section className="settings-card">
       <h3>MT5 hisobni ulash</h3>
       <p className="settings-note">
-        VPS 24/7 terminalni boshqaradi, siz telefonda qolasiz. Parol AES-256-GCM bilan shifrlanadi,
+        📱 Hammasi telefonda: hisobni ulang — terminal LiderFX agentida avtomatik ochiladi,
+        kompyuterga hech narsa o‘rnatishingiz shart emas. Parol AES-256-GCM bilan shifrlanadi,
         telefonga qaytmaydi va loglarga yozilmaydi. Bu <strong>to‘liq savdo huquqi</strong> — faqat o‘z hisobingizni ulang.
       </p>
 
@@ -264,17 +265,17 @@ export function Mt5AccountLink() {
           )}
 
           <div className="agent-token-panel">
-            <strong>💻 Kompyuter agenti (token)</strong>
+            <strong>💻 Kompyuter agenti (token) — ixtiyoriy</strong>
             <p className="settings-note">
-              Hisoblaringiz kompyuteringizdagi agent orqali ulanadi — parol faqat sizning
-              agentingizga ketadi. <a href="/downloads/liderfx-mt5-windows.zip">O'rnatuvchini yuklab</a>{' '}
-              ishga tushiring va shu tokenni kiriting. Treyder hisoblar pozitsiyani server orqali yuboradi,
-              follower agenti ularni kuzatib nusxalaydi.
+              Bu bo‘lim <strong>ixtiyoriy</strong>: hisobni o‘z kompyuteringizdagi terminal bilan
+              ishlatmoqchi bo‘lsangiz shu token kerak. Oddiy foydalanishda token ham, kompyuter ham
+              shart emas — hisobingiz LiderFX agentiga avtomatik ulanadi, siz faqat telefondan
+              kuzatasiz va bitimlarni boshqarasiz.
             </p>
             <p className="settings-note">
               {hasToken
                 ? `✓ Token faol${tokenCreatedAt ? ` (yaratilgan: ${tokenCreatedAt.slice(0, 10)})` : ''}`
-                : 'Token hali yo‘q — hisoblar agentga ulanmaydi.'}
+                : 'Token yo‘q — bu shart emas, hisobingiz baribir agentga ulanadi.'}
             </p>
             {newToken && (
               <div className="agent-token-box">

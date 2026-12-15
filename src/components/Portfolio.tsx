@@ -286,7 +286,7 @@ export function Portfolio({
           )}
           {copierAccounts.length > 0 && !bothLive && (
             <p className="mt5-note">
-              Ikkala hisob ham “Ishlayapti” bo‘lishi kerak. Holat yangilanmasa, agent oynasini tekshiring.
+              Ikkala hisob ham “Ishlayapti” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.
             </p>
           )}
         </>

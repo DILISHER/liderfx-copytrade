@@ -114,6 +114,9 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
     }
     return [...byId.values()]
   })()
+  const primaryTrader = mergedTraders.find((t) => selectedIds.includes(t.id)) || mergedTraders[0] || null
+  const effTraderBalance = traderBalance ?? primaryTrader?.balance ?? null
+  const effTraderCurrency = traderCurrency ?? primaryTrader?.currency ?? null
   return (
     <div className="copy-settings">
       <div className="copy-settings-head">
@@ -168,12 +171,12 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
         </label>
       </div>
 
-      <p className="copy-settings-hint">{hintFor(mode, Number(value), account.balance, traderBalance ?? null, account.currency, traderCurrency ?? null)}</p>
+      <p className="copy-settings-hint">{hintFor(mode, Number(value), account.balance, effTraderBalance, account.currency, effTraderCurrency)}</p>
 
-      {mode === 'proportional' && account.balance != null && traderBalance != null && traderBalance > 0 && (
+      {mode === 'proportional' && account.balance != null && effTraderBalance != null && effTraderBalance > 0 && (
         <p className="copy-settings-risk">
-          Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(traderBalance, traderCurrency)) * 100).toFixed(1)}%</strong>
-          {' '}— treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(traderBalance, traderCurrency)) * 100) / 100)} lot tushadi.
+          Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100).toFixed(1)}%</strong>
+          {' '}— treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100) / 100)} lot tushadi.
         </p>
       )}
 

@@ -135,7 +135,7 @@ export function LiveChart({ accountId, ticket }: Props) {
         {closed && <div className="live-chart-closed">✅ Bitim yopildi</div>}
       </div>
       {data && candles.length < 2 && !closed && (
-        <small className="live-chart-hint">Shamlar hali kelmadi — agent yangilanganini tekshiring (LiderFX-ornatish.bat)</small>
+        <small className="live-chart-hint">Shamlar hali kelmadi — bitim endi ochilgan bo‘lishi mumkin, biroz kuting</small>
       )}
     </div>
   )
