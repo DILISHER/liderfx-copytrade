@@ -115,7 +115,9 @@ export default function App() {
     let cancelled = false
     backendHydrated.current = false
 
-    void loginWithTelegram(initData)
+    let attempts = 0
+    let retryTimer: number | undefined
+    const runLogin = () => { void loginWithTelegram(initData)
       .then(async ({ session }) => {
         if (cancelled) return
         backendSession.current = session
@@ -140,12 +142,19 @@ export default function App() {
         backendHydrated.current = true
       })
       .catch(() => {
-        // Backend yo'q/noto'g'ri bo'lsa app demo rejimda ishlayveradi.
+        // Server uxlab qolgan bo'lishi mumkin — bir necha marta qayta urinamiz.
+        if (!cancelled && attempts < 12) {
+          attempts++
+          retryTimer = window.setTimeout(runLogin, 4000)
+          return
+        }
         backendSession.current = null
         backendHydrated.current = false
       })
+    }
+    runLogin()
 
-    return () => { cancelled = true }
+    return () => { cancelled = true; if (retryTimer) window.clearTimeout(retryTimer) }
   }, [initData])
 
   useEffect(() => {
@@ -366,7 +375,6 @@ export default function App() {
                 onStopBasket={stopBasket}
                 onLeaveSquad={leaveSquad}
                 onTopUp={() => { setBalance((b) => b + 1000); haptic('success') }}
-                onOpenSettings={() => { changeTab('menu'); setTimeout(() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400) }}
               />
             )}
             {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}

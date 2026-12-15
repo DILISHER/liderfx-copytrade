@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Icon } from './Icons'
-import { Mt5AccountLink } from './Mt5AccountLink'
 import type { NotificationSettings } from '../types'
 import { isLanguageId, LANGUAGE_OPTIONS, t, type LanguageId } from '../i18n'
 
@@ -138,12 +137,8 @@ export function Settings({
         <button className="menu-row" onClick={onOpenProfile}><Icon name="user" size={18} /><span>{tr('profile')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenPortfolio}><Icon name="portfolio" size={18} /><span>{tr('portfolio')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenNotifications}><Icon name="bell" size={18} /><span>{tr('notifications')}</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>📱</span><span>MT5 hisobni ulash</span><Icon name="arrow" size={15} /></button>
       </div>
 
-      <div id="mt5-account-link">
-        <Mt5AccountLink />
-      </div>
 
       <section className="settings-card">
         <h3>{tr('nastroyka')}</h3>

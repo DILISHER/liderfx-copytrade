@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { CopySettings } from './CopySettings'
-import { createAgentToken, deleteAgentToken, getAgentTokenInfo, getBackendSession, linkMt5Account, listMt5Accounts, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
+import { createAgentToken, deleteAgentToken, getAgentTokenInfo, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
   pending: 'VPS kutilmoqda',
@@ -17,7 +17,7 @@ const STATUS_CLASS: Record<Mt5Account['status'], string> = {
   stopped: 'error',
 }
 
-export function Mt5AccountLink() {
+export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}) {
   const [session, setSession] = useState(() => getBackendSession())
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [agentConfigured, setAgentConfigured] = useState(false)
@@ -39,6 +39,8 @@ export function Mt5AccountLink() {
   const [tokenBusy, setTokenBusy] = useState(false)
   const [tokenError, setTokenError] = useState('')
   const [tokenCopied, setTokenCopied] = useState(false)
+  const [loginBusy, setLoginBusy] = useState(false)
+  const [loginError, setLoginError] = useState('')
 
   const refresh = async () => {
     if (!getBackendSession()) { setLoading(false); return }
@@ -67,6 +69,24 @@ export function Mt5AccountLink() {
     }, 1000)
     return () => clearInterval(timer)
   }, [session])
+
+  const retryLogin = async () => {
+    setLoginBusy(true)
+    setLoginError('')
+    try {
+      const initData = (window.Telegram?.WebApp as { initData?: string } | undefined)?.initData || ''
+      if (!initData) {
+        setLoginError('Ilova Telegram ichidan ochilmagan — @LiderFX_bot menyusidan oching.')
+        return
+      }
+      await loginWithTelegram(initData)
+      setSession(getBackendSession())
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Serverga ulanib bo‘lmadi. Biroz kutib qayta urining.')
+    } finally {
+      setLoginBusy(false)
+    }
+  }
 
   const submit = async () => {
     setError('')
@@ -167,7 +187,13 @@ export function Mt5AccountLink() {
       </p>
 
       {!session ? (
-        <div className="mt5-note">Telegram Mini App ichida oching — hisobni ulash uchun serverga kirish kerak.</div>
+        <div className="mt5-note">
+          Serverga kirish hali ochilmagan (server First marta uxlab qolgan bo‘lishi mumkin).
+          <button className="btn-outline" type="button" disabled={loginBusy} onClick={() => void retryLogin()}>
+            {loginBusy ? 'Ulanmoqda…' : 'Serverga qayta ulanish'}
+          </button>
+          {loginError && <p className="mt5-error">{loginError}</p>}
+        </div>
       ) : (
         <>
           <div className="settings-grid">
@@ -214,7 +240,7 @@ export function Mt5AccountLink() {
           {error && <p className="mt5-error">{error}</p>}
           {done && <p className="mt5-ok">{done}</p>}
 
-          {loading ? (
+          {!formOnly && (loading ? (
             <p className="settings-note">Yuklanmoqda...</p>
           ) : accounts.length === 0 ? (
             <p className="settings-note">Hali hisob ulanmagan.</p>
@@ -262,7 +288,7 @@ export function Mt5AccountLink() {
                 <p className="mt5-note">Hozircha faqat treyder bor. Nusxa ochish uchun Follower hisobini ham ulang.</p>
               )}
             </div>
-          )}
+          ))}
 
           <div className="agent-token-panel">
             <strong>💻 Kompyuter agenti (token) — ixtiyoriy</strong>
