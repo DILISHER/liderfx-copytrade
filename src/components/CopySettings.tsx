@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { normalizeBalance, setMt5AccountPaused, setMt5AccountSettings, type Mt5Account } from '../backend'
+import { useEffect, useState } from 'react'
+import { listPublicTraders, normalizeBalance, setMt5AccountPaused, setMt5AccountSettings, type Mt5Account, type PublicTrader } from '../backend'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
 
@@ -43,6 +43,12 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
+  const [directory, setDirectory] = useState<PublicTrader[]>([])
+  useEffect(() => {
+    let cancelled = false
+    listPublicTraders().then((items) => { if (!cancelled) setDirectory(items) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
 
   const togglePause = async () => {
     const next = !paused
@@ -95,6 +101,19 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
     }
   }
 
+
+  const mergedTraders = (() => {
+    const byId = new Map<string, { id: string; label: string; balance: number | null; currency: string | null }>()
+    for (const t of traderAccounts ?? []) {
+      byId.set(t.id, { id: t.id, label: `${t.loginMasked} · ${t.server}`, balance: t.balance, currency: t.currency })
+    }
+    for (const t of directory) {
+      if (byId.has(t.id)) continue
+      const owner = t.ownerName ? ` · ${t.ownerName}` : ''
+      byId.set(t.id, { id: t.id, label: `${t.loginMasked} · ${t.server}${owner}`, balance: t.balance, currency: t.currency })
+    }
+    return [...byId.values()]
+  })()
   return (
     <div className="copy-settings">
       <div className="copy-settings-head">
@@ -158,17 +177,17 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
         </p>
       )}
 
-      {traderAccounts && traderAccounts.length > 0 && (
+      {mergedTraders.length > 0 && (
         <div className="copy-follow">
           <span className="copy-follow-title">Qaysi treyderlarni kuzatish</span>
-          {traderAccounts.map((t) => (
+          {mergedTraders.map((t) => (
             <label key={t.id} className="copy-follow-row">
               <input
                 type="checkbox"
                 checked={selectedIds.includes(t.id)}
                 onChange={() => setSelectedIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
               />
-              <span>{t.loginMasked} · {t.server}</span>
+              <span>{t.label}</span>
               <small>{formatMoney(t.balance, t.currency)}</small>
             </label>
           ))}

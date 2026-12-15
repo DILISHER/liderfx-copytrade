@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { CopySettings } from './CopySettings'
-import { getBackendSession, linkMt5Account, listMt5Accounts, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
+import { createAgentToken, deleteAgentToken, getAgentTokenInfo, getBackendSession, linkMt5Account, listMt5Accounts, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
   pending: 'VPS kutilmoqda',
@@ -33,6 +33,12 @@ export function Mt5AccountLink() {
     accountType: 'demo' as 'demo' | 'live' | 'prop',
   })
   const [confirmLive, setConfirmLive] = useState(false)
+  const [hasToken, setHasToken] = useState(false)
+  const [tokenCreatedAt, setTokenCreatedAt] = useState<string | null>(null)
+  const [newToken, setNewToken] = useState('')
+  const [tokenBusy, setTokenBusy] = useState(false)
+  const [tokenError, setTokenError] = useState('')
+  const [tokenCopied, setTokenCopied] = useState(false)
 
   const refresh = async () => {
     if (!getBackendSession()) { setLoading(false); return }
@@ -40,6 +46,11 @@ export function Mt5AccountLink() {
       const data = await listMt5Accounts()
       setAccounts(data.accounts)
       setAgentConfigured(data.agentConfigured)
+      try {
+        const info = await getAgentTokenInfo()
+        setHasToken(info.hasToken)
+        setTokenCreatedAt(info.createdAt)
+      } catch {}
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hisoblar olinmadi')
@@ -91,6 +102,46 @@ export function Mt5AccountLink() {
       setError(err instanceof Error ? err.message : 'Rol o‘zgartirilmadi')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const makeToken = async () => {
+    setTokenBusy(true)
+    setTokenError('')
+    setTokenCopied(false)
+    try {
+      const token = await createAgentToken()
+      setNewToken(token)
+      setHasToken(true)
+      setTokenCreatedAt(new Date().toISOString())
+    } catch (err) {
+      setTokenError(err instanceof Error ? err.message : 'Token yaratilmadi')
+    } finally {
+      setTokenBusy(false)
+    }
+  }
+
+  const revokeToken = async () => {
+    setTokenBusy(true)
+    setTokenError('')
+    try {
+      await deleteAgentToken()
+      setHasToken(false)
+      setTokenCreatedAt(null)
+      setNewToken('')
+    } catch (err) {
+      setTokenError(err instanceof Error ? err.message : 'Token bekor qilinmadi')
+    } finally {
+      setTokenBusy(false)
+    }
+  }
+
+  const copyToken = async () => {
+    try {
+      await navigator.clipboard.writeText(newToken)
+      setTokenCopied(true)
+    } catch {
+      setTokenCopied(false)
     }
   }
 
@@ -211,6 +262,41 @@ export function Mt5AccountLink() {
               )}
             </div>
           )}
+
+          <div className="agent-token-panel">
+            <strong>💻 Kompyuter agenti (token)</strong>
+            <p className="settings-note">
+              Hisoblaringiz kompyuteringizdagi agent orqali ulanadi — parol faqat sizning
+              agentingizga ketadi. <a href="/downloads/liderfx-mt5-windows.zip">O'rnatuvchini yuklab</a>{' '}
+              ishga tushiring va shu tokenni kiriting. Treyder hisoblar pozitsiyani server orqali yuboradi,
+              follower agenti ularni kuzatib nusxalaydi.
+            </p>
+            <p className="settings-note">
+              {hasToken
+                ? `✓ Token faol${tokenCreatedAt ? ` (yaratilgan: ${tokenCreatedAt.slice(0, 10)})` : ''}`
+                : 'Token hali yo‘q — hisoblar agentga ulanmaydi.'}
+            </p>
+            {newToken && (
+              <div className="agent-token-box">
+                <code>{newToken}</code>
+                <button className="btn-outline" type="button" onClick={() => void copyToken()}>
+                  {tokenCopied ? '✓ Nusxalandi' : 'Tokenni nusxalash'}
+                </button>
+                <small>Bu token faqat hozir ko‘rsatiladi. Saqlab oling — keyingi yaratish eskisini bekor qiladi.</small>
+              </div>
+            )}
+            {tokenError && <p className="mt5-error">{tokenError}</p>}
+            <div className="agent-token-actions">
+              <button className="btn-outline" type="button" disabled={tokenBusy} onClick={() => void makeToken()}>
+                {tokenBusy ? '...' : hasToken ? 'Tokenni yangilash' : 'Token yaratish'}
+              </button>
+              {hasToken && (
+                <button className="btn-outline" type="button" disabled={tokenBusy} onClick={() => void revokeToken()}>
+                  Tokenni bekor qilish
+                </button>
+              )}
+            </div>
+          </div>
 
           {!agentConfigured && (
             <p className="settings-note">

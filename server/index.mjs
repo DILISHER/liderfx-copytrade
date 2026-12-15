@@ -47,6 +47,8 @@ const sqliteSchema = `
     last_name TEXT,
     photo_url TEXT,
     language_code TEXT,
+    agent_token_hash TEXT,
+    agent_token_created_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -132,6 +134,8 @@ const postgresSchema = `
     last_name TEXT,
     photo_url TEXT,
     language_code TEXT,
+    agent_token_hash TEXT,
+    agent_token_created_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
@@ -264,6 +268,24 @@ async function ensureTrackerColumn() {
 await ensureTrackerColumn()
 
 await ensureAccountColumns()
+
+async function ensureUserColumns() {
+  const columns = [
+    ['agent_token_hash', 'TEXT'],
+    ['agent_token_created_at', 'TEXT'],
+  ]
+  if (pgPool) {
+    for (const [name, definition] of columns) {
+      await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${name} ${definition}`)
+    }
+    return
+  }
+  const existing = new Set(db.prepare('PRAGMA table_info(users)').all().map((row) => row.name))
+  for (const [name, definition] of columns) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${definition}`)
+  }
+}
+await ensureUserColumns()
 
 const upsertUserSql = `
   INSERT INTO users (id, username, first_name, last_name, photo_url, language_code, updated_at)
@@ -488,32 +510,75 @@ async function setMt5AccountRole(userId, id, role) {
   return result.changes > 0
 }
 
-async function listAccountsForAgent() {
+async function listAccountsForAgent(agentUserId = null) {
   const rows = pgPool
     ? (await pgPool.query(`SELECT ${ACCOUNT_COLUMNS}, secret FROM mt5_accounts ORDER BY created_at ASC`)).rows
     : db.prepare(`SELECT ${ACCOUNT_COLUMNS}, secret FROM mt5_accounts ORDER BY created_at ASC`).all()
-  return rows.map((row) => {
-    let password = null
-    try { password = decryptText(row.secret, ACCOUNT_KEY) } catch {}
-    return {
-      id: row.id,
-      userId: row.user_id,
-      role: row.role,
-      login: row.login,
-      server: row.server,
-      accountType: row.account_type,
-      status: row.status,
-      statusMessage: row.status_message ?? null,
-      lotMode: row.lot_mode ?? 'proportional',
-      lotValue: Number(row.lot_value ?? 0),
-      maxLot: Number(row.max_lot ?? 5),
-      balance: row.balance == null ? null : Number(row.balance),
-      currency: row.currency ?? null,
-      followTraderIds: parseIdList(row.follow_trader_ids),
-      paused: Boolean(row.paused),
-      password,
-    }
+  // Treyder egasi nomi (agent logi uchun).
+  let names = new Map()
+  try {
+    const users = pgPool
+      ? (await pgPool.query('SELECT id, first_name, username FROM users')).rows
+      : db.prepare('SELECT id, first_name, username FROM users').all()
+    names = new Map(users.map((u) => [Number(u.id), u.first_name || u.username || null]))
+  } catch {}
+  const mapRow = (row, password, positionsOnly) => ({
+    id: row.id,
+    userId: row.user_id,
+    ownerName: names.get(Number(row.user_id)) ?? null,
+    role: row.role,
+    login: row.login,
+    server: row.server,
+    accountType: row.account_type,
+    status: row.status,
+    statusMessage: row.status_message ?? null,
+    lotMode: row.lot_mode ?? 'proportional',
+    lotValue: Number(row.lot_value ?? 0),
+    maxLot: Number(row.max_lot ?? 5),
+    balance: row.balance == null ? null : Number(row.balance),
+    currency: row.currency ?? null,
+    followTraderIds: parseIdList(row.follow_trader_ids),
+    paused: Boolean(row.paused),
+    positionsOnly: Boolean(positionsOnly),
+    password,
   })
+  const decrypt = (row) => { try { return decryptText(row.secret, ACCOUNT_KEY) } catch { return null } }
+  // Master agent: hammasi parol bilan (bitta PC, bitta egasi — eski rejim).
+  if (agentUserId == null) return rows.map((row) => mapRow(row, decrypt(row), false))
+  // Shaxsiy agent: o'z hisoblari parol bilan; kuzatiladigan treyderlar faqat
+  // pozitsiya manbai sifatida (parolsiz) — nusxa server orqali olinadi.
+  const mine = rows.filter((row) => Number(row.user_id) === Number(agentUserId))
+  const copiers = mine.filter((row) => row.role === 'copier')
+  const followAll = copiers.some((row) => parseIdList(row.follow_trader_ids).length === 0)
+  const followIds = new Set(copiers.flatMap((row) => parseIdList(row.follow_trader_ids)))
+  const traders = rows.filter((row) => row.role === 'trader'
+    && Number(row.user_id) !== Number(agentUserId)
+    && (followAll || followIds.has(row.id)))
+  return [
+    ...mine.map((row) => mapRow(row, decrypt(row), false)),
+    ...traders.map((row) => mapRow(row, null, true)),
+  ]
+}
+
+// Agent uchun ruxsat etilgan treyderlar: master -> hammasi (null), shaxsiy -> to'plam.
+async function authorizedTraderIds(agentUserId) {
+  if (agentUserId == null) return null
+  const rows = pgPool
+    ? (await pgPool.query('SELECT id, role, follow_trader_ids FROM mt5_accounts WHERE user_id = $1', [agentUserId])).rows
+    : db.prepare('SELECT id, role, follow_trader_ids FROM mt5_accounts WHERE user_id = ?').all(agentUserId)
+  const copiers = rows.filter((row) => row.role === 'copier')
+  if (copiers.some((row) => parseIdList(row.follow_trader_ids).length === 0)) return null
+  const set = new Set(rows.filter((row) => row.role === 'trader').map((row) => row.id))
+  for (const row of copiers) for (const id of parseIdList(row.follow_trader_ids)) set.add(id)
+  return set
+}
+
+async function getAccountFull(id) {
+  if (pgPool) {
+    const result = await pgPool.query(`SELECT ${ACCOUNT_COLUMNS} FROM mt5_accounts WHERE id = $1`, [id])
+    return result.rows[0] ?? null
+  }
+  return db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM mt5_accounts WHERE id = ?`).get(id) ?? null
 }
 
 async function setAccountStatus(id, status, message, balance = null, currency = null) {
@@ -725,7 +790,7 @@ async function getCommandForUser(id, userId) {
   return db.prepare('SELECT * FROM mt5_commands WHERE id = ? AND user_id = ?').get(id, userId) ?? null
 }
 
-async function listPendingCommands(limit = 20) {
+async function listPendingCommands(limit = 20, userId = null) {
   const now = new Date().toISOString()
   const staleBefore = new Date(Date.now() - 30000).toISOString()
   let rows
@@ -733,9 +798,10 @@ async function listPendingCommands(limit = 20) {
     rows = (await pgPool.query(
       `SELECT c.id, c.account_id, c.type, a.role, a.login FROM mt5_commands c
        JOIN mt5_accounts a ON a.id = c.account_id
-       WHERE c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < $1)
+       WHERE (c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < $1))
+         AND ($3::int IS NULL OR c.user_id = $3)
        ORDER BY c.created_at ASC LIMIT $2`,
-      [staleBefore, limit],
+      [staleBefore, limit, userId == null ? null : Number(userId)],
     )).rows
     for (const row of rows) {
       await pgPool.query("UPDATE mt5_commands SET status = 'processing', claimed_at = $1, updated_at = $1 WHERE id = $2", [now, row.id])
@@ -744,9 +810,10 @@ async function listPendingCommands(limit = 20) {
     rows = db.prepare(
       `SELECT c.id AS id, c.account_id AS account_id, c.type AS type, a.role AS role, a.login AS login
        FROM mt5_commands c JOIN mt5_accounts a ON a.id = c.account_id
-       WHERE c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < ?)
+       WHERE (c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < ?))
+         AND (? IS NULL OR c.user_id = ?)
        ORDER BY c.created_at ASC LIMIT ?`,
-    ).all(staleBefore, limit)
+    ).all(staleBefore, userId == null ? null : Number(userId), userId == null ? null : Number(userId), limit)
     const claim = db.prepare("UPDATE mt5_commands SET status = 'processing', claimed_at = ?, updated_at = ? WHERE id = ?")
     for (const row of rows) claim.run(now, now, row.id)
   }
@@ -767,14 +834,56 @@ async function setCommandResult(id, status, message) {
   return result.changes > 0
 }
 
-function verifyAgentToken(req) {
-  if (!MT5_AGENT_TOKEN) return { ok: false, code: 503, error: 'MT5_AGENT_TOKEN sozlanmagan' }
-  const given = Buffer.from(String(req.headers['x-agent-token'] ?? ''))
-  const expected = Buffer.from(MT5_AGENT_TOKEN)
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-    return { ok: false, code: 401, error: 'Agent token yaroqsiz' }
+function hashAgentToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex')
+}
+
+async function findUserIdByTokenHash(hash) {
+  if (pgPool) {
+    const result = await pgPool.query('SELECT id FROM users WHERE agent_token_hash = $1', [hash])
+    return result.rows[0]?.id ?? null
   }
-  return { ok: true }
+  const row = db.prepare('SELECT id FROM users WHERE agent_token_hash = ?').get(hash)
+  return row?.id ?? null
+}
+
+async function setUserAgentToken(userId, hash, createdAt) {
+  if (pgPool) {
+    await pgPool.query('UPDATE users SET agent_token_hash = $1, agent_token_created_at = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3', [hash, createdAt, userId])
+    return
+  }
+  db.prepare('UPDATE users SET agent_token_hash = ?, agent_token_created_at = ?, updated_at = ? WHERE id = ?').run(hash, createdAt, new Date().toISOString(), userId)
+}
+
+async function getUserAgentTokenInfo(userId) {
+  let row
+  if (pgPool) {
+    const result = await pgPool.query('SELECT agent_token_hash, agent_token_created_at FROM users WHERE id = $1', [userId])
+    row = result.rows[0]
+  } else {
+    row = db.prepare('SELECT agent_token_hash, agent_token_created_at FROM users WHERE id = ?').get(userId)
+  }
+  return { hasToken: Boolean(row?.agent_token_hash), createdAt: row?.agent_token_created_at ?? null }
+}
+
+// Master token (MT5_AGENT_TOKEN) -> userId null (hammasi). Shaxsiy token -> userId.
+async function verifyAgentToken(req) {
+  const given = String(req.headers['x-agent-token'] ?? '')
+  if (MT5_AGENT_TOKEN && given.length === MT5_AGENT_TOKEN.length
+    && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(MT5_AGENT_TOKEN))) {
+    return { ok: true, userId: null }
+  }
+  if (!given) return { ok: false, code: 401, error: 'Agent token kerak' }
+  const userId = await findUserIdByTokenHash(hashAgentToken(given))
+  if (userId != null) return { ok: true, userId }
+  if (!MT5_AGENT_TOKEN) return { ok: false, code: 503, error: 'MT5_AGENT_TOKEN sozlanmagan' }
+  return { ok: false, code: 401, error: 'Agent token yaroqsiz' }
+}
+
+async function agentCanAccessAccount(auth, accountId) {
+  if (auth.userId == null) return true
+  const basic = await getAccountBasic(accountId)
+  return Boolean(basic) && Number(basic.user_id) === Number(auth.userId)
 }
 
 function base64urlJson(value) {
@@ -1297,7 +1406,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   }
 }
 
-const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261215live1'
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261215multi1'
 let botOffset = 0
 let botPollFailLogAt = 0
 
@@ -1649,21 +1758,22 @@ const server = http.createServer(async (req, res) => {
 
     // VPS agent: qaysi MT5 hisoblarni terminalga o'rnatish kerak. Faqat agent token.
     if (req.method === 'GET' && url.pathname === '/api/agent/accounts') {
-      const auth = verifyAgentToken(req)
+      const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
-      const accounts = await listAccountsForAgent()
+      const accounts = await listAccountsForAgent(auth.userId)
       return send(res, 200, { ok: true, accounts, relay: process.env.MT5_RELAY_URL ?? null })
     }
 
     const agentStatusMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/status$/)
     if (req.method === 'POST' && agentStatusMatch) {
-      const auth = verifyAgentToken(req)
+      const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
       const body = await readJson(req)
       const status = String(body.status ?? '')
       if (!['pending', 'deployed', 'error', 'stopped'].includes(status)) return send(res, 400, { ok: false, error: 'status yaroqsiz' })
       const balance = Number.isFinite(Number(body.balance)) ? Number(body.balance) : null
       const currency = typeof body.currency === 'string' && body.currency ? body.currency.slice(0, 8) : null
+      if (!(await agentCanAccessAccount(auth, agentStatusMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
       const updated = await setAccountStatus(agentStatusMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 500) : null, balance, currency)
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       return send(res, 200, { ok: true })
@@ -1672,13 +1782,14 @@ const server = http.createServer(async (req, res) => {
     // Agent: hisobdagi jonli ochiq pozitsiyalar (Portfel kartasi uchun). Faqat agent token.
     const agentPositionsMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/positions$/)
     if (req.method === 'POST' && agentPositionsMatch) {
-      const auth = verifyAgentToken(req)
+      const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
       const body = await readJson(req)
       const positions = cleanPositions(body.positions)
       if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
       const candles = cleanCandles(body.candles)
       const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
+      if (!(await agentCanAccessAccount(auth, agentPositionsMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
       const previous = await getPositionsMap([agentPositionsMatch[1]])
       const previousRow = previous.get(agentPositionsMatch[1])
       const previousTickets = previousRow ? new Set(parsePositionsJson(previousRow.positions).map((item) => item.ticket)) : null
@@ -1750,19 +1861,25 @@ const server = http.createServer(async (req, res) => {
 
     // Agent: telefondan/botdan kelgan buyruqlar (SAVE / XAVFSIZ). Faqat agent token.
     if (req.method === 'GET' && url.pathname === '/api/agent/commands') {
-      const auth = verifyAgentToken(req)
+      const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
-      const commands = await listPendingCommands(20)
+      const commands = await listPendingCommands(20, auth.userId)
       return send(res, 200, { ok: true, commands })
     }
 
     const agentCommandResultMatch = url.pathname.match(/^\/api\/agent\/commands\/([A-Za-z0-9-]+)\/result$/)
     if (req.method === 'POST' && agentCommandResultMatch) {
-      const auth = verifyAgentToken(req)
+      const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
       const body = await readJson(req)
       const status = String(body.status ?? '')
       if (!['done', 'failed'].includes(status)) return send(res, 400, { ok: false, error: 'status yaroqsiz' })
+      if (auth.userId != null) {
+        const crow = pgPool
+          ? (await pgPool.query('SELECT user_id FROM mt5_commands WHERE id = $1', [agentCommandResultMatch[1]])).rows[0]
+          : db.prepare('SELECT user_id FROM mt5_commands WHERE id = ?').get(agentCommandResultMatch[1])
+        if (!crow || Number(crow.user_id) !== Number(auth.userId)) return send(res, 403, { ok: false, error: 'Bu buyruq sizniki emas' })
+      }
       const updated = await setCommandResult(agentCommandResultMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 300) : null)
       if (!updated) return send(res, 404, { ok: false, error: 'Buyruq topilmadi' })
       if (status === 'done' && typeof body.message === 'string' && body.message.includes('ko‘tarilmadi')) {
@@ -1776,14 +1893,87 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true })
     }
 
+    // Agent: kuzatiladigan treyderlarning jonli pozitsiyalari (server orqali nusxa).
+    // ?ids=id1,id2 — ruxsat etilganlarigina qaytadi; stale = treyder agenti 30s dan beri jim.
+    if (req.method === 'GET' && url.pathname === '/api/agent/trader-positions') {
+      const auth = await verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const allowed = await authorizedTraderIds(auth.userId)
+      const requested = String(url.searchParams.get('ids') ?? '')
+        .split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9-]{8,64}$/.test(x)).slice(0, 50)
+      const ids = allowed == null ? requested : requested.filter((id) => allowed.has(id))
+      const posMap = await getPositionsMap(ids)
+      const traders = []
+      for (const id of ids) {
+        const account = await getAccountFull(id)
+        if (!account || account.role !== 'trader') continue
+        const posRow = posMap.get(id)
+        const updatedAt = posRow?.updated_at ?? null
+        const ageMs = updatedAt ? Date.now() - new Date(updatedAt).getTime() : Infinity
+        traders.push({
+          id,
+          login: account.login,
+          server: account.server,
+          accountType: account.account_type,
+          balance: posRow?.balance != null ? Number(posRow.balance) : (account.balance == null ? null : Number(account.balance)),
+          currency: account.currency ?? null,
+          positions: posRow ? parsePositionsJson(posRow.positions) : [],
+          updatedAt,
+          stale: !(ageMs <= 30000),
+        })
+      }
+      return send(res, 200, { ok: true, traders })
+    }
+
     // Quyidagilar server-issued session talab qiladi.
     const userId = verifySession(req.headers.authorization)
+
+    // Barcha treyderlar ro'yxati (follower kuzatishni tanlashi uchun): parolsiz, login niqoblangan.
+    if (req.method === 'GET' && url.pathname === '/api/traders') {
+      const rows = pgPool
+        ? (await pgPool.query(
+            `SELECT a.id, a.user_id, a.login, a.server, a.account_type, a.balance, a.currency, a.status, u.first_name, u.username
+             FROM mt5_accounts a LEFT JOIN users u ON u.id = a.user_id
+             WHERE a.role = 'trader' ORDER BY a.created_at ASC`)).rows
+        : db.prepare(
+            `SELECT a.id, a.user_id, a.login, a.server, a.account_type, a.balance, a.currency, a.status, u.first_name AS first_name, u.username AS username
+             FROM mt5_accounts a LEFT JOIN users u ON u.id = a.user_id
+             WHERE a.role = 'trader' ORDER BY a.created_at ASC`).all()
+      const traders = rows.map((row) => ({
+        id: row.id,
+        loginMasked: maskLogin(row.login),
+        server: row.server,
+        accountType: row.account_type,
+        balance: row.balance == null ? null : Number(row.balance),
+        currency: row.currency ?? null,
+        status: row.status,
+        ownerName: row.first_name || row.username || null,
+        own: Number(row.user_id) === Number(userId),
+      }))
+      return send(res, 200, { ok: true, traders })
+    }
+
+    // Shaxsiy agent tokeni: yaratish/yangilash (ochiq token faqat shu javobda), holat, bekor qilish.
+    if (req.method === 'POST' && url.pathname === '/api/agent/token') {
+      const token = `lfax_${crypto.randomBytes(24).toString('hex')}`
+      await setUserAgentToken(userId, hashAgentToken(token), new Date().toISOString())
+      return send(res, 200, { ok: true, token })
+    }
+    if (req.method === 'GET' && url.pathname === '/api/agent/token') {
+      const info = await getUserAgentTokenInfo(userId)
+      return send(res, 200, { ok: true, ...info })
+    }
+    if (req.method === 'DELETE' && url.pathname === '/api/agent/token') {
+      await setUserAgentToken(userId, null, null)
+      return send(res, 200, { ok: true })
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/mt5/accounts') {
       const rows = await listMt5Accounts(userId)
       const positionsMap = await getPositionsMap(rows.map((row) => row.id))
       const accounts = rows.map((row) => publicAccount(row, positionsMap.get(row.id)))
-      return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) })
+      const tokenInfo = await getUserAgentTokenInfo(userId).catch(() => ({ hasToken: false }))
+      return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) || tokenInfo.hasToken })
     }
 
     // Ilova ichidagi jonli grafik: bitim + uning simvoli M1 shamlar (agent yuborgan).

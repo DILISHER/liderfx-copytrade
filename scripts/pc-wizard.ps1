@@ -135,21 +135,19 @@ $attempt = 0
 while (-not $token -or -not (Test-Token $token).ok) {
   $attempt++
   if ($attempt -gt 5) {
-    Fail "Token tasdiqlanmadi. Render - Environment - MT5_AGENT_TOKEN ni tekshiring."
+    Fail "Token tasdiqlanmadi. Ilovadagi Agent tokeni bolimini tekshiring."
     Read-Host "Chiqish uchun Enter"
     exit 1
   }
   if ($token) {
     $check = Test-Token $token
-    if ($check.status -eq 401) { Fail "Token notogri (401). Render dagi qiymatni aynan kochiring." }
-    elseif ($check.status -eq 503) { Fail "Render da MT5_AGENT_TOKEN hali qoshilmagan (503). Qoshib, deploy tugashini kuting." }
+    if ($check.status -eq 401) { Fail "Token notogri (401). Ilovadan kopiya qilingan tokenni aynan kochiring." }
+    elseif ($check.status -eq 503) { Fail "Serverda agent tokeni sozlanmagan (503). Deploy tugashini kuting." }
     else { Fail "Backend javob bermadi (HTTP $($check.status)). Internet yoki Render uxlagan bolishi mumkin." }
   }
   Say ""
-  Say " Render - liderfx-copytrade-backend - Environment - Add:"
-  Say "   Key:   MT5_AGENT_TOKEN"
-  Say "   Value: 40+ belgili tasodifiy matn"
-  Say " Saqlangach 1-2 daqiqa kuting (deploy)."
+  Say " Telefon ilovasi: MT5 hisobni ulash - Kompyuter agenti (token) - Token yaratish."
+  Say " Chiqqan lfax_ tokenni shu yerga kiriting."
   $token = (Read-Secret " Agent token (kiritish korinmaydi)").Trim()
   if (-not $token) { Warn "Bosh token." }
 }

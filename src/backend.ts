@@ -228,6 +228,45 @@ export async function getPositionChart(accountId: string, ticket: number): Promi
   return data as Mt5ChartData
 }
 
+export interface PublicTrader {
+  id: string
+  loginMasked: string
+  server: string
+  accountType: 'demo' | 'live' | 'prop'
+  balance: number | null
+  currency: string | null
+  status: string
+  ownerName: string | null
+  own: boolean
+}
+
+export async function listPublicTraders(): Promise<PublicTrader[]> {
+  const response = await fetch(`${API_BASE}/api/traders`, { headers: authHeaders() })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Treyderlar olinmadi')
+  return (data.traders ?? []) as PublicTrader[]
+}
+
+export async function createAgentToken(): Promise<string> {
+  const response = await fetch(`${API_BASE}/api/agent/token`, { method: 'POST', headers: authHeaders(), body: '{}' })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Token yaratilmadi')
+  return data.token as string
+}
+
+export async function getAgentTokenInfo(): Promise<{ hasToken: boolean; createdAt: string | null }> {
+  const response = await fetch(`${API_BASE}/api/agent/token`, { headers: authHeaders() })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Token holati olinmadi')
+  return { hasToken: Boolean(data.hasToken), createdAt: data.createdAt ?? null }
+}
+
+export async function deleteAgentToken(): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/agent/token`, { method: 'DELETE', headers: authHeaders() })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Token bekor qilinmadi')
+}
+
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',

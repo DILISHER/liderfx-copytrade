@@ -396,6 +396,48 @@ function launch(account) {
   return { child, login: account.login, startedAt: Date.now() }
 }
 
+// Masofaviy treyderlar: terminal bu PCda emas — pozitsiyalar serverdan olinadi.
+const remoteTraders = new Map() // id -> { account, positions, balance, currency, ready }
+let pollingRemote = false
+let lastRemoteLogAt = 0
+
+async function pollRemoteTraders() {
+  if (pollingRemote || !remoteTraders.size) return
+  pollingRemote = true
+  try {
+    const ids = [...remoteTraders.keys()].join(',')
+    const data = await api(`/api/agent/trader-positions?ids=${encodeURIComponent(ids)}`)
+    const traders = Array.isArray(data.traders) ? data.traders : []
+    const seen = new Set()
+    for (const t of traders) {
+      seen.add(t.id)
+      const entry = remoteTraders.get(t.id)
+      if (!entry) continue
+      entry.positions = Array.isArray(t.positions) ? t.positions : []
+      if (t.balance != null) entry.balance = Number(t.balance)
+      if (t.currency) entry.currency = t.currency
+      // Stale treyder: eski/bo'sh ma'lumot bilan nusxani buzmaymiz — shu siklda o'tkazamiz.
+      entry.ready = !t.stale
+      entry.stale = Boolean(t.stale)
+    }
+    for (const [id, entry] of remoteTraders) {
+      if (!seen.has(id)) entry.ready = false
+    }
+    if (Date.now() - lastRemoteLogAt > 60000) {
+      lastRemoteLogAt = Date.now()
+      const ready = [...remoteTraders.values()].filter((e) => e.ready).length
+      log(`  masofaviy treyderlar: ${remoteTraders.size} ta, tayyor ${ready} ta`)
+    }
+  } catch (error) {
+    if (Date.now() - lastRemoteLogAt > 60000) {
+      lastRemoteLogAt = Date.now()
+      log('  treyder pozitsiyalari olinmadi:', error.message)
+    }
+  } finally {
+    pollingRemote = false
+  }
+}
+
 async function sync() {
   const data = await api('/api/agent/accounts')
   const accounts = Array.isArray(data.accounts) ? data.accounts : []
@@ -417,8 +459,30 @@ async function sync() {
     }
   }
 
+  // Parolsiz (masofaviy treyder) hisoblar: terminal ochilmaydi, serverdan pozitsiya olinadi.
+  const localAccounts = []
+  const seenRemote = new Set()
+  for (const account of accounts) {
+    if (account.positionsOnly) {
+      seenRemote.add(account.id)
+      const prev = remoteTraders.get(account.id)
+      remoteTraders.set(account.id, {
+        account,
+        positions: prev?.positions || [],
+        balance: prev?.balance ?? (account.balance != null ? Number(account.balance) : 0),
+        currency: account.currency || prev?.currency || '',
+        ready: prev?.ready || false,
+      })
+    } else {
+      localAccounts.push(account)
+    }
+  }
+  for (const id of [...remoteTraders.keys()]) {
+    if (!seenRemote.has(id)) remoteTraders.delete(id)
+  }
+
   const seen = new Set()
-  for (const [index, account] of accounts.entries()) {
+  for (const [index, account] of localAccounts.entries()) {
     seen.add(account.id)
     if (!account.password) {
       log(`  ${account.login}: parol ochilmadi, o‘tkazib yuborildi`)
@@ -920,7 +984,9 @@ function copyTick() {
     return
   }
   const accounts = [...workers.values()].filter((state) => state.ready)
-  const traders = accounts.filter((state) => state.account.role === 'trader')
+  const localTraders = accounts.filter((state) => state.account.role === 'trader')
+  const remoteReady = [...remoteTraders.values()].filter((state) => state.ready)
+  const traders = [...localTraders, ...remoteReady]
   const copiers = accounts.filter((state) => state.account.role === 'copier')
   if (!traders.length || !copiers.length) {
     if (Date.now() - lastCopyWarn > 60000) {
@@ -1028,7 +1094,7 @@ function copyTick() {
 
 async function main() {
   if (!TOKEN) {
-    console.error('MT5_AGENT_TOKEN yo‘q. Render env dagi token bilan bir xil bo‘lishi kerak.')
+    console.error('MT5_AGENT_TOKEN yo‘q. Ilovadagi «Agent tokeni» bo‘limidan token oling yoki master token qo‘ying.')
     console.error(`Env fayli: ${envFile}`)
     process.exit(1)
   }
@@ -1082,6 +1148,8 @@ async function main() {
   if (typeof copyTimer.unref === 'function') copyTimer.unref()
   const commandTimer = setInterval(() => { void pollCommands() }, 1500)
   if (typeof commandTimer.unref === 'function') commandTimer.unref()
+  const remoteTimer = setInterval(() => { void pollRemoteTraders() }, 1000)
+  if (typeof remoteTimer.unref === 'function') remoteTimer.unref()
 
   do {
     try {

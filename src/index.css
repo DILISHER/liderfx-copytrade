@@ -555,3 +555,9 @@ input, select, textarea { border-radius: 12px; }
 .live-warning p { margin: 4px 0 8px; color: var(--muted); }
 .live-confirm { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
 .account-live { color: #ff5252; font-weight: 800; }
+
+.agent-token-panel { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.agent-token-box { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; background: var(--muted); border-radius: 10px; padding: 10px; }
+.agent-token-box code { word-break: break-all; font-size: 12px; }
+.agent-token-box small { color: var(--muted-foreground); }
+.agent-token-actions { display: flex; gap: 8px; flex-wrap: wrap; }
