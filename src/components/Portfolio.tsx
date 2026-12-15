@@ -4,7 +4,7 @@ import { Sparkline } from './Sparkline'
 import { CopySettings } from './CopySettings'
 import { Mt5AccountLink } from './Mt5AccountLink'
 import { LiveChart } from './LiveChart'
-import { getBackendSession, getMt5Command, listMt5Accounts, sendMt5Command, type Mt5Account } from '../backend'
+import { getBackendSession, getMt5Command, listMt5Accounts, sendMt5Command, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
 import { useT } from '../i18n'
 import { money, pct } from '../utils/format'
 import type { Basket, Copy, Squad, SquadJoin, Trader } from '../types'
@@ -53,6 +53,33 @@ export function Portfolio({
   const [confirmCmd, setConfirmCmd] = useState<{ accountId: string; type: 'close_all' | 'breakeven' } | null>(null)
   const [cmdFeedback, setCmdFeedback] = useState<Record<string, string>>({})
   const [cmdBusy, setCmdBusy] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [accountBusy, setAccountBusy] = useState(false)
+
+  const removeAccount = async (id: string) => {
+    setAccountBusy(true)
+    try {
+      await unlinkMt5Account(id)
+      setConfirmDelete(null)
+      setReloadKey((value) => value + 1)
+    } catch {
+      setConfirmDelete(null)
+    } finally {
+      setAccountBusy(false)
+    }
+  }
+
+  const toggleRole = async (account: Mt5Account) => {
+    setAccountBusy(true)
+    try {
+      await setMt5AccountRole(account.id, account.role === 'trader' ? 'copier' : 'trader')
+      setReloadKey((value) => value + 1)
+    } catch {
+      // Holat keyingi yangilanishda ko'rinadi.
+    } finally {
+      setAccountBusy(false)
+    }
+  }
 
   // SAVE / XAVFSIZ: buyruq serverga ketadi, agent bajaradi (1-2 soniya), holat shu yerda yangilanadi.
   const runCommand = async (account: Mt5Account, type: 'close_all' | 'breakeven') => {
@@ -187,6 +214,20 @@ export function Portfolio({
               <div className="portfolio-account-meta">
                 <small>{account.loginMasked} · {account.server}</small>
                 <small>{accountBalance(account)}</small>
+              </div>
+              <div className="portfolio-account-actions">
+                <button className="cmd-btn" type="button" disabled={accountBusy} onClick={() => void toggleRole(account)}>
+                  {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
+                </button>
+                {confirmDelete === account.id ? (
+                  <>
+                    <span>O‘chirilsinmi?</span>
+                    <button className="cmd-btn cmd-save" type="button" disabled={accountBusy} onClick={() => void removeAccount(account.id)}>Ha, o‘chirish</button>
+                    <button className="cmd-btn" type="button" onClick={() => setConfirmDelete(null)}>Yo‘q</button>
+                  </>
+                ) : (
+                  <button className="cmd-btn" type="button" onClick={() => setConfirmDelete(account.id)}>O‘chirish</button>
+                )}
               </div>
               {account.statusMessage && <small className="portfolio-account-status">{account.statusMessage}</small>}
               {(account.positions?.length ?? 0) > 0 && (

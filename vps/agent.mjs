@@ -340,6 +340,23 @@ function explainTerminal(dataDir) {
   } catch { return '' }
 }
 
+// MT5 ni /config bilan ishga tushiramiz: Login/Password/Server configdan olinadi,
+// terminal oynasida login dialogi chiqmaydi (kalitlar bilan ochishdagidan ishonchli).
+function writeLoginConfig(dataDir, account) {
+  const file = path.join(dataDir, 'config', 'lfx-login.ini')
+  const lines = [
+    '[Common]',
+    `Login=${account.login}`,
+    `Password=${account.password || ''}`,
+    `Server=${account.server}`,
+    '',
+  ]
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const body = Buffer.from(lines.join('\r\n'), 'utf16le')
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), body]))
+  return file
+}
+
 function prepareTerminal(account) {
   // Har bir hisob uchun alohida nusxa: MT5 /portable rejimida ma'lumotni
   // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
@@ -362,20 +379,22 @@ function prepareTerminal(account) {
   }
   seedServers(target)
   prepareCommonIni(target)
+  // Nusxaga manba terminalning hisoblar ro'yxati ko'chib o'tmasin:
+  // bo'lmasa MT5 boshqa (egasi) hisob bilan ulanib, login dialogi ochishi mumkin.
+  try { fs.rmSync(path.join(target, 'config', 'accounts.dat'), { force: true }) } catch {}
   return terminalExe(target)
 }
 
 function launch(account) {
   const exe = DRY ? terminalExe(path.join(TERMINALS_DIR, account.id)) : prepareTerminal(account)
+  const configFile = writeLoginConfig(path.dirname(exe), account)
   const argv = [
     '/portable',
-    `/login:${account.login}`,
-    `/password:${account.password}`,
-    `/server:${account.server}`,
+    `/config:${configFile}`,
   ]
 
   if (DRY) {
-    log(`  (dry-run) ishga tushirilardi: ${exe} /portable /login:${account.login} /server:${account.server}`)
+    log(`  (dry-run) ishga tushirilardi: ${exe} /portable /config:lfx-login.ini login:${account.login} server:${account.server}`)
     return { child: null, login: account.login, startedAt: Date.now() }
   }
 
@@ -675,10 +694,9 @@ function runPythonAccountCheck(account, terminalPath, portable = '1') {
 function launchDirect(account) {
   if (!TERMINAL) throw new Error('MT5_TERMINAL ko‘rsatilmagan')
   prepareCommonIni(installedDataDir())
+  const configFile = writeLoginConfig(installedDataDir(), account)
   const child = spawn(TERMINAL, [
-    `/login:${account.login}`,
-    `/password:${account.password}`,
-    `/server:${account.server}`,
+    `/config:${configFile}`,
   ], {
     cwd: path.dirname(TERMINAL),
     detached: false,
