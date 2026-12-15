@@ -385,20 +385,58 @@ function freeBytes(dir) {
   } catch { return Infinity }
 }
 
-// Terminalni yengil nusxalaymiz: Bases tarixi/loglar ko'chirilmaydi (MT5 o'zi qayta yuklab oladi).
-function copyTerminalTree(sourceDir, target) {
-  const walk = (src, dst, segments) => {
-    fs.mkdirSync(dst, { recursive: true })
-    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-      if (isSkippedEntry(segments, entry.name)) continue
-      const srcPath = path.join(src, entry.name)
-      const dstPath = path.join(dst, entry.name)
-      if (entry.isDirectory()) walk(srcPath, dstPath, [...segments, entry.name])
-      else { try { fs.copyFileSync(srcPath, dstPath) } catch {} }
-    }
+// Terminalni yengil nusxalaymiz: binar fayllar manbaga hardlink, katta papkalar junction.
+// Har hisobga faqat o'z config/ va Bases/ (kesh) qoladi — ≈100-200 MB, 1.2 GB emas.
+function linkOrCopy(srcPath, dstPath, isDir) {
+  try {
+    if (isDir) fs.symlinkSync(srcPath, dstPath, 'junction')
+    else fs.linkSync(srcPath, dstPath)
+  } catch {
+    try { isDir ? fs.cpSync(srcPath, dstPath, { recursive: true }) : fs.copyFileSync(srcPath, dstPath) } catch {}
   }
-  walk(sourceDir, target, [])
-  for (const extra of ['Bases/Default/History', 'Bases/Default/Alerts']) {
+}
+
+function copyTerminalTree(sourceDir, target) {
+  fs.mkdirSync(target, { recursive: true })
+  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+    const name = entry.name
+    const lower = name.toLowerCase()
+    const srcPath = path.join(sourceDir, name)
+    const dstPath = path.join(target, name)
+    if (lower === 'bases' || lower === 'logs' || lower === 'temp' || lower === 'tester') {
+      fs.mkdirSync(dstPath, { recursive: true })
+      continue
+    }
+    if (lower === 'config' && entry.isDirectory()) {
+      // Config har hisobda alohida (login/servers.dat shu yerda).
+      const walk = (src, dst) => {
+        fs.mkdirSync(dst, { recursive: true })
+        for (const child of fs.readdirSync(src, { withFileTypes: true })) {
+          if (child.name.toLowerCase() === 'accounts.dat') continue
+          const childSrc = path.join(src, child.name)
+          const childDst = path.join(dst, child.name)
+          if (child.isDirectory()) walk(childSrc, childDst)
+          else { try { fs.copyFileSync(childSrc, childDst) } catch {} }
+        }
+      }
+      walk(srcPath, dstPath)
+      continue
+    }
+    if (lower === 'mql5' && entry.isDirectory()) {
+      // MQL5: kodlar junction, yoziladigan Logs/Files har hisobda alohida.
+      fs.mkdirSync(dstPath, { recursive: true })
+      for (const child of fs.readdirSync(srcPath, { withFileTypes: true })) {
+        const childLower = child.name.toLowerCase()
+        const childSrc = path.join(srcPath, child.name)
+        const childDst = path.join(dstPath, child.name)
+        if (childLower === 'logs' || childLower === 'files') { fs.mkdirSync(childDst, { recursive: true }); continue }
+        linkOrCopy(childSrc, childDst, child.isDirectory())
+      }
+      continue
+    }
+    linkOrCopy(srcPath, dstPath, entry.isDirectory())
+  }
+  for (const extra of ['Bases/Default/History', 'Bases/Default/Alerts', 'MQL5/Logs', 'MQL5/Files']) {
     fs.mkdirSync(path.join(target, extra), { recursive: true })
   }
 }
@@ -438,7 +476,7 @@ function prepareTerminal(account) {
   fs.mkdirSync(path.dirname(target), { recursive: true })
   // Yarim qolgan nusxa (exe yo'q) — tozalab, yangidan boshlaymiz.
   if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true })
-  const needed = dirSizeSkipping(sourceDir)
+  const needed = dirSizeSkipping(path.join(sourceDir, 'config')) + 50 * 1048576
   const free = freeBytes(path.dirname(target))
   if (free < needed) {
     throw new Error(`Kompyuter diskida joy yetmayapti: nusxa uchun +${Math.round(needed / 1048576)} MB kerak, bo'sh joy ${Math.round(free / 1048576)} MB. Keraksiz fayllarni tozalang.`)
