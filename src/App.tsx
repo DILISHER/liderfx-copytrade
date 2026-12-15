@@ -375,7 +375,7 @@ export default function App() {
                 onStopBasket={stopBasket}
                 onLeaveSquad={leaveSquad}
                 onTopUp={() => { setBalance((b) => b + 1000); haptic('success') }}
-                onOpenSettings={() => { changeTab('menu'); setTimeout(() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400) }}
+                onOpenSettings={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               />
             )}
             {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
