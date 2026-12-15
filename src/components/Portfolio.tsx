@@ -2,7 +2,6 @@ import { Fragment, useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { CopySettings } from './CopySettings'
-import { Mt5AccountLink } from './Mt5AccountLink'
 import { LiveChart } from './LiveChart'
 import { getBackendSession, getMt5Command, listMt5Accounts, sendMt5Command, type Mt5Account } from '../backend'
 import { useT } from '../i18n'
@@ -21,6 +20,7 @@ interface Props {
   onStopBasket: (b: Basket) => void
   onLeaveSquad: (s: Squad) => void
   onTopUp: () => void
+  onOpenSettings: () => void
 }
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
@@ -43,7 +43,7 @@ function accountBalance(account: Mt5Account) {
 }
 
 export function Portfolio({
-  copies, traders, baskets, squads, joins, balance, onOpenTrader, onStop, onStopBasket, onLeaveSquad, onTopUp,
+  copies, traders, baskets, squads, joins, balance, onOpenTrader, onStop, onStopBasket, onLeaveSquad, onTopUp, onOpenSettings,
 }: Props) {
   const tr = useT()
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
@@ -139,9 +139,6 @@ export function Portfolio({
         </div>
       </header>
 
-      <div id="mt5-account-link">
-        <Mt5AccountLink formOnly />
-      </div>
 
       {hasRealAccounts ? (
         <>
@@ -173,7 +170,7 @@ export function Portfolio({
 
           <div className="section-title-row">
             <h3>MT5 hisoblar ({accounts.length})</h3>
-            <button className="link-btn" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Boshqarish</button>
+            <button className="link-btn" type="button" onClick={onOpenSettings}>Boshqarish</button>
           </div>
 
           {accounts.map((account) => (
@@ -319,8 +316,8 @@ export function Portfolio({
           <div className="portfolio-empty">
             <div className="empty-icon"><Icon name="copy" size={26} /></div>
             <strong>MT5 hisob hali ulanmagan</strong>
-            <p>Follower kartasi va hajm sozlamalari shu yerda ko‘rinadi. Hisobni ulash formasi ushbu sahifa tepasida.</p>
-            <button className="btn-outline" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>MT5 hisobni ulash</button>
+            <p>Follower kartasi va hajm sozlamalari shu yerda ko‘rinadi. Hisobni ulash uchun Menyu → MT5 hisobni ulash bo‘limiga o‘ting.</p>
+            <button className="btn-outline" type="button" onClick={onOpenSettings}>MT5 hisobni ulash</button>
           </div>
 
           {basketGroups.length > 0 && (

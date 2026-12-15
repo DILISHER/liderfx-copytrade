@@ -17,7 +17,7 @@ const STATUS_CLASS: Record<Mt5Account['status'], string> = {
   stopped: 'error',
 }
 
-export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}) {
+export function Mt5AccountLink() {
   const [session, setSession] = useState(() => getBackendSession())
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [agentConfigured, setAgentConfigured] = useState(false)
@@ -240,7 +240,7 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
           {error && <p className="mt5-error">{error}</p>}
           {done && <p className="mt5-ok">{done}</p>}
 
-          {!formOnly && (loading ? (
+          {loading ? (
             <p className="settings-note">Yuklanmoqda...</p>
           ) : accounts.length === 0 ? (
             <p className="settings-note">Hali hisob ulanmagan.</p>
@@ -288,7 +288,7 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
                 <p className="mt5-note">Hozircha faqat treyder bor. Nusxa ochish uchun Follower hisobini ham ulang.</p>
               )}
             </div>
-          ))}
+          )}
 
           <div className="agent-token-panel">
             <strong>💻 Kompyuter agenti (token) — ixtiyoriy</strong>

@@ -128,7 +128,7 @@ const sqliteSchema = `
 
 const postgresSchema = `
   CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
+    id BIGINT PRIMARY KEY,
     username TEXT,
     first_name TEXT,
     last_name TEXT,
@@ -140,7 +140,7 @@ const postgresSchema = `
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS app_state (
-    user_id INTEGER NOT NULL,
+    user_id BIGINT NOT NULL,
     key TEXT NOT NULL,
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -149,7 +149,7 @@ const postgresSchema = `
   );
   CREATE TABLE IF NOT EXISTS mt5_accounts (
     id TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
+    user_id BIGINT NOT NULL,
     role TEXT NOT NULL,
     login TEXT NOT NULL,
     server TEXT NOT NULL,
@@ -180,7 +180,7 @@ const postgresSchema = `
   CREATE TABLE IF NOT EXISTS trade_trackers (
     account_id TEXT NOT NULL,
     ticket INTEGER NOT NULL,
-    user_id INTEGER,
+    user_id BIGINT,
     role TEXT,
     symbol TEXT,
     type INTEGER,
@@ -203,7 +203,7 @@ const postgresSchema = `
   CREATE TABLE IF NOT EXISTS mt5_commands (
     id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL,
-    user_id INTEGER NOT NULL,
+    user_id BIGINT NOT NULL,
     type TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     result_message TEXT,
@@ -286,6 +286,28 @@ async function ensureUserColumns() {
   }
 }
 await ensureUserColumns()
+
+// Telegram IDlari 2^31 dan katta bo'lishi mumkin (masalan 5524653337) — INTEGER sig'dirmaydi.
+async function ensureBigIntUserIds() {
+  if (!pgPool) return
+  const statements = [
+    'ALTER TABLE app_state DROP CONSTRAINT IF EXISTS app_state_user_id_fkey',
+    'ALTER TABLE app_state ALTER COLUMN user_id TYPE BIGINT',
+    'ALTER TABLE users ALTER COLUMN id TYPE BIGINT',
+    'ALTER TABLE mt5_accounts ALTER COLUMN user_id TYPE BIGINT',
+    'ALTER TABLE mt5_commands ALTER COLUMN user_id TYPE BIGINT',
+    'ALTER TABLE trade_trackers ALTER COLUMN user_id TYPE BIGINT',
+    `DO $$ BEGIN
+       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'app_state_user_id_fkey') THEN
+         ALTER TABLE app_state ADD CONSTRAINT app_state_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+       END IF;
+     END $$`,
+  ]
+  for (const sql of statements) {
+    try { await pgPool.query(sql) } catch (error) { console.error('bigint migratsiya ogohlantirish:', error.message) }
+  }
+}
+await ensureBigIntUserIds()
 
 const upsertUserSql = `
   INSERT INTO users (id, username, first_name, last_name, photo_url, language_code, updated_at)
@@ -799,7 +821,7 @@ async function listPendingCommands(limit = 20, userId = null) {
       `SELECT c.id, c.account_id, c.type, a.role, a.login FROM mt5_commands c
        JOIN mt5_accounts a ON a.id = c.account_id
        WHERE (c.status = 'pending' OR (c.status = 'processing' AND c.claimed_at < $1))
-         AND ($3::int IS NULL OR c.user_id = $3)
+         AND ($3::bigint IS NULL OR c.user_id = $3)
        ORDER BY c.created_at ASC LIMIT $2`,
       [staleBefore, limit, userId == null ? null : Number(userId)],
     )).rows
@@ -1406,7 +1428,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   }
 }
 
-const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261215port1'
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261215bigid1'
 let botOffset = 0
 let botPollFailLogAt = 0
 
