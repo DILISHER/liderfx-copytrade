@@ -683,7 +683,7 @@ async function getCommandForUser(id, userId) {
 
 async function listPendingCommands(limit = 20) {
   const now = new Date().toISOString()
-  const staleBefore = new Date(Date.now() - 60000).toISOString()
+  const staleBefore = new Date(Date.now() - 30000).toISOString()
   let rows
   if (pgPool) {
     rows = (await pgPool.query(
@@ -1065,10 +1065,10 @@ async function sendTradeWidget(account, pos, candles) {
 async function notifyClosedTrade(account, info, candlesMap) {
   if (!account) return
   const key = trackerKey(account.id, info.ticket)
-  if (Date.now() - (notifiedCloses.get(key) || 0) < 600000) return
+  if (Date.now() - (notifiedCloses.get(key) || 0) < 3600000) return
   notifiedCloses.set(key, Date.now())
   const dbNotifiedAt = await getClosedNotifiedAt(account.id, info.ticket)
-  if (dbNotifiedAt && Date.now() - dbNotifiedAt < 600000) return
+  if (dbNotifiedAt && Date.now() - dbNotifiedAt < 3600000) return
   await markClosedNotified(account.id, info.ticket, Date.now())
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
@@ -1270,6 +1270,12 @@ async function handleBotCallback(query) {
   const type = commandTypeForAction(parsed.action)
   if (type === 'breakeven' && account.role !== 'trader') {
     return answerCallback(query.id, 'XAVFSIZ faqat treyder uchun', true)
+  }
+  const posMap = await getPositionsMap([account.id])
+  const prow = posMap.get(account.id)
+  const openCount = prow ? parsePositionsJson(prow.positions).length : 0
+  if (!openCount) {
+    return answerCallback(query.id, '⚠️ Bitim allaqachon yopilgan', true)
   }
   await createCommand(account.id, userId, type)
   return answerCallback(query.id, type === 'close_all' ? '✅ Yopish buyrug’i yuborildi' : '✅ XAVFSIZ buyrug’i yuborildi')
@@ -1652,6 +1658,13 @@ const server = http.createServer(async (req, res) => {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
         for (const pos of fresh) trackOpen(accountBasic, pos)
         for (const pos of positions) {
+          if (!tradeTrackers.has(trackerKey(agentPositionsMatch[1], pos.ticket))) {
+            // O'tgan pozitsiya qiymatlaridan tiklaymiz: shunda joriy postdagi o'zgarish ham aniqlanadi.
+            const prevPos = previousRow
+              ? parsePositionsJson(previousRow.positions).find((item) => Number(item.ticket) === Number(pos.ticket))
+              : null
+            trackOpen(accountBasic, prevPos || pos)
+          }
           const upd = trackUpdate(agentPositionsMatch[1], pos)
           if (upd.crossed) {
             const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
@@ -1708,6 +1721,14 @@ const server = http.createServer(async (req, res) => {
       if (!['done', 'failed'].includes(status)) return send(res, 400, { ok: false, error: 'status yaroqsiz' })
       const updated = await setCommandResult(agentCommandResultMatch[1], status, typeof body.message === 'string' ? body.message.slice(0, 300) : null)
       if (!updated) return send(res, 404, { ok: false, error: 'Buyruq topilmadi' })
+      if (status === 'done' && typeof body.message === 'string' && body.message.includes('ko‘tarilmadi')) {
+        const cmdRow = pgPool
+          ? (await pgPool.query('SELECT type, user_id FROM mt5_commands WHERE id = $1', [agentCommandResultMatch[1]])).rows[0]
+          : db.prepare('SELECT type, user_id FROM mt5_commands WHERE id = ?').get(agentCommandResultMatch[1])
+        if (cmdRow?.type === 'breakeven' && cmdRow.user_id) {
+          await sendTelegramMessage(cmdRow.user_id, `🛡️ XAVFSIZ: ${body.message}`).catch(() => {})
+        }
+      }
       return send(res, 200, { ok: true })
     }
 
@@ -1748,6 +1769,12 @@ const server = http.createServer(async (req, res) => {
       const account = await findAccountForUser(String(body.accountId ?? ''), userId)
       if (!account) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       if (type === 'breakeven' && account.role !== 'trader') return send(res, 400, { ok: false, error: 'XAVFSIZ faqat treyder hisobida ishlaydi' })
+      if (type === 'close_all' || type === 'breakeven') {
+        const posMap = await getPositionsMap([account.id])
+        const prow = posMap.get(account.id)
+        const openCount = prow ? parsePositionsJson(prow.positions).length : 0
+        if (!openCount) return send(res, 400, { ok: false, error: 'Ochiq bitim yo‘q' })
+      }
       const command = await createCommand(account.id, userId, type)
       return send(res, 201, { ok: true, command })
     }
