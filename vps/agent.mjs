@@ -44,7 +44,6 @@ const KEEP_ALIVE = process.env.LIDERFX_KEEP_ALIVE !== '0'
 const SINGLE = process.env.MT5_SINGLE === '1'
 const COPY_ENABLED = process.env.MT5_COPY_ENABLED !== '0'
 const COPY_DRY = process.env.MT5_COPY_DRYRUN === '1'
-const ALLOW_LIVE = process.env.MT5_ALLOW_LIVE === '1'
 const PAUSE_FILE = path.join(path.dirname(envFile), 'PAUSE')
 const BLOCKED_FILE = path.join(path.dirname(envFile), 'blocked-copies.json')
 const blockedCopies = new Map() // "copierAccountId:traderTicket" -> ts (follower o'zi yopgan nusxalar qayta ochilmasin)
@@ -575,7 +574,7 @@ async function sync() {
   const accounts = Array.isArray(data.accounts) ? data.accounts : []
   log(`backend: ${accounts.length} ta hisob`)
   const liveCount = accounts.filter((a) => a.accountType !== 'demo').length
-  if (liveCount) log(`  ⚠️ ${liveCount} ta LIVE hisob bor. MT5_ALLOW_LIVE=${ALLOW_LIVE ? '1 (yoqilgan)' : '0 — live nusxa o‘chirilgan'}`)
+  if (liveCount) log(`  ⚠️ ${liveCount} ta live/prop hisob bor — ular ham nusxalanadi (demo sinov rejimi)`)
 
   // Rol yoki hisob turi telefonda o'zgargan bo'lsa, copy engine darhol ko'rsin.
   for (const account of accounts) {
@@ -1055,10 +1054,6 @@ async function executeCommand(command) {
     log(`  buyruq ${command.type} (${command.login || command.accountId}): terminal tayyor emas, keyinroq bajariladi`)
     return
   }
-  if (command.type === 'breakeven' && state.account.accountType !== 'demo' && !ALLOW_LIVE) {
-    await finishCommand(command, 'failed', 'Live hisobda XAVFSIZ uchun agentda MT5_ALLOW_LIVE=1 kerak')
-    return
-  }
   try {
     const positions = commandPositions(state, command)
     if (!positions.length) {
@@ -1129,12 +1124,7 @@ function copyTick() {
   }
 
   for (const trader of traders) {
-    if (trader.account.accountType !== 'demo' && !ALLOW_LIVE) {
-      log('Live hisob: MT5_ALLOW_LIVE=1 bo‘lmaguncha ko‘chirilmaydi')
-      continue
-    }
     for (const copier of copiers) {
-      if (copier.account.accountType !== 'demo' && !ALLOW_LIVE) continue
       if (!followsTrader(copier.account, trader.account.id)) continue
       // Follower nusxani o'zi yopgani: bot uni qayta ochmaydi (treyder ochiq turgan bo'lsa ham).
       const prevCopy = copier.prevCopyTickets || new Map()

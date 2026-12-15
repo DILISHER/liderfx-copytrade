@@ -69,7 +69,7 @@ ulanadi va treyder pozitsiyalarini followerda takrorlaydi:
   - lot = treyder loti x (follower balansi / treyder balansi), 0.01-5
   - SL/TP o'zgarishi ham ko'chadi
   - treyder yopsa - follower ham yopadi
-  - faqat demo hisob (live uchun MT5_ALLOW_LIVE=1 kerak)
+  - demo/live/prop — har qanday hisob turi nusxalanadi (sinov demo hisoblarda)
   - to'xtatish: %LOCALAPPDATA%\LiderFX\PAUSE faylini yarating
 
 Boshqa fayllar
