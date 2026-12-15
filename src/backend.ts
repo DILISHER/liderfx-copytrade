@@ -138,7 +138,7 @@ export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agent
   return { accounts: data.accounts ?? [], agentConfigured: Boolean(data.agentConfigured) }
 }
 
-export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop' }): Promise<Mt5Account> {
+export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop'; confirmLive?: boolean }): Promise<Mt5Account> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, {
     method: 'POST',
     headers: authHeaders(),

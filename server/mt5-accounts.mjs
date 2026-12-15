@@ -49,6 +49,7 @@ export function validateAccountInput(body = {}) {
   if (password.length < 4 || password.length > 128) return { ok: false, error: 'Parol 4-128 belgi bo‘lishi kerak' }
   if (!['trader', 'copier'].includes(role)) return { ok: false, error: 'Rol: trader yoki copier' }
   if (!['demo', 'live', 'prop'].includes(accountType)) return { ok: false, error: 'Account turi: demo, live yoki prop' }
+  if (accountType !== 'demo' && body.confirmLive !== true) return { ok: false, error: 'Real pul hisobi uchun tasdiq kerak' }
 
   return { ok: true, value: { login, server, password, role, accountType } }
 }

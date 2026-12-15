@@ -400,6 +400,8 @@ async function sync() {
   const data = await api('/api/agent/accounts')
   const accounts = Array.isArray(data.accounts) ? data.accounts : []
   log(`backend: ${accounts.length} ta hisob`)
+  const liveCount = accounts.filter((a) => a.accountType !== 'demo').length
+  if (liveCount) log(`  ⚠️ ${liveCount} ta LIVE hisob bor. MT5_ALLOW_LIVE=${ALLOW_LIVE ? '1 (yoqilgan)' : '0 — live nusxa o‘chirilgan'}`)
 
   // Rol yoki hisob turi telefonda o'zgargan bo'lsa, copy engine darhol ko'rsin.
   for (const account of accounts) {
@@ -856,6 +858,10 @@ async function executeCommand(command) {
   if (!state?.ready) {
     // Terminal tayyor emas: natija yozmaymiz — 60 soniyadan keyin qayta olinadi.
     log(`  buyruq ${command.type} (${command.login || command.accountId}): terminal tayyor emas, keyinroq bajariladi`)
+    return
+  }
+  if (command.type === 'breakeven' && state.account.accountType !== 'demo' && !ALLOW_LIVE) {
+    await finishCommand(command, 'failed', 'Live hisobda XAVFSIZ uchun agentda MT5_ALLOW_LIVE=1 kerak')
     return
   }
   try {

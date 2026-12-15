@@ -32,6 +32,7 @@ export function Mt5AccountLink() {
     role: '' as '' | 'trader' | 'copier',
     accountType: 'demo' as 'demo' | 'live' | 'prop',
   })
+  const [confirmLive, setConfirmLive] = useState(false)
 
   const refresh = async () => {
     if (!getBackendSession()) { setLoading(false); return }
@@ -63,9 +64,10 @@ export function Mt5AccountLink() {
     if (!/^\d{4,12}$/.test(form.login.trim())) { setError('Login 4-12 xonali raqam bo‘lishi kerak'); return }
     if (form.server.trim().length < 2) { setError('Server nomini yozing (masalan Broker-Demo)'); return }
     if (form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
+    if (form.accountType !== 'demo' && !confirmLive) { setError('Real pul hisobi uchun tasdiqni belgilang'); return }
     setBusy(true)
     try {
-      await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim() })
+      await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim(), confirmLive: form.accountType !== 'demo' ? confirmLive : undefined })
       setForm({ ...form, password: '' })
       setDone('Hisob yuborildi. Parol shifrlandi va boshqa ko‘rsatilmaydi.')
       await refresh()
@@ -125,7 +127,7 @@ export function Mt5AccountLink() {
               </select>
             </label>
             <label>Account turi
-              <select value={form.accountType} onChange={(e) => setForm({ ...form, accountType: e.target.value as 'demo' | 'live' | 'prop' })}>
+              <select value={form.accountType} onChange={(e) => { setForm({ ...form, accountType: e.target.value as 'demo' | 'live' | 'prop' }); setConfirmLive(false) }}>
                 <option value="demo">Demo</option>
                 <option value="live">Live</option>
                 <option value="prop">Prop</option>
@@ -142,7 +144,18 @@ export function Mt5AccountLink() {
             </label>
           </div>
 
-          <button className="btn-outline" type="button" disabled={busy} onClick={submit}>
+          {form.accountType !== 'demo' && (
+            <div className="live-warning">
+              <strong>⚠️ Real pul hisobi!</strong>
+              <p>Bu hisobda haqiqiy pul bilan savdo bo‘ladi. Faqat o‘z hisobingizni ulang va riskni tushuning.</p>
+              <label className="live-confirm">
+                <input type="checkbox" checked={confirmLive} onChange={(e) => setConfirmLive(e.target.checked)} />
+                <span>Real pul bilan savdo riskini tushunaman</span>
+              </label>
+            </div>
+          )}
+
+          <button className="btn-outline" type="button" disabled={busy || (form.accountType !== 'demo' && !confirmLive)} onClick={submit}>
             <Icon name={busy ? 'layers' : 'plus'} size={15} /> {busy ? 'Yuborilmoqda...' : 'Hisobni ulash'}
           </button>
 
@@ -160,7 +173,7 @@ export function Mt5AccountLink() {
                   <div className="mt5-account">
                     <div>
                       <div className="mt5-account-title">
-                        {account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType.toUpperCase()}
+                        {account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType !== 'demo' ? <span className="account-live">{account.accountType.toUpperCase()}</span> : account.accountType.toUpperCase()}
                         <span className={`mt5-status ${STATUS_CLASS[account.status]}`}>{STATUS_LABEL[account.status]}</span>
                       </div>
                       <small>{account.loginMasked} · {account.server}</small>

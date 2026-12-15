@@ -63,3 +63,11 @@ test('follow ro‘yxati validatsiyasi', () => {
   assert.equal(validateFollowList(['short']).ok, false)
   assert.equal(validateFollowList(Array.from({ length: 21 }, (_, i) => `id-${i}-12345678`)).ok, false)
 })
+
+test('live hisob tasdiq (confirmLive) talab qiladi', () => {
+  const base = { login: '12345678', server: 'Broker-Live', password: 'secret123', role: 'copier', accountType: 'live' }
+  assert.equal(validateAccountInput(base).ok, false)
+  assert.equal(validateAccountInput({ ...base, confirmLive: true }).ok, true)
+  assert.equal(validateAccountInput({ ...base, accountType: 'prop' }).ok, false)
+  assert.equal(validateAccountInput({ ...base, accountType: 'demo', confirmLive: false }).ok, true)
+})

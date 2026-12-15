@@ -550,3 +550,8 @@ input, select, textarea { border-radius: 12px; }
 .copy-follow-row small { margin-left: auto; color: var(--muted); }
 
 .copy-pause-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+.live-warning { margin: 10px 0; border: 1px solid #ff5252; background: rgba(255, 82, 82, 0.08); border-radius: 12px; padding: 10px 12px; font-size: 12px; }
+.live-warning p { margin: 4px 0 8px; color: var(--muted); }
+.live-confirm { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+.account-live { color: #ff5252; font-weight: 800; }

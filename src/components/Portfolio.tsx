@@ -175,7 +175,7 @@ export function Portfolio({
           {accounts.map((account) => (
             <div className="portfolio-account" key={account.id}>
               <div className="portfolio-account-head">
-                <strong>{account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType.toUpperCase()}</strong>
+                <strong>{account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType !== 'demo' ? <span className="account-live">{account.accountType.toUpperCase()}</span> : account.accountType.toUpperCase()}</strong>
                 <span className={`mt5-status ${STATUS_CLASS[account.status]}`}>{STATUS_LABEL[account.status]}</span>
               </div>
               <div className="portfolio-account-meta">
