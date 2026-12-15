@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { setMt5AccountSettings, type Mt5Account } from '../backend'
+import { normalizeBalance, setMt5AccountSettings, type Mt5Account } from '../backend'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
 
@@ -15,19 +15,22 @@ function formatMoney(value: number | null | undefined, currency: string | null |
   return `${rounded} ${currency || ''}`.trim()
 }
 
-function hintFor(mode: LotMode, value: number, balance: number | null, traderBalance: number | null) {
+function hintFor(mode: LotMode, value: number, balance: number | null, traderBalance: number | null, balanceCurrency?: string | null, traderCurrency?: string | null) {
   if (mode === 'fixed') return `Har bir bitimda ${value || 0.01} lot ochiladi.`
   if (mode === 'percent') return `Har bir bitimda treyder lotining ${value || 0}% i ochiladi (100% = teng lot).`
-  if (balance && traderBalance && traderBalance > 0) {
-    const ratio = (balance / traderBalance) * 100
+  const nb = normalizeBalance(balance, balanceCurrency)
+  const ntb = normalizeBalance(traderBalance, traderCurrency)
+  if (Number.isFinite(nb) && Number.isFinite(ntb) && ntb > 0) {
+    const ratio = (nb / ntb) * 100
     return `Hajm treyder lotiga nisbatan ≈ ${ratio.toFixed(1)}% bo‘ladi (balansingiz / treyder balansi).`
   }
   return 'Hajm treyder loti × (sizning balansingiz / treyder balansi) qoidasi bilan hisoblanadi.'
 }
 
-export function CopySettings({ account, traderBalance, onSaved }: {
+export function CopySettings({ account, traderBalance, traderCurrency, onSaved }: {
   account: Mt5Account
   traderBalance?: number | null
+  traderCurrency?: string | null
   onSaved: () => void
 }) {
   const [mode, setMode] = useState<LotMode>(account.lotMode)
@@ -113,12 +116,12 @@ export function CopySettings({ account, traderBalance, onSaved }: {
         </label>
       </div>
 
-      <p className="copy-settings-hint">{hintFor(mode, Number(value), account.balance, traderBalance ?? null)}</p>
+      <p className="copy-settings-hint">{hintFor(mode, Number(value), account.balance, traderBalance ?? null, account.currency, traderCurrency ?? null)}</p>
 
       {mode === 'proportional' && account.balance != null && traderBalance != null && traderBalance > 0 && (
         <p className="copy-settings-risk">
-          Risk nisbati: <strong>{((account.balance / traderBalance) * 100).toFixed(1)}%</strong>
-          {' '}— treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((account.balance / traderBalance) * 100) / 100)} lot tushadi.
+          Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(traderBalance, traderCurrency)) * 100).toFixed(1)}%</strong>
+          {' '}— treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(traderBalance, traderCurrency)) * 100) / 100)} lot tushadi.
         </p>
       )}
 

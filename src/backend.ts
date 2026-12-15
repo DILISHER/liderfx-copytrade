@@ -71,6 +71,23 @@ export async function getReadOnlyMarket(exchange: string, symbol: string): Promi
   return data as ReadOnlyMarket
 }
 
+const CURRENCY_RATES: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, AUD: 0.66, CAD: 0.74, NZD: 0.61, JPY: 0.0066 }
+
+export function currencyFactor(currency: string | null | undefined): number {
+  const c = String(currency || '').toUpperCase().trim()
+  if (!c) return 1
+  if (c === 'USC' || c.endsWith('CENT') || c.endsWith('CENTS')) return 0.01
+  if (c === 'EUC') return 0.0108
+  if (c === 'GBPC') return 0.0127
+  if (Object.prototype.hasOwnProperty.call(CURRENCY_RATES, c)) return CURRENCY_RATES[c]
+  return 1
+}
+
+export function normalizeBalance(balance: number | null | undefined, currency: string | null | undefined): number {
+  const b = Number(balance)
+  return Number.isFinite(b) ? b * currencyFactor(currency) : NaN
+}
+
 export interface Mt5Position {
   ticket: number
   symbol: string

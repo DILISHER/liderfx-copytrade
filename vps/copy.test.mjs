@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC } from './copy.mjs'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance } from './copy.mjs'
 
 test('roundLot: qadam va chegaralar', () => {
   assert.equal(roundLot(0.014), 0.01)
@@ -111,4 +111,21 @@ test('translateStop: bir xil shkalada narx aynan qoladi (siljimasdan)', () => {
   assert.equal(translateStop(2662, 2650.12, 2649.9), 2662)
   // Shkala 10x farq qilsa nisbat saqlanadi
   assert.equal(translateStop(38800, 39000, 3900), 3880)
+})
+
+test('currencyFactor: cent va asosiy valyutalar', () => {
+  assert.equal(currencyFactor('USD'), 1)
+  assert.equal(currencyFactor('USC'), 0.01)
+  assert.equal(currencyFactor('EUR'), 1.08)
+  assert.equal(currencyFactor('EUC'), 0.0108)
+  assert.equal(currencyFactor('JPY'), 0.0066)
+  assert.equal(currencyFactor(null), 1)
+  assert.equal(currencyFactor('XXX'), 1)
+})
+
+test('normalizeBalance: proporsional lot cent hisobda 100x emas, teng chiqadi', () => {
+  assert.equal(normalizeBalance(5000000, 'USC'), 50000)
+  assert.equal(normalizeBalance(10000, 'EUR'), 10800)
+  const lot = copyLot(1.0, normalizeBalance(50000, 'USD'), normalizeBalance(5000000, 'USC'), {})
+  assert.equal(lot, 1)
 })

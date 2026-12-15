@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
-import { planActions, COPY_MAGIC, traderTicketFromComment } from './copy.mjs'
+import { planActions, COPY_MAGIC, traderTicketFromComment, normalizeBalance } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -969,8 +969,8 @@ function copyTick() {
         value: Number(copier.account.lotValue) || 0,
       }
       const actions = planActions(trader.positions, copier.positions, {
-        traderBalance: trader.balance,
-        followerBalance: copier.balance,
+        traderBalance: normalizeBalance(trader.balance, trader.currency),
+        followerBalance: normalizeBalance(copier.balance, copier.currency),
         lot,
         blockedTickets,
       })

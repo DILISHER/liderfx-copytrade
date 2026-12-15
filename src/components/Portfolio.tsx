@@ -270,6 +270,7 @@ export function Portfolio({
                   key={account.id}
                   account={account}
                   traderBalance={traderAccount?.balance ?? null}
+                  traderCurrency={traderAccount?.currency ?? null}
                   onSaved={() => setReloadKey((value) => value + 1)}
                 />
               )}

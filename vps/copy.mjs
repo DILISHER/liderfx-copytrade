@@ -133,3 +133,21 @@ export function planActions(traderPositions, followerPositions, ctx = {}) {
 
   return actions
 }
+
+const CURRENCY_RATES = { USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, AUD: 0.66, CAD: 0.74, NZD: 0.61, JPY: 0.0066 }
+
+// Balansni USD ekvivalentiga keltirish koeffitsienti. Cent hisoblar (USC/EUC/GBPC) 100 ga bo'linadi.
+export function currencyFactor(currency) {
+  const c = String(currency || '').toUpperCase().trim()
+  if (!c) return 1
+  if (c === 'USC' || c.endsWith('CENT') || c.endsWith('CENTS')) return 0.01
+  if (c === 'EUC') return 0.0108
+  if (c === 'GBPC') return 0.0127
+  if (Object.prototype.hasOwnProperty.call(CURRENCY_RATES, c)) return CURRENCY_RATES[c]
+  return 1
+}
+
+export function normalizeBalance(balance, currency) {
+  const b = Number(balance)
+  return Number.isFinite(b) ? b * currencyFactor(currency) : NaN
+}
