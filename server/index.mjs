@@ -74,6 +74,7 @@ const sqliteSchema = `
     balance REAL,
     currency TEXT,
     follow_trader_ids TEXT,
+    paused INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
@@ -158,6 +159,7 @@ const postgresSchema = `
     balance REAL,
     currency TEXT,
     follow_trader_ids TEXT,
+    paused INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (user_id, login, server)
@@ -229,6 +231,7 @@ async function ensureAccountColumns() {
     ['balance', 'REAL'],
     ['currency', 'TEXT'],
     ['follow_trader_ids', 'TEXT'],
+    ['paused', 'INTEGER NOT NULL DEFAULT 0'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -326,7 +329,7 @@ async function putState(userId, key, value) {
   `).run(userId, key, value, now)
 }
 
-const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, created_at, updated_at'
+const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, paused, created_at, updated_at'
 
 function parseIdList(raw) {
   try { const value = JSON.parse(raw || '[]'); return Array.isArray(value) ? value.filter((x) => typeof x === 'string') : [] } catch { return [] }
@@ -353,6 +356,7 @@ function publicAccount(row, posRow = null) {
     balance: liveBalance != null && Number.isFinite(liveBalance) ? liveBalance : (row.balance == null ? null : Number(row.balance)),
     currency: row.currency ?? null,
     followTraderIds: parseIdList(row.follow_trader_ids),
+    paused: Boolean(row.paused),
     // Agent yuboradigan jonli ochiq pozitsiyalar (Portfel kartasi uchun).
     positions: posRow ? parsePositionsJson(posRow.positions) : [],
     equity: posRow?.equity == null ? null : Number(posRow.equity),
@@ -460,6 +464,17 @@ async function setAccountFollowList(userId, id, list) {
   return result.changes > 0
 }
 
+async function setAccountPaused(userId, id, paused) {
+  const now = new Date().toISOString()
+  const value = paused ? 1 : 0
+  if (pgPool) {
+    const result = await pgPool.query('UPDATE mt5_accounts SET paused = $1, updated_at = $2 WHERE id = $3 AND user_id = $4', [value, now, id, userId])
+    return result.rowCount > 0
+  }
+  const result = db.prepare('UPDATE mt5_accounts SET paused = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(value, now, id, userId)
+  return result.changes > 0
+}
+
 async function setMt5AccountRole(userId, id, role) {
   const now = new Date().toISOString()
   if (pgPool) {
@@ -495,6 +510,7 @@ async function listAccountsForAgent() {
       balance: row.balance == null ? null : Number(row.balance),
       currency: row.currency ?? null,
       followTraderIds: parseIdList(row.follow_trader_ids),
+      paused: Boolean(row.paused),
       password,
     }
   })
@@ -1829,7 +1845,8 @@ const server = http.createServer(async (req, res) => {
       const hasRole = Object.prototype.hasOwnProperty.call(body, 'role')
       const hasLot = ['lotMode', 'lotValue', 'maxLot'].some((key) => Object.prototype.hasOwnProperty.call(body, key))
       const hasFollow = Object.prototype.hasOwnProperty.call(body, 'followTraderIds')
-      const hasSettings = hasLot || hasFollow
+      const hasPause = Object.prototype.hasOwnProperty.call(body, 'paused')
+      const hasSettings = hasLot || hasFollow || hasPause
       if (!hasRole && !hasSettings) return send(res, 400, { ok: false, error: 'O‘zgartirish uchun maydon yo‘q' })
       let updated = false
       if (hasRole) {
@@ -1859,6 +1876,14 @@ const server = http.createServer(async (req, res) => {
         const exists = await getAccountSettings(userId, mt5AccountMatch[1])
         if (!exists) return send(res, 404, { ok: false, error: 'Account topilmadi' })
         updated = await setAccountFollowList(userId, mt5AccountMatch[1], checkedFollow.value) || updated
+      }
+      if (hasPause) {
+        if (typeof body.paused !== 'boolean') return send(res, 400, { ok: false, error: 'paused boolean bo‘lishi kerak' })
+        const exists = await getAccountSettings(userId, mt5AccountMatch[1])
+        if (!exists) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        const selfRow = await getAccountById(mt5AccountMatch[1])
+        if (!selfRow || selfRow.role !== 'copier') return send(res, 400, { ok: false, error: 'Pauza faqat follower hisobida ishlaydi' })
+        updated = await setAccountPaused(userId, mt5AccountMatch[1], body.paused) || updated
       }
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       return send(res, 200, { ok: true })

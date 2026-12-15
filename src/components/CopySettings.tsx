@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { normalizeBalance, setMt5AccountSettings, type Mt5Account } from '../backend'
+import { normalizeBalance, setMt5AccountPaused, setMt5AccountSettings, type Mt5Account } from '../backend'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
 
@@ -38,9 +38,28 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const [value, setValue] = useState(String(account.lotValue || (account.lotMode === 'fixed' ? 0.01 : 100)))
   const [maxLot, setMaxLot] = useState(String(account.maxLot || 5))
   const [selectedIds, setSelectedIds] = useState<string[]>(account.followTraderIds ?? [])
+  const [paused, setPaused] = useState(Boolean(account.paused))
+  const [pauseBusy, setPauseBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
+
+  const togglePause = async () => {
+    const next = !paused
+    setPauseBusy(true)
+    setError('')
+    setSaved('')
+    try {
+      await setMt5AccountPaused(account.id, next)
+      setPaused(next)
+      setSaved(next ? 'Pauza yoqildi. Agent 15 soniya ichida qo‘llaydi.' : 'Pauza o‘chirildi. Agent 15 soniya ichida qo‘llaydi.')
+      onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Pauza o‘zgartirilmadi')
+    } finally {
+      setPauseBusy(false)
+    }
+  }
 
   const save = async () => {
     setError('')
@@ -82,6 +101,17 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
         <strong>Nusxa hajmi va risk</strong>
         <span className="copy-settings-balance">Balans: {formatMoney(account.balance, account.currency)}</span>
       </div>
+
+      <label className="copy-pause-row">
+        <input type="checkbox" checked={paused} disabled={pauseBusy} onChange={() => void togglePause()} />
+        <span>⏸ Pauza — nusxalash to'xtatilgan</span>
+      </label>
+      {paused && (
+        <small className="copy-settings-hint">
+          Pauza paytida yangi bitimlar ochilmaydi va mavjud nusxalar o‘zgarmaydi. SAVE tugmasi ishlayveradi.
+          Pauzadan keyin yetishmayotgan nusxalar hozirgi narxda ochiladi.
+        </small>
+      )}
 
       <div className="copy-settings-grid">
         <label>Hajm rejimi

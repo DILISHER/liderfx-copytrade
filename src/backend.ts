@@ -117,6 +117,7 @@ export interface Mt5Account {
   balance: number | null
   currency: string | null
   followTraderIds?: string[]
+  paused?: boolean
   positions?: Mt5Position[]
   equity?: number | null
   profit?: number | null
@@ -204,6 +205,16 @@ export interface Mt5ChartData {
   position: Mt5Position
   candles: number[][]
   updatedAt: string | null
+}
+
+export async function setMt5AccountPaused(id: string, paused: boolean): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ paused }),
+  })
+  const data = await response.json()
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Pauza o‘zgartirilmadi')
 }
 
 export async function getPositionChart(accountId: string, ticket: number): Promise<Mt5ChartData> {

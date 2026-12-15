@@ -963,6 +963,7 @@ function copyTick() {
       const blockedTickets = new Set(
         [...blockedCopies.keys()].filter((k) => k.startsWith(`${copier.account.id}:`)).map((k) => Number(k.split(':').pop())),
       )
+      if (copier.account.paused) continue
       const lot = {
         ...COPY_LOT,
         max: Number(copier.account.maxLot) > 0 ? Number(copier.account.maxLot) : COPY_LOT.max,

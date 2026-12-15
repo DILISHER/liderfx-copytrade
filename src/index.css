@@ -548,3 +548,5 @@ input, select, textarea { border-radius: 12px; }
 .copy-follow-title { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
 .copy-follow-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; cursor: pointer; }
 .copy-follow-row small { margin-left: auto; color: var(--muted); }
+
+.copy-pause-row { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; font-size: 12px; font-weight: 700; cursor: pointer; }
