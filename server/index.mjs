@@ -1286,12 +1286,26 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const sl = Number(info.sl) || tr?.sl || 0
   const tp = Number(info.tp) || tr?.tp || 0
   const tradeSymbol = info.symbol || tr?.symbol || ''
-  // Deal sababi (TP/SL) eng ishonchli; narx tekshiruvi spread/slippagega bag'rikeng (0.2%).
+  // Deal sababi (TP/SL) eng ishonchli. Narx tekshiruvi: qaysi daraja yaqinroq bo'lsa, o'sha.
+  // (SL/TP juda yaqin bo'lganda ikkalasi ham "tegdi" bo'lib, TP birinchi tekshirilsa noto'g'ri chiqardi.)
   const reason = String(info.reason || '').toLowerCase()
   const tpTol = tp > 0 ? tp * 0.002 : 0
   const slTol = sl > 0 ? sl * 0.002 : 0
-  const tpHit = reason.includes('[tp]') || reason.includes('take profit') || (tp > 0 && (side === 'BUY' ? closePrice >= tp - tpTol : closePrice <= tp + tpTol))
-  const slHit = reason.includes('[sl]') || reason.includes('stop loss') || (sl > 0 && (side === 'BUY' ? closePrice <= sl + slTol : closePrice >= sl - slTol))
+  const tpPriceHit = tp > 0 && (side === 'BUY' ? closePrice >= tp - tpTol : closePrice <= tp + tpTol)
+  const slPriceHit = sl > 0 && (side === 'BUY' ? closePrice <= sl + slTol : closePrice >= sl - slTol)
+  let tpHit = reason.includes('[tp]') || reason.includes('take profit')
+  let slHit = reason.includes('[sl]') || reason.includes('stop loss')
+  if (!tpHit && !slHit) {
+    if (tpPriceHit && slPriceHit) {
+      const tpDist = Math.abs(closePrice - tp)
+      const slDist = Math.abs(closePrice - sl)
+      if (slDist <= tpDist) slHit = true
+      else tpHit = true
+    } else {
+      tpHit = tpPriceHit
+      slHit = slPriceHit
+    }
+  }
   const breakevenMoved = Boolean(tr && tr.initialSl !== tr.sl && (side === 'BUY' ? tr.sl >= entry : tr.sl <= entry))
   const saveAt = saveMarks.get(account.id) || 0
   const isSaveClose = saveAt > 0 && closedAt - saveAt >= 0 && closedAt - saveAt < 120000
