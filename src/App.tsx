@@ -66,9 +66,8 @@ export default function App() {
     const stored = localStorage.getItem('ct_dark_mode_v1')
     if (stored === '1') return true
     if (stored === '0') return false
-    // Saqlangan tanlov yo'q bo'lsa Telegram mavzusiga moslashamiz (yashirin matn bo'lmasligi uchun).
-    const scheme = (window.Telegram?.WebApp as { colorScheme?: string } | undefined)?.colorScheme
-    return scheme === 'dark'
+    // Standart: yorug' minimal (foydalanuvchi tanlovi). Saqlangan tanlov bo'lmasa ham yorug'.
+    return false
   })
   const [language, setLanguage] = useState<LanguageId>(() => { const raw = localStorage.getItem('ct_language_v1'); return isLanguageId(raw) ? raw : 'uz' })
   const [selected, setSelected] = useState<Trader | null>(null)

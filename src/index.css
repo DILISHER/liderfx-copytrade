@@ -1,28 +1,32 @@
 :root {
-  --bg: #0e1116;
-  --surface: #171b22;
-  --surface-2: #1e242e;
-  --text: #e9eef6;
-  --muted: #8b95a5;
-  --border: #262d38;
-  --accent: #4a9eff;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f2f4f7;
+  --text: #101828;
+  --muted: #667085;
+  --border: #eaecf0;
+  --accent: #111827;
   --accent-text: #ffffff;
-  --up: #2ecc8f;
-  --down: #ff5f70;
+  --up: #079455;
+  --down: #d92d20;
   --radius: 16px;
-  color-scheme: dark;
+  --shadow: 0 6px 20px rgba(16, 24, 40, 0.05);
+  color-scheme: light;
 }
 
-:root[data-theme='light'] {
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --surface-2: #f3f5f8;
-  --text: #15181d;
-  --muted: #6b7480;
-  --border: #e3e7ed;
-  --up: #0a9f6e;
-  --down: #e04152;
-  color-scheme: light;
+:root[data-theme='dark'] {
+  --bg: #0b0e13;
+  --surface: #151a24;
+  --surface-2: #1d2532;
+  --text: #e9eef6;
+  --muted: #8b95a5;
+  --border: #26313f;
+  --accent: #2f6fed;
+  --accent-text: #ffffff;
+  --up: #31d69a;
+  --down: #ff6b7a;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -565,3 +569,20 @@ input, select, textarea { border-radius: 12px; }
 #mt5-account-link { scroll-margin-top: 12px; }
 
 .portfolio-account-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
+/* Yorug' minimal: yumshoq soyalar, qora asosiy tugmalar */
+.balance-card, .chart-card, .copy-card, .trader-card, .settings-card, .portfolio-account, .basket-card, .squad-card { box-shadow: var(--shadow); }
+.btn-primary, .btn-small { background: #111827; color: #fff; }
+.btn-primary:hover, .btn-small:hover { background: #1f2937; }
+.btn-outline { background: #eaecf0; color: #111827; border-color: #eaecf0; }
+.cmd-save { background: #079455; border-color: #079455; }
+.cmd-safe { background: #175cd3; border-color: #175cd3; }
+.cmd-danger { background: #d92d20; border-color: #d92d20; }
+.cmd-btn { box-shadow: var(--shadow); }
+.topup-btn { border-color: #d0d5dd; color: #111827; background: #fff; }
+.chip.active { background: #111827; color: #fff; border-color: #111827; }
+.segmented button.active, .periods button.active { background: #111827; color: #fff; border-color: #111827; }
+.nav-item.active { color: #111827; background: #eaecf0; }
+:root[data-theme='dark'] .btn-primary, :root[data-theme='dark'] .btn-small { background: #2f6fed; }
+:root[data-theme='dark'] .btn-outline { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+:root[data-theme='dark'] .nav-item.active { color: #fff; background: rgba(255,255,255,.08); }
