@@ -707,6 +707,7 @@ function cleanClosed(input) {
       sl: num(item.sl),
       tp: num(item.tp),
       openTime: Math.round(num(item.openTime)),
+      reason: String(item.reason ?? '').slice(0, 32),
     })
   }
   return out
@@ -1279,8 +1280,12 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const sl = Number(info.sl) || tr?.sl || 0
   const tp = Number(info.tp) || tr?.tp || 0
   const tradeSymbol = info.symbol || tr?.symbol || ''
-  const tpHit = tp > 0 && (side === 'BUY' ? closePrice >= tp : closePrice <= tp)
-  const slHit = sl > 0 && (side === 'BUY' ? closePrice <= sl : closePrice >= sl)
+  // Deal sababi (TP/SL) eng ishonchli; narx tekshiruvi spread/slippagega bag'rikeng (0.2%).
+  const reason = String(info.reason || '').toLowerCase()
+  const tpTol = tp > 0 ? tp * 0.002 : 0
+  const slTol = sl > 0 ? sl * 0.002 : 0
+  const tpHit = reason.includes('[tp]') || reason.includes('take profit') || (tp > 0 && (side === 'BUY' ? closePrice >= tp - tpTol : closePrice <= tp + tpTol))
+  const slHit = reason.includes('[sl]') || reason.includes('stop loss') || (sl > 0 && (side === 'BUY' ? closePrice <= sl + slTol : closePrice >= sl - slTol))
   const breakevenMoved = Boolean(tr && tr.initialSl !== tr.sl && (side === 'BUY' ? tr.sl >= entry : tr.sl <= entry))
   const saveAt = saveMarks.get(account.id) || 0
   const isSaveClose = saveAt > 0 && closedAt - saveAt >= 0 && closedAt - saveAt < 120000

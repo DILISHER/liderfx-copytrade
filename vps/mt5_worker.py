@@ -534,6 +534,7 @@ def stream_loop():
                 close_price = old_info["last_price"]
                 close_profit = old_info["last_profit"]
                 close_time = int(time.time())
+                close_reason = ""
                 try:
                     from datetime import datetime, timezone
 
@@ -554,6 +555,12 @@ def stream_loop():
                         close_price = float(best.price)
                         close_profit = float(best.profit) + float(best.swap) + float(best.commission)
                         close_time = int(best.time)
+                    close_reason = ""
+                    if best is not None:
+                        try:
+                            close_reason = str(best.reason or "").lower()
+                        except Exception:
+                            close_reason = ""
                 except Exception:
                     pass
                 closed_out.append({
@@ -569,6 +576,7 @@ def stream_loop():
                     "contract": old_info.get("contract", 0.0),
                     "tp": old_info["tp"],
                     "openTime": old_info["time"],
+                    "reason": close_reason,
                 })
             if closed_out:
                 pending_closed = closed_out + pending_closed
