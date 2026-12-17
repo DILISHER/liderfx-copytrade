@@ -706,6 +706,7 @@ function cleanClosed(input) {
       contract: num(item.contract),
       sl: num(item.sl),
       tp: num(item.tp),
+      openTime: Math.round(num(item.openTime)),
     })
   }
   return out
@@ -1271,7 +1272,9 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const entry = Number(info.openPrice) || tr?.entry || 0
   const closePrice = Number(info.closePrice) || tr?.lastPrice || 0
   const profit = Number(info.profit) || 0
-  const openedAt = tr?.openedAt ?? Date.now()
+  const openedAt = (tr && Number(tr.openedAt) > 0 && Number(tr.openedAt) < (Number(info.closeTime) > 0 ? Number(info.closeTime) * 1000 : Date.now()))
+    ? Number(tr.openedAt)
+    : (Number(info.openTime) > 0 ? Number(info.openTime) * 1000 : (tr?.openedAt ?? Date.now()))
   const closedAt = Number(info.closeTime) > 0 ? Number(info.closeTime) * 1000 : Date.now()
   const sl = Number(info.sl) || tr?.sl || 0
   const tp = Number(info.tp) || tr?.tp || 0
@@ -1441,7 +1444,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   }
 }
 
-const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261215delcfg1'
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217fast1'
 let botOffset = 0
 let botPollFailLogAt = 0
 

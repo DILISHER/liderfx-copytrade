@@ -930,10 +930,10 @@ function startWorker(account, terminalPath, portable) {
         state.profit = Number.isFinite(state.equity) && Number.isFinite(state.balance)
           ? state.equity - state.balance
           : state.positions.reduce((sum, item) => sum + (Number(item.profit) || 0), 0)
-        // Serverga pozitsiyalar: o'zgarganda kamida 2 soniyada bir, o'zgarmasa 15 soniyada bir (holat yangilanishi uchun).
+        // Serverga pozitsiyalar: o'zgarishda darhol (nusxa oqimi tez bo'lsin), o'zgarmasa 15 soniyada bir.
         const json = JSON.stringify(state.positions)
         const now = Date.now()
-        if ((json !== state.lastPositionsJson && now - state.lastPositionsAt >= 600) || now - state.lastPositionsAt > 15000) {
+        if (json !== state.lastPositionsJson || now - state.lastPositionsAt > 15000) {
           state.lastPositionsJson = json
           state.lastPositionsAt = now
           const sentClosed = (state.pendingClosed || []).slice()
