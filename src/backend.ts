@@ -7,6 +7,19 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 let currentSession = ''
 export function getBackendSession(): string { return currentSession }
 
+const sessionWaiters = new Set<(session: string) => void>()
+export function waitForBackendSession(timeoutMs = 30000): Promise<string> {
+  if (currentSession) return Promise.resolve(currentSession)
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => { sessionWaiters.delete(onReady); resolve(currentSession) }, timeoutMs)
+    const onReady = (session: string) => { window.clearTimeout(timer); sessionWaiters.delete(onReady); resolve(session) }
+    sessionWaiters.add(onReady)
+  })
+}
+function notifySessionReady() {
+  for (const fn of [...sessionWaiters]) fn(currentSession)
+}
+
 export interface BackendSession {
   ok: boolean
   session: string
@@ -29,6 +42,7 @@ export async function loginWithTelegram(initData: string): Promise<BackendSessio
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Telegram auth muvaffaqiyatsiz')
   currentSession = data.session
+  notifySessionReady()
   return data as BackendSession
 }
 
@@ -121,6 +135,9 @@ export interface Mt5Account {
   positions?: Mt5Position[]
   equity?: number | null
   profit?: number | null
+  margin?: number | null
+  freeMargin?: number | null
+  marginLevel?: number | null
   positionsUpdatedAt?: string | null
   createdAt: string
   updatedAt: string
@@ -265,6 +282,33 @@ export async function deleteAgentToken(): Promise<void> {
   const response = await fetch(`${API_BASE}/api/agent/token`, { method: 'DELETE', headers: authHeaders() })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Token bekor qilinmadi')
+}
+
+export interface Mt5ClosedTrade {
+  ticket: number
+  accountId: string | null
+  symbol: string
+  type: number
+  volume: number
+  entry: number
+  sl: number
+  tp: number
+  isCopy: boolean
+  openedAt: number | null
+  closePrice: number | null
+  closeTime: number | null
+  reason: string
+  profit: number
+}
+
+export async function getMt5History(accountId?: string, limit = 200): Promise<Mt5ClosedTrade[]> {
+  const qs = new URLSearchParams()
+  if (accountId) qs.set('accountId', accountId)
+  qs.set('limit', String(limit))
+  const response = await fetch(`${API_BASE}/api/mt5/history?${qs.toString()}`, { headers: authHeaders() })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Tarix olinmadi')
+  return (data.trades ?? []) as Mt5ClosedTrade[]
 }
 
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {

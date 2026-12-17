@@ -135,6 +135,9 @@ async function reportPositions(id, state) {
         balance: Number.isFinite(state.balance) ? state.balance : null,
         equity: Number.isFinite(state.equity) ? state.equity : null,
         profit: Number.isFinite(state.profit) ? state.profit : null,
+        margin: Number.isFinite(state.margin) ? state.margin : null,
+        freeMargin: Number.isFinite(state.freeMargin) ? state.freeMargin : null,
+        marginLevel: Number.isFinite(state.marginLevel) ? state.marginLevel : null,
       },
     })
     return true
@@ -882,7 +885,7 @@ function startWorker(account, terminalPath, portable) {
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 
-  const state = { child, account, positions: [], candles: {}, pendingClosed: [], lastStreamAt: Date.now(), balance: 0, equity: null, profit: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
+  const state = { child, account, positions: [], candles: {}, pendingClosed: [], lastStreamAt: Date.now(), balance: 0, equity: null, profit: null, margin: null, freeMargin: null, marginLevel: null, ready: false, lastPositionsJson: '', lastPositionsAt: 0, positionsFailLogAt: 0 }
   workers.set(account.id, state)
 
   let buffer = ''
@@ -927,6 +930,9 @@ function startWorker(account, terminalPath, portable) {
         }
         if (Number.isFinite(Number(message.balance))) state.balance = Number(message.balance)
         if (Number.isFinite(Number(message.equity))) state.equity = Number(message.equity)
+        if (Number.isFinite(Number(message.margin))) state.margin = Number(message.margin)
+        if (Number.isFinite(Number(message.free_margin))) state.freeMargin = Number(message.free_margin)
+        if (Number.isFinite(Number(message.margin_level))) state.marginLevel = Number(message.margin_level)
         state.profit = Number.isFinite(state.equity) && Number.isFinite(state.balance)
           ? state.equity - state.balance
           : state.positions.reduce((sum, item) => sum + (Number(item.profit) || 0), 0)

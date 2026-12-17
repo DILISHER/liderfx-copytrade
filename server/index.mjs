@@ -87,6 +87,9 @@ const sqliteSchema = `
     balance REAL,
     equity REAL,
     profit REAL,
+    margin REAL,
+    free_margin REAL,
+    margin_level REAL,
     candles TEXT,
     updated_at TEXT NOT NULL
   );
@@ -110,6 +113,9 @@ const sqliteSchema = `
     mod_history TEXT,
     last_price REAL,
     last_profit REAL,
+    close_price REAL,
+    close_time INTEGER,
+    close_reason TEXT,
     closed_notified_at INTEGER,
     PRIMARY KEY (account_id, ticket)
   );
@@ -197,6 +203,9 @@ const postgresSchema = `
     mod_history TEXT,
     last_price REAL,
     last_profit REAL,
+    close_price REAL,
+    close_time INTEGER,
+    close_reason TEXT,
     closed_notified_at INTEGER,
     PRIMARY KEY (account_id, ticket)
   );
@@ -266,6 +275,44 @@ async function ensureTrackerColumn() {
   if (!existing.has('closed_notified_at')) db.exec('ALTER TABLE trade_trackers ADD COLUMN closed_notified_at INTEGER')
 }
 await ensureTrackerColumn()
+
+async function ensurePositionsExtraColumns() {
+  const columns = [
+    ['margin', 'REAL'],
+    ['free_margin', 'REAL'],
+    ['margin_level', 'REAL'],
+  ]
+  if (pgPool) {
+    for (const [name, definition] of columns) {
+      await pgPool.query(`ALTER TABLE mt5_positions ADD COLUMN IF NOT EXISTS ${name} ${definition}`)
+    }
+    return
+  }
+  const existing = new Set(db.prepare('PRAGMA table_info(mt5_positions)').all().map((row) => row.name))
+  for (const [name, definition] of columns) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE mt5_positions ADD COLUMN ${name} ${definition}`)
+  }
+}
+await ensurePositionsExtraColumns()
+
+async function ensureTrackerCloseColumns() {
+  const columns = [
+    ['close_price', 'REAL'],
+    ['close_time', 'INTEGER'],
+    ['close_reason', 'TEXT'],
+  ]
+  if (pgPool) {
+    for (const [name, definition] of columns) {
+      await pgPool.query(`ALTER TABLE trade_trackers ADD COLUMN IF NOT EXISTS ${name} ${definition}`)
+    }
+    return
+  }
+  const existing = new Set(db.prepare('PRAGMA table_info(trade_trackers)').all().map((row) => row.name))
+  for (const [name, definition] of columns) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE trade_trackers ADD COLUMN ${name} ${definition}`)
+  }
+}
+await ensureTrackerCloseColumns()
 
 await ensureAccountColumns()
 
@@ -405,6 +452,9 @@ function publicAccount(row, posRow = null) {
     positions: posRow ? parsePositionsJson(posRow.positions) : [],
     equity: posRow?.equity == null ? null : Number(posRow.equity),
     profit: posRow?.profit == null ? null : Number(posRow.profit),
+    margin: posRow?.margin == null ? null : Number(posRow.margin),
+    freeMargin: posRow?.free_margin == null ? null : Number(posRow.free_margin),
+    marginLevel: posRow?.margin_level == null ? null : Number(posRow.margin_level),
     positionsUpdatedAt: posRow?.updated_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -713,29 +763,31 @@ function cleanClosed(input) {
   return out
 }
 
-async function setAccountPositions(id, positions, balance, equity, profit, candlesJson = null) {
+async function setAccountPositions(id, positions, balance, equity, profit, candlesJson = null, margin = null, freeMargin = null, marginLevel = null) {
   const now = new Date().toISOString()
   const json = JSON.stringify(positions)
   if (pgPool) {
     const found = await pgPool.query('SELECT id FROM mt5_accounts WHERE id = $1', [id])
     if (!found.rows.length) return false
     await pgPool.query(
-      `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, candles, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)
+      `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, candles, updated_at, margin, free_margin, margin_level)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        ON CONFLICT(account_id) DO UPDATE SET positions=excluded.positions, balance=excluded.balance,
-         equity=excluded.equity, profit=excluded.profit, candles=excluded.candles, updated_at=excluded.updated_at`,
-      [id, json, balance, equity, profit, candlesJson, now],
+         equity=excluded.equity, profit=excluded.profit, candles=excluded.candles, updated_at=excluded.updated_at,
+         margin=excluded.margin, free_margin=excluded.free_margin, margin_level=excluded.margin_level`,
+      [id, json, balance, equity, profit, candlesJson, now, margin, freeMargin, marginLevel],
     )
     return true
   }
   const exists = db.prepare('SELECT id FROM mt5_accounts WHERE id = ?').get(id)
   if (!exists) return false
   db.prepare(
-    `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, candles, updated_at)
-     VALUES (?,?,?,?,?,?,?)
+    `INSERT INTO mt5_positions (account_id, positions, balance, equity, profit, candles, updated_at, margin, free_margin, margin_level)
+     VALUES (?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(account_id) DO UPDATE SET positions=excluded.positions, balance=excluded.balance,
-       equity=excluded.equity, profit=excluded.profit, candles=excluded.candles, updated_at=excluded.updated_at`,
-  ).run(id, json, balance, equity, profit, candlesJson, now)
+       equity=excluded.equity, profit=excluded.profit, candles=excluded.candles, updated_at=excluded.updated_at,
+       margin=excluded.margin, free_margin=excluded.free_margin, margin_level=excluded.margin_level`,
+  ).run(id, json, balance, equity, profit, candlesJson, now, margin, freeMargin, marginLevel)
   return true
 }
 
@@ -744,13 +796,13 @@ async function getPositionsMap(ids) {
   if (!ids.length) return map
   if (pgPool) {
     const result = await pgPool.query(
-      'SELECT account_id, positions, balance, equity, profit, candles, updated_at FROM mt5_positions WHERE account_id = ANY($1)',
+      'SELECT account_id, positions, balance, equity, profit, candles, updated_at, margin, free_margin, margin_level FROM mt5_positions WHERE account_id = ANY($1)',
       [ids],
     )
     for (const row of result.rows) map.set(row.account_id, row)
     return map
   }
-  const stmt = db.prepare('SELECT account_id, positions, balance, equity, profit, candles, updated_at FROM mt5_positions WHERE account_id = ?')
+  const stmt = db.prepare('SELECT account_id, positions, balance, equity, profit, candles, updated_at, margin, free_margin, margin_level FROM mt5_positions WHERE account_id = ?')
   for (const id of ids) {
     const row = stmt.get(id)
     if (row) map.set(row.account_id, row)
@@ -1066,6 +1118,33 @@ async function getClosedNotifiedAt(accountId, ticket) {
   } catch { return 0 }
 }
 
+async function recordCloseInfo(accountId, ticket, closePrice, closeTimeSec, reason, profitValue) {
+  try {
+    const price = Number(closePrice) || null
+    const timeSec = Number(closeTimeSec) > 0 ? Math.round(Number(closeTimeSec)) : null
+    const rsn = reason ? String(reason).slice(0, 32) : null
+    const finalProfit = Number.isFinite(Number(profitValue)) ? Number(profitValue) : null
+    if (pgPool) {
+      await pgPool.query(
+        `INSERT INTO trade_trackers (account_id, ticket, close_price, close_time, close_reason, last_profit) VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT(account_id, ticket) DO UPDATE SET close_price = COALESCE(excluded.close_price, trade_trackers.close_price),
+           close_time = COALESCE(excluded.close_time, trade_trackers.close_time),
+           close_reason = COALESCE(excluded.close_reason, trade_trackers.close_reason),
+           last_profit = COALESCE(excluded.last_profit, trade_trackers.last_profit)`,
+        [accountId, ticket, price, timeSec, rsn, finalProfit],
+      )
+    } else {
+      db.prepare(
+        `INSERT INTO trade_trackers (account_id, ticket, close_price, close_time, close_reason, last_profit) VALUES (?,?,?,?,?,?)
+         ON CONFLICT(account_id, ticket) DO UPDATE SET close_price = COALESCE(excluded.close_price, trade_trackers.close_price),
+           close_time = COALESCE(excluded.close_time, trade_trackers.close_time),
+           close_reason = COALESCE(excluded.close_reason, trade_trackers.close_reason),
+           last_profit = COALESCE(excluded.last_profit, trade_trackers.last_profit)`,
+      ).run(accountId, ticket, price, timeSec, rsn, finalProfit)
+    }
+  } catch {}
+}
+
 async function markClosedNotified(accountId, ticket, ts) {
   try {
     if (pgPool) {
@@ -1266,6 +1345,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const dbNotifiedAt = await getClosedNotifiedAt(account.id, info.ticket)
   if (dbNotifiedAt && Date.now() - dbNotifiedAt < 3600000) return
   await markClosedNotified(account.id, info.ticket, Date.now())
+  await recordCloseInfo(account.id, info.ticket, info.closePrice, info.closeTime, info.reason, info.profit)
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
@@ -1487,7 +1567,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   }
 }
 
-const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217light1'
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217dash1'
 let botOffset = 0
 let botPollFailLogAt = 0
 
@@ -1883,6 +1963,7 @@ const server = http.createServer(async (req, res) => {
         agentPositionsMatch[1], positions,
         numOrNull(body.balance), numOrNull(body.equity), numOrNull(body.profit),
         candlesJson,
+        numOrNull(body.margin), numOrNull(body.freeMargin), numOrNull(body.marginLevel),
       )
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       const accountBasic = await getAccountBasic(agentPositionsMatch[1])
@@ -2085,6 +2166,60 @@ const server = http.createServer(async (req, res) => {
         ok: true, accountId: account.id, role: account.role,
         position: pos, candles: candlesMap?.[pos.symbol] ?? [], updatedAt: row.updated_at,
       })
+    }
+
+    // Yopilgan bitimlar tarixi (Results/Journal/Calendar/Analytics uchun).
+    if (req.method === 'GET' && url.pathname === '/api/mt5/history') {
+      const accountId = String(url.searchParams.get('accountId') ?? '')
+      const limitRaw = Number(url.searchParams.get('limit') ?? 200)
+      const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, Math.round(limitRaw))) : 200
+      let rows
+      if (accountId) {
+        const account = await findAccountForUser(accountId, userId)
+        if (!account) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        if (pgPool) {
+          rows = (await pgPool.query(
+            `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+             FROM trade_trackers WHERE account_id = $1 AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
+            [accountId, limit],
+          )).rows
+        } else {
+          rows = db.prepare(
+            `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+             FROM trade_trackers WHERE account_id = ? AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
+          ).all(accountId, limit)
+        }
+      } else {
+        if (pgPool) {
+          rows = (await pgPool.query(
+            `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+             FROM trade_trackers WHERE user_id = $1 AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
+            [userId, limit],
+          )).rows
+        } else {
+          rows = db.prepare(
+            `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+             FROM trade_trackers WHERE user_id = ? AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
+          ).all(userId, limit)
+        }
+      }
+      const trades = rows.map((row) => ({
+        ticket: Number(row.ticket),
+        accountId: row.account_id ?? accountId ?? null,
+        symbol: row.symbol || '',
+        type: Number(row.type) || 0,
+        volume: Number(row.volume) || 0,
+        entry: Number(row.entry) || 0,
+        sl: Number(row.sl) || 0,
+        tp: Number(row.tp) || 0,
+        isCopy: Number(row.is_copy) === 1,
+        openedAt: row.opened_at ? Number(row.opened_at) : null,
+        closePrice: row.close_price == null ? null : Number(row.close_price),
+        closeTime: row.close_time ? Number(row.close_time) * 1000 : null,
+        reason: row.close_reason || '',
+        profit: Number(row.last_profit) || 0,
+      }))
+      return send(res, 200, { ok: true, trades })
     }
 
     // Telefon/bot buyruqlari: SAVE (ochiq bitimlarni yopish), XAVFSIZ (faqat treyder: SLni foydaga).

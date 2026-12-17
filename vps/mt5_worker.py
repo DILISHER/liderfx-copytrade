@@ -522,6 +522,9 @@ def stream_loop():
             "closed": pending_closed,
             "balance": float(info.balance) if info else None,
             "equity": float(info.equity) if info else None,
+            "margin": float(info.margin) if info else None,
+            "free_margin": float(info.margin_free) if info else None,
+            "margin_level": float(info.margin_level) if info else None,
         })
         pending_closed = []
         # Yopilgan bitimlar tarixi alohida threadda: oqim va nusxa buyruqlari tiqilib qolmaydi.

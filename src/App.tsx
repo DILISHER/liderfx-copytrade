@@ -6,6 +6,8 @@ import type {
 } from './types'
 import { Marketplace } from './components/Marketplace'
 import { Portfolio } from './components/Portfolio'
+import { Dashboard } from './components/Dashboard'
+import { AccountsPage, AnalyticsPage, CalendarPage, ComingSoonPage, JournalPage, MarketPage, ResultsPage } from './components/TradingPages'
 import { Leaderboard } from './components/Leaderboard'
 import { Notifications } from './components/Notifications'
 import { Profile } from './components/Profile'
@@ -61,7 +63,7 @@ type ModalState =
 
 export default function App() {
   const { user, isTelegram, haptic, initData } = useTelegram()
-  const [tab, setTab] = useState<Tab>('market')
+  const [tab, setTab] = useState<Tab>('dashboard')
   const [darkMode, setDarkMode] = useState(() => {
     const stored = localStorage.getItem('ct_dark_mode_v1')
     if (stored === '1') return true
@@ -85,6 +87,7 @@ export default function App() {
     ...load(KEYS.settings, DEFAULT_SETTINGS),
   }))
   const [guardian, setGuardian] = useState({ enabled: true, stop: 10 })
+  const [tradingMode, setTradingMode] = useState<'demo' | 'live'>(() => (localStorage.getItem('ct_trading_mode_v1') === 'live' ? 'live' : 'demo'))
   const guardianHandled = useRef<Set<string>>(new Set())
   const backendSession = useRef<string | null>(null)
   const backendHydrated = useRef(false)
@@ -106,6 +109,10 @@ export default function App() {
     document.documentElement.lang = language
     localStorage.setItem('ct_language_v1', language)
   }, [language])
+
+  useEffect(() => {
+    localStorage.setItem('ct_trading_mode_v1', tradingMode)
+  }, [tradingMode])
 
   // Backend `VITE_API_BASE` bo'lsa, initData serverda tekshiriladi.
   // `/api/state` ma'lumotlari remote; localStorage zaxira sifatida qoladi.
@@ -348,6 +355,22 @@ export default function App() {
           />
         ) : (
           <>
+            {tab === 'dashboard' && (
+              <Dashboard tradingMode={tradingMode} onOpenPosition={() => changeTab('portfolio')} />
+            )}
+            {tab === 'results' && <ResultsPage />}
+            {tab === 'journal' && <JournalPage />}
+            {tab === 'analytics' && <AnalyticsPage />}
+            {tab === 'calendar' && <CalendarPage />}
+            {tab === 'markets' && <MarketPage />}
+            {tab === 'accounts' && <AccountsPage onAdd={() => changeTab('portfolio')} />}
+            {tab === 'bots' && <ComingSoonPage title="My Bots" text="Bot strategiyalari va signallar" />}
+            {tab === 'terminal' && <ComingSoonPage title="Trading Terminal" text="Jonli grafik va buyruqlar" />}
+            {tab === 'signals' && <ComingSoonPage title="Signals" text="Treyder signallari oqimi" />}
+            {tab === 'groups' && <ComingSoonPage title="My Groups" text="Guruh kopiyalari" />}
+            {tab === 'subscription' && <ComingSoonPage title="Subscription" text="Tarif va kuzatuv rejasi" />}
+            {tab === 'billing' && <ComingSoonPage title="Billing" text="To‘lovlar tarixi" />}
+            {tab === 'support' && <ComingSoonPage title="Support" text="Yordam va aloqa" />}
             {tab === 'market' && (
               <Marketplace
                 traders={TRADERS}
@@ -418,7 +441,7 @@ export default function App() {
         </ErrorBoundary>
       </div>
 
-      <BottomNav active={tab} onChange={changeTab} unread={unread} />
+      <BottomNav active={tab} onChange={changeTab} unread={unread} tradingMode={tradingMode} onTradingModeChange={setTradingMode} onOpenMenu={() => changeTab('menu')} />
 
       {modal?.kind === 'copy' && (
         <AmountModal
