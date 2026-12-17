@@ -28,7 +28,7 @@ export function BottomNav({ active, onChange, unread = 0 }: {
           aria-current={active === it.id ? 'page' : undefined}
         >
           <span className="nav-icon-wrap">
-            <Icon name={it.icon} size={21} />
+            <Icon name={it.icon} size={26} />
             {it.id === 'menu' && unread > 0 && <i className="nav-badge">{unread > 9 ? '9+' : unread}</i>}
           </span>
           <span>{it.label}</span>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getBackendSession, listMt5Accounts, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade, getMt5History } from '../backend'
 import { money } from '../utils/format'
+import { Sparkline } from './Sparkline'
 
 function fmt(value: number | null | undefined, currency?: string | null) {
   if (value == null || !Number.isFinite(Number(value))) return '—'
@@ -133,7 +134,7 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
 
   const equityPoints = useMemo(() => {
     const chronological = [...history].sort((a, b) => (a.closeTime || 0) - (b.closeTime || 0))
-    const points: number[] = []
+    const points: number[] = [0]
     let cum = 0
     for (const t of chronological) {
       cum += Number(t.profit) || 0
@@ -194,9 +195,9 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
           </section>
 
           <div className="dash-kpis">
-            <div className="dash-kpi"><small>Daily PnL</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><span>{today.count} bitim · {today.wins} yutuq</span></div>
-            <div className="dash-kpi"><small>Open Trades</small><strong>{totals.openPositions.length}</strong><span>ochiq pozitsiya</span></div>
-            <div className="dash-kpi"><small>Open PnL</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><span>suzuvchi natija</span></div>
+            <div className="dash-kpi"><small>Daily PNL</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><span>{today.count} bitim · {today.wins} yutuq</span></div>
+            <div className="dash-kpi"><small>Open Trade</small><strong>{totals.openPositions.length}</strong><span>ochiq pozitsiya</span></div>
+            <div className="dash-kpi"><small>Open PNL</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><span>suzuvchi natija</span></div>
             <div className="dash-kpi"><small>Potential Profit</small><strong>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</strong><span>TPgacha kutilgan</span></div>
           </div>
 
@@ -232,20 +233,16 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
             ))}
           </div>
 
-          {equityPoints.length > 1 && (
-            <div className="card dash-card">
-              <div className="dash-card-head"><strong>Equity tarixi</strong><span className="muted">yopilgan bitimlar asosida</span></div>
-              <svg className="dash-equity" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true">
-                {(() => {
-                  const min = Math.min(0, ...equityPoints)
-                  const max = Math.max(0, ...equityPoints)
-                  const range = max - min || 1
-                  const pts = equityPoints.map((v, i) => `${(i / Math.max(1, equityPoints.length - 1)) * 300},${84 - ((v - min) / range) * 72}`).join(' ')
-                  return <polyline points={pts} fill="none" stroke="#079455" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-                })()}
-              </svg>
-            </div>
-          )}
+          <div className="card dash-card dash-chart-card">
+            <div className="dash-card-head"><strong>Daromad egrisi</strong><span className={derived.net >= 0 ? 'up' : 'down'}><b>{signed(derived.net, totals.currency)}</b></span></div>
+            {equityPoints.length > 1 ? (
+              <Sparkline values={equityPoints} positive={derived.net >= 0} id="dashboard-equity" height={110} />
+            ) : (
+              <p className="muted">Bir nechta yopilgan bitimdan keyin egri chiziq chiqadi.</p>
+            )}
+            <div className="dash-chart-range"><span>Boshlanish</span><span>{history.length} bitim</span><span>Hozir</span></div>
+          </div>
+
 
           <div className="card dash-card">
             <div className="dash-card-head"><strong>Open Trades</strong><span className="tag">{totals.openPositions.length} bitim</span></div>

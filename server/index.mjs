@@ -1153,13 +1153,13 @@ async function markClosedNotified(accountId, ticket, ts) {
          ON CONFLICT(account_id, ticket) DO UPDATE SET closed_notified_at = excluded.closed_notified_at`,
         [accountId, ticket, ts],
       )
-      await pgPool.query('DELETE FROM trade_trackers WHERE closed_notified_at IS NOT NULL AND closed_notified_at < $1', [Date.now() - 7 * 86400000])
+      await pgPool.query('DELETE FROM trade_trackers WHERE close_time IS NOT NULL AND closed_notified_at < $1', [Date.now() - 180 * 86400000])
     } else {
       db.prepare(
         `INSERT INTO trade_trackers (account_id, ticket, closed_notified_at) VALUES (?,?,?)
          ON CONFLICT(account_id, ticket) DO UPDATE SET closed_notified_at = excluded.closed_notified_at`,
       ).run(accountId, ticket, ts)
-      db.prepare('DELETE FROM trade_trackers WHERE closed_notified_at IS NOT NULL AND closed_notified_at < ?').run(Date.now() - 7 * 86400000)
+      db.prepare('DELETE FROM trade_trackers WHERE close_time IS NOT NULL AND closed_notified_at < ?').run(Date.now() - 180 * 86400000)
     }
   } catch {}
 }
@@ -1340,12 +1340,13 @@ async function notifyClosedTrade(account, info, candlesMap) {
   if (closeInFlight.has(key)) return
   closeInFlight.add(key)
   try {
+  // Tarix har doim saqlanadi — dedupe xabarni bloklasa ham yozuv qoladi.
+  await recordCloseInfo(account.id, info.ticket, info.closePrice, info.closeTime, info.reason, info.profit)
   if (Date.now() - (notifiedCloses.get(key) || 0) < 3600000) return
   notifiedCloses.set(key, Date.now())
   const dbNotifiedAt = await getClosedNotifiedAt(account.id, info.ticket)
   if (dbNotifiedAt && Date.now() - dbNotifiedAt < 3600000) return
   await markClosedNotified(account.id, info.ticket, Date.now())
-  await recordCloseInfo(account.id, info.ticket, info.closePrice, info.closeTime, info.reason, info.profit)
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
@@ -1567,7 +1568,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   }
 }
 
-const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217navfix1'
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217navfix2'
 let botOffset = 0
 let botPollFailLogAt = 0
 
@@ -2180,26 +2181,26 @@ const server = http.createServer(async (req, res) => {
         if (pgPool) {
           rows = (await pgPool.query(
             `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
-             FROM trade_trackers WHERE account_id = $1 AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
+             FROM trade_trackers WHERE account_id = $1 AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
             [accountId, limit],
           )).rows
         } else {
           rows = db.prepare(
             `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
-             FROM trade_trackers WHERE account_id = ? AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
+             FROM trade_trackers WHERE account_id = ? AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
           ).all(accountId, limit)
         }
       } else {
         if (pgPool) {
           rows = (await pgPool.query(
             `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
-             FROM trade_trackers WHERE user_id = $1 AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
+             FROM trade_trackers WHERE user_id = $1 AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
             [userId, limit],
           )).rows
         } else {
           rows = db.prepare(
             `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
-             FROM trade_trackers WHERE user_id = ? AND closed_notified_at IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
+             FROM trade_trackers WHERE user_id = ? AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
           ).all(userId, limit)
         }
       }

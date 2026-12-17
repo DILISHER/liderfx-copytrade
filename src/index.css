@@ -668,3 +668,16 @@ button:active{transform:scale(.98)}
 /* Portfolio mode row (Demo/Live above MT5 link form) */
 .portfolio-mode-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px;flex-wrap:wrap}
 .mode-switch.inline{position:static;transform:none;bottom:auto;left:auto}
+
+/* Nav: bigger touch targets, tighter labels */
+.bottom-nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));gap:2px}
+.nav-item{min-width:0;padding:7px 4px 5px;gap:2px}
+.nav-item span{font-size:10px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.nav-icon-wrap{align-items:center;justify-content:center}
+.mode-switch.inline{box-shadow:var(--shadow)}
+
+/* Dashboard KPI 2x2 + chart panel (navigator style) */
+.dash-kpis{grid-template-columns:repeat(2,1fr)}
+@media(min-width:900px){.dash-kpis{grid-template-columns:repeat(4,1fr)}}
+.dash-chart-card .spark{width:100%;margin-top:10px}
+.dash-chart-range{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:6px}
