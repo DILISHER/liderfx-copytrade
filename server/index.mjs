@@ -1011,6 +1011,7 @@ async function tgSend(method, payload, timeoutMs = 15000) {
 // Bitim tarixi: ochilish + SL/TP o'zgarishlari (vaqtlari bilan) — yopilish skrinshoti uchun.
 const tradeTrackers = new Map()
 const notifiedCloses = new Map() // "accountId:ticket" -> ts (takroriy yopilish xabarini bloklash)
+const openAttempted = new Map() // "accountId:ticket" -> ts (ochilish xabari bir marta; baseline/fresh chalkashuvidan himoya)
 const saveMarks = new Map() // accountId -> oxirgi SAVE (close_all) buyrug'i vaqti
 const recentCloses = [] // {symbol, side, closedAt} — nusxa yopilish sababi uchun
 
@@ -1252,9 +1253,14 @@ async function sendTradeWidget(account, pos, candles) {
   }
 }
 
+const closeInFlight = new Set()
 async function notifyClosedTrade(account, info, candlesMap) {
   if (!account) return
   const key = trackerKey(account.id, info.ticket)
+  // Birinchi kirgan raqobatchi shu yerda egallaydi — parallel takrorlar (turli oqimlardan) to'siladi.
+  if (closeInFlight.has(key)) return
+  closeInFlight.add(key)
+  try {
   if (Date.now() - (notifiedCloses.get(key) || 0) < 3600000) return
   notifiedCloses.set(key, Date.now())
   const dbNotifiedAt = await getClosedNotifiedAt(account.id, info.ticket)
@@ -1326,6 +1332,9 @@ async function notifyClosedTrade(account, info, candlesMap) {
     await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
     await tgSend('sendMessage', { chat_id: account.user_id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
+  }
+  } finally {
+    closeInFlight.delete(key)
   }
 }
 
@@ -1428,12 +1437,21 @@ async function notifyModify(account, pos, candlesMap, kind) {
   }
 }
 
+const openInFlight = new Set()
 async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   if (!BOT_TOKEN || !positions.length) return
   try {
     const account = await getAccountBasic(accountId)
     if (!account) return
     for (const pos of positions) {
+      const okey = trackerKey(accountId, pos.ticket)
+      if (openInFlight.has(okey)) continue
+      const lastTry = openAttempted.get(okey) || 0
+      // 1 soat ichida ochilish xabari allaqachon yuborilgan/urinilgan bo'lsa — takrorlama.
+      if (Date.now() - lastTry < 3600000) continue
+      openInFlight.add(okey)
+      openAttempted.set(okey, Date.now())
+      try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
       const sendPromise = sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
       if (tr0) tr0.openSendPromise = sendPromise
@@ -1442,6 +1460,12 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
         const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
         if (tr) tr.openMessageId = sentId
         if (tr) void persistTracker(tr)
+      } else {
+        // Yuborib bo'lmadi: keyingi postlarda ham spam qilmaymiz — 1 soatga belgilab qo'yamiz.
+        openAttempted.set(okey, Date.now())
+      }
+      } finally {
+        openInFlight.delete(okey)
       }
     }
   } catch (error) {
@@ -1449,7 +1473,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   }
 }
 
-const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217fast1'
+const APP_PUBLIC_URL = process.env.APP_PUBLIC_URL || 'https://liderfx-copytrade-backend.onrender.com/?v=20261217spamfix1'
 let botOffset = 0
 let botPollFailLogAt = 0
 
@@ -1858,6 +1882,14 @@ const server = http.createServer(async (req, res) => {
       if (previousTickets) {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
         for (const pos of fresh) trackOpen(accountBasic, pos)
+        // Trackerlar DBga yozilmaguncha ochilish xabarini yubormaymiz:
+        // server shu oraliqda qayta ishga tushsa, tracker yo'qolib spam bo'lmasin.
+        if (fresh.length) {
+          for (const pos of fresh) {
+            const trk = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
+            if (trk) await persistTracker(trk)
+          }
+        }
         for (const pos of positions) {
           if (!tradeTrackers.has(trackerKey(agentPositionsMatch[1], pos.ticket))) {
             // O'tgan pozitsiya qiymatlaridan tiklaymiz: shunda joriy postdagi o'zgarish ham aniqlanadi.
