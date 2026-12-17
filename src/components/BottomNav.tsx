@@ -1,33 +1,27 @@
 import { useState } from 'react'
 import { Icon } from './Icons'
-import { useT, type StringKey } from '../i18n'
 import type { Tab } from '../types'
 
-type NavItem = { id: Tab; icon: 'market' | 'trophy' | 'bell' | 'user' | 'menu'; label: StringKey }
+type NavMain = { id: Tab; icon: 'grid' | 'wallet' | 'users' | 'copy' | 'layers'; label: string }
+type NavMore = { id: Tab | 'settings'; icon: 'history' | 'chart' | 'bell' | 'settings' | 'support' | 'users' | 'layers'; label: string }
 
-const mainItems: NavItem[] = [
-  { id: 'dashboard', icon: 'market', label: 'dashboard' },
-  { id: 'portfolio', icon: 'trophy', label: 'portfolio' },
-  { id: 'market', icon: 'market', label: 'market' },
-  { id: 'results', icon: 'bell', label: 'results' },
-  { id: 'menu', icon: 'menu', label: 'menu' },
+const mainItems: NavMain[] = [
+  { id: 'dashboard', icon: 'grid', label: 'Dashboard' },
+  { id: 'accounts', icon: 'wallet', label: 'MT5 Accounts' },
+  { id: 'market', icon: 'users', label: 'My Traders' },
+  { id: 'portfolio', icon: 'copy', label: 'Copy Trading' },
+  { id: 'results', icon: 'layers', label: 'Positions' },
 ]
 
-const moreItems: Array<{ id: Tab; label: string; icon: string }> = [
-  { id: 'analytics', label: 'Analytics', icon: '◈' },
-  { id: 'journal', label: 'Journal', icon: '📖' },
-  { id: 'calendar', label: 'Calendar', icon: '▦' },
-  { id: 'markets', label: 'Watchlist & Markets', icon: '↗' },
-  { id: 'accounts', label: 'Accounts', icon: '⚙' },
-  { id: 'bots', label: 'My Bots', icon: '🤖' },
-  { id: 'terminal', label: 'Trading Terminal', icon: '▤' },
-  { id: 'signals', label: 'Signals', icon: '♪' },
-  { id: 'groups', label: 'My Groups', icon: '◎' },
-  { id: 'subscription', label: 'Subscription', icon: '★' },
-  { id: 'billing', label: 'Billing', icon: '▣' },
-  { id: 'leaderboard', label: 'Marketplace', icon: '♛' },
-  { id: 'profile', label: 'Profile', icon: '◉' },
-  { id: 'support', label: 'Support', icon: '✉' },
+const moreItems: NavMore[] = [
+  { id: 'results', icon: 'history', label: 'Trading History' },
+  { id: 'analytics', icon: 'chart', label: 'Statistics' },
+  { id: 'subscription', icon: 'bell', label: 'Subscriptions' },
+  { id: 'settings', icon: 'settings', label: 'Settings' },
+  { id: 'support', icon: 'support', label: 'Support' },
+  { id: 'journal', icon: 'history', label: 'Journal' },
+  { id: 'calendar', icon: 'layers', label: 'Calendar' },
+  { id: 'markets', icon: 'chart', label: 'Watchlist & Markets' },
 ]
 
 export function BottomNav({ active, onChange, unread = 0, tradingMode, onTradingModeChange, onOpenMenu }: {
@@ -38,7 +32,6 @@ export function BottomNav({ active, onChange, unread = 0, tradingMode, onTrading
   onTradingModeChange: (m: 'demo' | 'live') => void
   onOpenMenu: () => void
 }) {
-  const tr = useT()
   const [moreOpen, setMoreOpen] = useState(false)
   const [confirmLive, setConfirmLive] = useState(false)
 
@@ -46,6 +39,12 @@ export function BottomNav({ active, onChange, unread = 0, tradingMode, onTrading
     if (m === tradingMode) return
     if (m === 'live') { setConfirmLive(true); return }
     onTradingModeChange('demo')
+  }
+
+  const go = (target: Tab | 'settings') => {
+    setMoreOpen(false)
+    if (target === 'settings') onOpenMenu()
+    else onChange(target)
   }
 
   return (
@@ -74,7 +73,7 @@ export function BottomNav({ active, onChange, unread = 0, tradingMode, onTrading
           <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h3>⚠️ Live rejimga o‘tish</h3>
             <p className="modal-sub">Live hisoblar haqiqiy pul bilan savdo qiladi. Demo hisoblar bu rejimda ko‘rinmaydi. Davom etasizmi?</p>
-            <div className="row" style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={() => { onTradingModeChange('live'); setConfirmLive(false) }}>Ha, Live</button>
               <button type="button" className="btn-outline" style={{ flex: 1 }} onClick={() => setConfirmLive(false)}>Yo‘q, Demo qoladi</button>
             </div>
@@ -91,30 +90,17 @@ export function BottomNav({ active, onChange, unread = 0, tradingMode, onTrading
           <div className="nav-more-grid">
             {moreItems.map((item) => (
               <button
-                key={item.id}
+                key={`${item.id}-${item.label}`}
                 type="button"
                 className={`nav-more-item ${active === item.id ? 'on' : ''}`}
-                onClick={() => { onChange(item.id); setMoreOpen(false) }}
+                onClick={() => go(item.id)}
               >
-                <span aria-hidden="true">{item.icon}</span>
+                <span className="nav-more-icon"><Icon name={item.icon} size={19} /></span>
                 <span>{item.label}</span>
               </button>
             ))}
-            <button
-              type="button"
-              className="nav-more-item"
-              onClick={() => { onOpenMenu(); setMoreOpen(false) }}
-            >
-              <span aria-hidden="true">⚙</span><span>Settings</span>
-            </button>
-            <button
-              type="button"
-              className="nav-more-item danger"
-              onClick={() => { onOpenMenu(); setMoreOpen(false) }}
-            >
-              <span aria-hidden="true">↩</span><span>Logout (Menyu orqali)</span>
-            </button>
           </div>
+          <p className="muted" style={{ marginTop: 10 }}>Xabarnomalar: {unread} o‘qilmagan</p>
         </div>
       )}
 
@@ -124,12 +110,10 @@ export function BottomNav({ active, onChange, unread = 0, tradingMode, onTrading
             key={it.id}
             className={`nav-item ${active === it.id ? 'active' : ''}`}
             onClick={() => onChange(it.id)}
+            aria-current={active === it.id ? 'page' : undefined}
           >
-            <span className="nav-icon-wrap">
-              <Icon name={it.icon} size={21} />
-              {it.id === 'notifications' && unread > 0 && <i className="nav-badge">{unread > 9 ? '9+' : unread}</i>}
-            </span>
-            <span>{tr(it.label)}</span>
+            <span className="nav-icon-wrap"><Icon name={it.icon} size={21} /></span>
+            <span>{it.label}</span>
           </button>
         ))}
         <button
@@ -138,7 +122,7 @@ export function BottomNav({ active, onChange, unread = 0, tradingMode, onTrading
           aria-pressed={moreOpen}
           onClick={() => setMoreOpen((v) => !v)}
         >
-          <span className="nav-icon-wrap"><Icon name="menu" size={21} /></span>
+          <span className="nav-icon-wrap"><Icon name="menu" size={21} />{unread > 0 && <i className="nav-badge">{unread > 9 ? '9+' : unread}</i>}</span>
           <span>Yana</span>
         </button>
       </nav>

@@ -149,14 +149,25 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
     )
   }
 
+  const equityPoints = useMemo(() => {
+    const chronological = [...history].sort((a, b) => (a.closeTime || 0) - (b.closeTime || 0))
+    const points: number[] = []
+    let cum = 0
+    for (const t of chronological) {
+      cum += Number(t.profit) || 0
+      points.push(cum)
+    }
+    return points
+  }, [history])
+
   return (
-    <div className="screen">
-      <header className="page-head">
+    <div className="screen dash-screen">
+      <header className="page-head dash-head">
         <div>
           <h1>Dashboard</h1>
           <p>{tradingMode === 'demo' ? 'Demo hisoblar · real pul ishtirok etmaydi' : 'Live hisoblar · haqiqiy operatsiyalar'}</p>
         </div>
-        <button className="link-btn" type="button" onClick={() => setReloadKey((v) => v + 1)}>Yangilash</button>
+        <button className="link-btn dash-refresh" type="button" onClick={() => setReloadKey((v) => v + 1)}>Yangilash</button>
       </header>
 
       {error && <p className="mt5-error">{error}</p>}
@@ -168,15 +179,24 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
         </div>
       ) : (
         <>
-          <div className="dash-grid">
-            <div className="dash-stat"><small>Total Portfolio Value (balans)</small><strong>{fmt(totals.balance, totals.currency)}</strong></div>
-            <div className="dash-stat"><small>Equity</small><strong>{fmt(totals.equity, totals.currency)}</strong></div>
-            <div className="dash-stat"><small>Bugungi P&amp;L</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><small>{today.count} bitim · {today.wins} yutuq</small></div>
-            <div className="dash-stat"><small>Open PnL (suzuvchi)</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><small>{totals.openPositions.length} ochiq bitim</small></div>
-            <div className="dash-stat"><small>Potential Profit (TPgacha)</small><strong>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</strong></div>
-            <div className="dash-stat"><small>Free Margin</small><strong>{totals.freeMargin ? fmt(totals.freeMargin, totals.currency) : '—'}</strong></div>
-            <div className="dash-stat"><small>Used Margin</small><strong>{totals.margin ? fmt(totals.margin, totals.currency) : '—'}</strong></div>
-            <div className="dash-stat"><small>Margin Level</small><strong>{totals.marginLevel != null ? `${totals.marginLevel.toFixed(1)}%` : '—'}</strong></div>
+          <section className="dash-hero">
+            <div className="dash-hero-top">
+              <span>Portfolio Value</span>
+              <span className={`tag ${today.pnl >= 0 ? '' : 'r'}`}>{today.pnl >= 0 ? '+' : ''}{fmt(today.pnl, totals.currency)} bugun</span>
+            </div>
+            <div className="dash-hero-value">{fmt(totals.balance, totals.currency)}</div>
+            <div className="dash-hero-sub">
+              <span>Equity <b>{fmt(totals.equity, totals.currency)}</b></span>
+              <span>Free margin <b>{totals.freeMargin ? fmt(totals.freeMargin, totals.currency) : '—'}</b></span>
+              <span>Margin level <b>{totals.marginLevel != null ? `${totals.marginLevel.toFixed(1)}%` : '—'}</b></span>
+            </div>
+          </section>
+
+          <div className="dash-kpis">
+            <div className="dash-kpi"><small>Daily PnL</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><span>{today.count} bitim · {today.wins} yutuq</span></div>
+            <div className="dash-kpi"><small>Open Trades</small><strong>{totals.openPositions.length}</strong><span>ochiq pozitsiya</span></div>
+            <div className="dash-kpi"><small>Open PnL</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><span>suzuvchi natija</span></div>
+            <div className="dash-kpi"><small>Potential Profit</small><strong>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</strong><span>TPgacha kutilgan</span></div>
           </div>
 
           <div className="card dash-card">
@@ -210,6 +230,21 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
               </div>
             ))}
           </div>
+
+          {equityPoints.length > 1 && (
+            <div className="card dash-card">
+              <div className="dash-card-head"><strong>Equity tarixi</strong><span className="muted">yopilgan bitimlar asosida</span></div>
+              <svg className="dash-equity" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true">
+                {(() => {
+                  const min = Math.min(0, ...equityPoints)
+                  const max = Math.max(0, ...equityPoints)
+                  const range = max - min || 1
+                  const pts = equityPoints.map((v, i) => `${(i / Math.max(1, equityPoints.length - 1)) * 300},${84 - ((v - min) / range) * 72}`).join(' ')
+                  return <polyline points={pts} fill="none" stroke="#079455" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+                })()}
+              </svg>
+            </div>
+          )}
 
           <div className="card dash-card">
             <div className="dash-card-head"><strong>Open Trades</strong><span className="tag">{totals.openPositions.length} bitim</span></div>

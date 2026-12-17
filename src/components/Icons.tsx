@@ -1,4 +1,14 @@
 type IconName =
+  | 'grid'
+  | 'wallet'
+  | 'users'
+  | 'copy'
+  | 'layers'
+  | 'history'
+  | 'chart'
+  | 'bell'
+  | 'settings'
+  | 'support'
   | 'market'
   | 'portfolio'
   | 'trophy'
@@ -21,6 +31,10 @@ type IconName =
   | 'menu'
 
 const paths: Record<IconName, JSX.Element> = {
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  wallet: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18M16 15h2" /></>,
+  history: <><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /><path d="M12 7v5l3.5 2" /></>,
+  support: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.3A2.6 2.6 0 1 1 12 14v.5" /><path d="M12 17.3h.01" /></>,
   market: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
   portfolio: <><rect x="2" y="5" width="20" height="15" rx="3" /><path d="M2 9h20" /><path d="M16 14h2" /></>,
   trophy: <><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /><path d="M12 14v4M8 21h8M9 18h6" /></>,
