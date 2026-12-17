@@ -24,6 +24,7 @@ interface Props {
   onOpenPortfolio: () => void
   onOpenProfile: () => void
   onClearLocalData: () => void
+  onNavigate: (t: import('../types').Tab) => void
 }
 
 interface BasicInformation {
@@ -68,7 +69,7 @@ function base32(bytes: Uint8Array): string {
 
 export function Settings({
   user, isTelegram, darkMode, onDarkModeChange, language, onLanguageChange,
-  notificationSettings, onOpenNotifications, onOpenRegister, onOpenPortfolio, onOpenProfile, onClearLocalData,
+  notificationSettings, onOpenNotifications, onOpenRegister, onOpenPortfolio, onOpenProfile, onClearLocalData, onNavigate,
 }: Props) {
   const tr = (key: Parameters<typeof t>[1]) => t(language, key)
   const [basic, setBasic] = useState<BasicInformation>(() => read('ct_basic_info_v1', {
@@ -133,10 +134,20 @@ export function Settings({
       </header>
 
       <div className="menu-list settings-list">
-        <button className="menu-row" onClick={onOpenRegister}><Icon name="check" size={18} /><span>Royxatdan o'tish</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('dashboard')}><span>▦</span><span>Dashboard</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('accounts')}><span>▤</span><span>MT5 Accounts</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('market')}><span>♟</span><span>My Traders</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={onOpenPortfolio}><Icon name="copy" size={18} /><span>Copy Trading</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('results')}><span>▦</span><span>Positions</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('results')}><span>◷</span><span>Trading History</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('analytics')}><span>◈</span><span>Statistics</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('subscription')}><span>★</span><span>Subscriptions</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenProfile}><Icon name="user" size={18} /><span>{tr('profile')}</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={onOpenPortfolio}><Icon name="portfolio" size={18} /><span>{tr('portfolio')}</span><Icon name="arrow" size={15} /></button>
         <button className="menu-row" onClick={onOpenNotifications}><Icon name="bell" size={18} /><span>{tr('notifications')}</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('journal')}><span>📖</span><span>Journal</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('markets')}><span>↗</span><span>Watchlist & Markets</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={() => onNavigate('support')}><span>✉</span><span>Support</span><Icon name="arrow" size={15} /></button>
+        <button className="menu-row" onClick={onOpenRegister}><Icon name="check" size={18} /><span>Royxatdan o'tish</span><Icon name="arrow" size={15} /></button>
       </div>
 
 

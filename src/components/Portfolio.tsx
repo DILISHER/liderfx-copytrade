@@ -3,6 +3,7 @@ import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { CopySettings } from './CopySettings'
 import { Mt5AccountLink } from './Mt5AccountLink'
+import { TradingModeSwitch } from './TradingModeSwitch'
 import { LiveChart } from './LiveChart'
 import { getBackendSession, getMt5Command, listMt5Accounts, sendMt5Command, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
 import { useT } from '../i18n'
@@ -22,6 +23,8 @@ interface Props {
   onLeaveSquad: (s: Squad) => void
   onTopUp: () => void
   onOpenSettings: () => void
+  tradingMode: 'demo' | 'live'
+  onTradingModeChange: (m: 'demo' | 'live') => void
 }
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
@@ -44,7 +47,7 @@ function accountBalance(account: Mt5Account) {
 }
 
 export function Portfolio({
-  copies, traders, baskets, squads, joins, balance, onOpenTrader, onStop, onStopBasket, onLeaveSquad, onTopUp,
+  copies, traders, baskets, squads, joins, balance, onOpenTrader, onStop, onStopBasket, onLeaveSquad, onTopUp, tradingMode, onTradingModeChange,
 }: Props) {
   const tr = useT()
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
@@ -166,6 +169,11 @@ export function Portfolio({
           <p>{hasRealAccounts ? 'MT5 hisoblar · jonli nusxa holati' : 'Demo hisob · real pul ishtirok etmaydi'}</p>
         </div>
       </header>
+
+      <div className="portfolio-mode-row">
+        <TradingModeSwitch tradingMode={tradingMode} onTradingModeChange={onTradingModeChange} />
+        <span className="muted">{tradingMode === 'demo' ? 'Demo hisoblar ko‘rinadi' : 'Live hisoblar ko‘rinadi'}</span>
+      </div>
 
       <div id="mt5-account-link">
         <Mt5AccountLink formOnly />

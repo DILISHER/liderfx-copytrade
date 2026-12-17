@@ -131,6 +131,18 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
     return { count: trades.length, wins: wins.length, losses: losses.length, grossWin, grossLoss, profitFactor, maxDd, winRate, net: grossWin - grossLoss }
   }, [history, visibleAccounts])
 
+  const equityPoints = useMemo(() => {
+    const chronological = [...history].sort((a, b) => (a.closeTime || 0) - (b.closeTime || 0))
+    const points: number[] = []
+    let cum = 0
+    for (const t of chronological) {
+      cum += Number(t.profit) || 0
+      points.push(cum)
+    }
+    return points
+  }, [history])
+
+
   if (loading && accounts.length === 0) {
     return (
       <div className="screen">
@@ -148,17 +160,6 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
       </div>
     )
   }
-
-  const equityPoints = useMemo(() => {
-    const chronological = [...history].sort((a, b) => (a.closeTime || 0) - (b.closeTime || 0))
-    const points: number[] = []
-    let cum = 0
-    for (const t of chronological) {
-      cum += Number(t.profit) || 0
-      points.push(cum)
-    }
-    return points
-  }, [history])
 
   return (
     <div className="screen dash-screen">

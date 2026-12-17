@@ -398,6 +398,8 @@ export default function App() {
                 onLeaveSquad={leaveSquad}
                 onTopUp={() => { setBalance((b) => b + 1000); haptic('success') }}
                 onOpenSettings={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                tradingMode={tradingMode}
+                onTradingModeChange={setTradingMode}
               />
             )}
             {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
@@ -434,6 +436,7 @@ export default function App() {
                 onOpenPortfolio={() => changeTab('portfolio')}
                 onOpenProfile={() => changeTab('profile')}
                 onClearLocalData={() => { localStorage.clear(); window.location.reload() }}
+                onNavigate={changeTab}
               />
             )}
           </>
@@ -441,7 +444,7 @@ export default function App() {
         </ErrorBoundary>
       </div>
 
-      <BottomNav active={tab} onChange={changeTab} unread={unread} tradingMode={tradingMode} onTradingModeChange={setTradingMode} onOpenMenu={() => changeTab('menu')} />
+      <BottomNav active={tab} onChange={changeTab} unread={unread} />
 
       {modal?.kind === 'copy' && (
         <AmountModal

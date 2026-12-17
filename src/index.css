@@ -664,3 +664,7 @@ button{transition:transform .12s ease,background .15s ease,border-color .15s eas
 button:active{transform:scale(.98)}
 .chip,.btn-primary,.btn-outline,.btn-small,.cmd-btn,.dash-refresh{transition:all .15s ease}
 @media(min-width:900px){.content{max-width:760px}.dash-hero-value{font-size:46px}}
+
+/* Portfolio mode row (Demo/Live above MT5 link form) */
+.portfolio-mode-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px;flex-wrap:wrap}
+.mode-switch.inline{position:static;transform:none;bottom:auto;left:auto}
