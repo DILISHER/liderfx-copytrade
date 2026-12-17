@@ -975,6 +975,17 @@ function startWorker(account, terminalPath, portable) {
     const text = String(chunk).trim()
     if (text) log(`  ${account.login}: worker — ${text.slice(0, 200)}`)
   })
+  // Worker oqimi tirikligini vaqti-vaqti bilan loglaymiz: ready bo'lib qolganda [copy] qatorlari
+  // tushmasa, worker pozitsiyalarni yubormayapti degani (agent oynasida ko'rinadi).
+  state.lastStreamLogAt = 0
+  const streamWatch = setInterval(() => {
+    if (!workers.has(account.id)) { clearInterval(streamWatch); return }
+    if (state.ready && Date.now() - state.lastStreamLogAt > 60000) {
+      state.lastStreamLogAt = Date.now()
+      log(`  ${account.login}: stream ${state.positions.length} pozitsiya, oxirgi yangilanish ${Math.round((Date.now() - state.lastStreamAt) / 1000)}s oldin`)
+    }
+  }, 5000)
+  if (typeof streamWatch.unref === 'function') streamWatch.unref()
   child.on('exit', (code) => {
     log(`  ${account.login}: copy engine to‘xtadi (kod ${code})`)
     workers.delete(account.id)

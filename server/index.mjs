@@ -1082,6 +1082,19 @@ async function markClosedNotified(accountId, ticket, ts) {
   } catch {}
 }
 
+// Qisqa ochib-yopilgan bitim uchun tracker DB da closed_notified_at bilan qoladi.
+// Keyingi ochilish xabari shu ticketda xotira trackerida ochilish xabarisiz qolgani uchun
+// yopilish xabari yakka (ochilishsiz) ketishi mumkin — bu normal holat, dedupe saqlanadi.
+async function clearClosedTombstone(accountId, ticket) {
+  try {
+    if (pgPool) {
+      await pgPool.query('UPDATE trade_trackers SET closed_notified_at = NULL WHERE account_id = $1 AND ticket = $2', [accountId, ticket])
+    } else {
+      db.prepare('UPDATE trade_trackers SET closed_notified_at = NULL WHERE account_id = ? AND ticket = ?').run(accountId, ticket)
+    }
+  } catch {}
+}
+
 async function deleteTrackerRow(accountId, ticket) {
   try {
     if (pgPool) await pgPool.query('DELETE FROM trade_trackers WHERE account_id = $1 AND ticket = $2', [accountId, ticket])
@@ -1830,6 +1843,9 @@ const server = http.createServer(async (req, res) => {
       await hydrateTrackers(accountBasic)
       const closedList = cleanClosed(body.closed)
       const closedTickets = new Set(closedList.map((item) => item.ticket))
+      // Trackerlar laganda qolib ketmasligi va takroriy yopilish xabari ketmasligi uchun
+      // closed ro'yxatidagi ticketlarni xotira trackerlaridan ham tozalaymiz.
+      for (const closedInfo of closedList) tradeTrackers.delete(trackerKey(agentPositionsMatch[1], closedInfo.ticket))
       // Birinchi yozuv baseline: kuzatuv boshlanadi, xabar ketmaydi. Keyin ochilish/yopilish skrinshotlari.
       if (previousTickets) {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
