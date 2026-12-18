@@ -15,19 +15,17 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #08090b;
-  --surface: #14120d;
-  --surface-2: #1d1912;
-  --text: #f7f3e8;
-  --muted: #b7a99a;
-  --border: #3a2f1c;
-  --accent: #d9b45b;
-  --accent-text: #171106;
-  --gold: #e8c476;
-  --gold-deep: #b8954c;
-  --up: #7ee2a3;
-  --down: #ff9a9a;
-  --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --bg: #0b0e13;
+  --surface: #151a24;
+  --surface-2: #1d2532;
+  --text: #e9eef6;
+  --muted: #8b95a5;
+  --border: #26313f;
+  --accent: #2f6fed;
+  --accent-text: #ffffff;
+  --up: #31d69a;
+  --down: #ff6b7a;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   color-scheme: dark;
 }
 
@@ -683,10 +681,3 @@ button:active{transform:scale(.98)}
 @media(min-width:900px){.dash-kpis{grid-template-columns:repeat(4,1fr)}}
 .dash-chart-card .spark{width:100%;margin-top:10px}
 .dash-chart-range{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:6px}
-
-/* Gold: dark chart panels with golden curve */
-:root[data-theme='dark'] .dash-chart-card{background:linear-gradient(160deg,#17130c,#0d0c08);border-color:#3a2f1c}
-:root[data-theme='dark'] .dash-hero{background:linear-gradient(145deg,#1a160e,#100d08)}
-:root[data-theme='dark'] .btn-primary{background:linear-gradient(90deg,#e8c476,#b8954c);color:#171106}
-:root[data-theme='dark'] .mode-switch button.active{background:linear-gradient(90deg,#e8c476,#b8954c);color:#171106}
-:root[data-theme='dark'] .nav-item.active{color:var(--gold);background:rgba(232,196,118,.10)}

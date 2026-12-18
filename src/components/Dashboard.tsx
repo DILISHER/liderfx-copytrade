@@ -236,7 +236,7 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
           <div className="card dash-card dash-chart-card">
             <div className="dash-card-head"><strong>Daromad egrisi</strong><span className={derived.net >= 0 ? 'up' : 'down'}><b>{signed(derived.net, totals.currency)}</b></span></div>
             {equityPoints.length > 1 ? (
-              <Sparkline values={equityPoints} positive={derived.net >= 0} id="dashboard-equity" height={110} tone="gold" />
+              <Sparkline values={equityPoints} positive={derived.net >= 0} id="dashboard-equity" height={110} />
             ) : (
               <p className="muted">Bir nechta yopilgan bitimdan keyin egri chiziq chiqadi.</p>
             )}
