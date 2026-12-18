@@ -4,9 +4,10 @@ interface Props {
   height?: number
   fill?: boolean
   id?: string
+  tone?: 'pnl' | 'gold'
 }
 
-export function Sparkline({ values, positive = true, height = 44, fill = true, id = 'spark' }: Props) {
+export function Sparkline({ values, positive = true, height = 44, fill = true, id = 'spark', tone = 'pnl' }: Props) {
   const w = 220
   const min = Math.min(...values)
   const max = Math.max(...values)
@@ -18,7 +19,7 @@ export function Sparkline({ values, positive = true, height = 44, fill = true, i
   })
   // +24% matn bilan grafikni moslashtirish: rang faqat haqiqiy trend + kutilgan yo'nalishga mos bo'lsa.
   const trendUp = values[values.length - 1] >= values[0]
-  const color = positive && trendUp ? 'var(--up)' : 'var(--down)'
+  const color = tone === 'gold' ? 'var(--gold, #e8c476)' : (positive && trendUp ? 'var(--up)' : 'var(--down)')
   const gid = `grad-${id}`
 
   return (
