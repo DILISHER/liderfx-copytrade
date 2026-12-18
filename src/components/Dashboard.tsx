@@ -219,12 +219,77 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
             </div>
           </section>
 
-          <div className="dash-kpis">
-            <div className="dash-kpi dash-kpi2"><small>Daily PNL</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><span>{today.count} bitim · {today.wins} yutuq</span>{dailySeries.length > 1 && <Sparkline values={dailySeries} positive={today.pnl >= 0} id="kpi-daily" height={34} />}</div>
-            <div className="dash-kpi dash-kpi2"><small>Open Trade</small><strong>{totals.openPositions.length}</strong><span>ochiq pozitsiya</span>{totals.openPositions.length > 0 && <Sparkline values={totals.openPositions.map((x) => Number(x.pos.profit) || 0)} positive={totals.floating >= 0} id="kpi-open" height={34} />}</div>
-            <div className="dash-kpi dash-kpi2"><small>Open PNL</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><span>suzuvchi natija</span>{totals.openPositions.length > 0 && <Sparkline values={totals.openPositions.map((x) => Number(x.pos.profit) || 0)} positive={totals.floating >= 0} id="kpi-pnl" height={34} />}</div>
-            <div className="dash-kpi dash-kpi2"><small>Potential Profit</small><strong>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</strong><span>TPgacha kutilgan</span>{totals.openPositions.length > 0 && <Sparkline values={totals.openPositions.map((x) => Number(x.pos.tp) > 0 ? Math.abs(Number(x.pos.tp) - Number(x.pos.price_open)) * Number(x.pos.volume || 0) * (Number((x.pos as { contract?: number }).contract) || 1) : 0)} positive={totals.potential > 0} id="kpi-pot" height={34} />}</div>
+          <div className="card dash-card dash-pnl-columns">
+            <div className="dash-card-head">
+              <strong>Open PNL — bitimlar bo‘yicha</strong>
+              <span className={`tag ${totals.floating >= 0 ? '' : 'r'}`}>{signed(totals.floating, totals.currency)} · {totals.openPositions.length} bitim</span>
+            </div>
+            {totals.openPositions.length === 0 ? (
+              <p className="muted">Ochiq bitim yo‘q — bitim ochilsa, PnL ustunlari shu yerda chiqadi.</p>
+            ) : (
+              <>
+                <div className="dash-bars">
+                  {totals.openPositions.map(({ account, pos }) => {
+                    const pnl = Number(pos.profit) || 0
+                    const maxAbs = Math.max(1, ...totals.openPositions.map((x) => Math.abs(Number(x.pos.profit) || 0)))
+                    const h = Math.max(8, Math.min(100, Math.abs(pnl) / maxAbs * 100))
+                    return (
+                      <button key={`${account.id}:${pos.ticket}`} type="button" className="dash-bar-col" onClick={() => onOpenPosition?.(account.id, pos.ticket)}>
+                        <span className="dash-bar-val">{signed(pnl, account.currency)}</span>
+                        <i className={pnl >= 0 ? 'u' : 'd'} style={{ height: `${h}%` }} />
+                        <span className="dash-bar-lbl">{pos.symbol}<br />{pos.type === 0 ? 'BUY' : 'SELL'} {pos.volume}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="dash-pnl-sum">
+                  <span>Open PNL: <b className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</b></span>
+                  <span>Potential: <b>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</b></span>
+                </div>
+              </>
+            )}
           </div>
+
+          <div className="card dash-card">
+            <div className="dash-card-head"><strong>Har bitim PnL chizig‘i</strong><span className="muted">Open + Potential</span></div>
+            {totals.openPositions.length === 0 ? (
+              <p className="muted">Ochiq bitimlar PnL chiziqlari shu yerda chiqadi.</p>
+            ) : (
+              <>
+                {totals.openPositions.map(({ account, pos }) => {
+                  const pnl = Number(pos.profit) || 0
+                  const maxAbs = Math.max(1, ...totals.openPositions.map((x) => Math.abs(Number(x.pos.profit) || 0)))
+                  const w = Math.min(100, Math.abs(pnl) / maxAbs * 100)
+                  return (
+                    <button key={`bar-${account.id}:${pos.ticket}`} type="button" className="dash-pnl-row" onClick={() => onOpenPosition?.(account.id, pos.ticket)}>
+                      <span className="dash-pnl-sym">{pos.symbol} {pos.type === 0 ? 'BUY' : 'SELL'} {pos.volume}</span>
+                      <span className="dash-pnl-track"><i className={pnl >= 0 ? 'w' : 'l'} style={{ width: `${w}%` }} /></span>
+                      <b className={pnl >= 0 ? 'up' : 'down'}>{signed(pnl, account.currency)}</b>
+                    </button>
+                  )
+                })}
+                {totals.potential > 0 && (
+                  <div className="dash-potential">
+                    <small>TPgacha potensial (egri chiziq)</small>
+                    <Sparkline values={totals.openPositions.map((x) => Number(x.pos.tp) > 0 ? Math.abs(Number(x.pos.tp) - Number(x.pos.price_open)) * Number(x.pos.volume || 0) * (Number((x.pos as { contract?: number }).contract) || 1) : 0)} positive={true} id="dash-potential2" height={52} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="card dash-card">
+            <div className="dash-card-head"><strong>Daily PNL</strong><span className="muted">kunlar bo‘yicha egri</span></div>
+            {dailySeries.length > 1 ? (
+              <>
+                <Sparkline values={dailySeries} positive={today.pnl >= 0} id="dash-daily" height={84} />
+                <div className="dash-pnl-sum"><span>Bugun: <b className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</b></span><span>{today.count} bitim · {today.wins} yutuq</span></div>
+              </>
+            ) : (
+              <p className="muted">Bugungi bitimlar yopilgach, kunlik egri chiziq chiqadi. Hozir: <b className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</b></p>
+            )}
+          </div>
+
 
           <div className="card dash-card">
             <div className="dash-card-head"><strong>Today's Statistics</strong><span className="tag">{today.count} bitim</span></div>
