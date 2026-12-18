@@ -280,6 +280,40 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
 
 
           <div className="card dash-card">
+            <div className="dash-card-head"><strong>PNL paneli</strong><span className="tag">jonli</span></div>
+            {totals.openPositions.length === 0 ? (
+              <p className="muted">Ochiq bitim yo‘q — bitim ochilsa, PnL ustunlari shu yerda chiqadi.</p>
+            ) : (
+              <>
+                <div className="dash-pnl-sum">
+                  <span>Open PNL: <b className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</b></span>
+                  <span>Potential: <b>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</b></span>
+                </div>
+                <div className="dash-pnl-bars">
+                  {totals.openPositions.map(({ account, pos }) => {
+                    const pnl = Number(pos.profit) || 0
+                    const maxAbs = Math.max(1, ...totals.openPositions.map((x) => Math.abs(Number(x.pos.profit) || 0)))
+                    const w = Math.min(100, Math.abs(pnl) / maxAbs * 100)
+                    return (
+                      <button key={`${account.id}:${pos.ticket}`} type="button" className="dash-pnl-row" onClick={() => onOpenPosition?.(account.id, pos.ticket)}>
+                        <span className="dash-pnl-sym">{pos.symbol} {pos.type === 0 ? 'BUY' : 'SELL'} {pos.volume}</span>
+                        <span className="dash-pnl-track"><i className={pnl >= 0 ? 'w' : 'l'} style={{ width: `${w}%` }} /></span>
+                        <b className={pnl >= 0 ? 'up' : 'down'}>{signed(pnl, account.currency)}</b>
+                      </button>
+                    )
+                  })}
+                </div>
+                {totals.potential > 0 && (
+                  <div className="dash-potential">
+                    <small>TPgacha potensial</small>
+                    <Sparkline values={totals.openPositions.map((x) => Number(x.pos.tp) > 0 ? Math.abs(Number(x.pos.tp) - Number(x.pos.price_open)) * Number(x.pos.volume || 0) * (Number((x.pos as { contract?: number }).contract) || 1) : 0)} positive={true} id="dash-potential" height={44} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="card dash-card">
             <div className="dash-card-head"><strong>Open Trades</strong><span className="tag">{totals.openPositions.length} bitim</span></div>
             {totals.openPositions.length === 0 ? (
               <p className="muted">Hozir ochiq bitim yo‘q. Treyder bitim ochsa, shu yerda va Portfelda chiqadi.</p>
