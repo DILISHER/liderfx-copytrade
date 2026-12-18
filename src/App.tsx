@@ -250,6 +250,8 @@ export default function App() {
     haptic('light')
     setSelected(null)
     setTab(t)
+    // Yangi sahifa har doim tepadan ochilsin (eski scroll holati qolmasin).
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }))
   }
 
   const openTrader = (t: Trader) => {

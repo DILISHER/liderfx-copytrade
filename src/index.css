@@ -708,3 +708,8 @@ button:active{transform:scale(.98)}
 .dash-pnl-track .l{background:var(--down)}
 .dash-potential small{display:block;color:var(--muted);font-size:11px;margin:14px 0 4px}
 .dash-potential .spark{width:100%}
+
+/* Menu buttons: explicit press feedback */
+.menu-row{cursor:pointer}
+.menu-row:active{background:var(--surface-2);transform:scale(.995)}
+.menu-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
