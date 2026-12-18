@@ -132,6 +132,20 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
     return { count: trades.length, wins: wins.length, losses: losses.length, grossWin, grossLoss, profitFactor, maxDd, winRate, net: grossWin - grossLoss }
   }, [history, visibleAccounts])
 
+  const dailySeries = useMemo(() => {
+    const byDay = new Map<string, number>()
+    for (const t of history) {
+      if (!t.closeTime) continue
+      const key = new Date(t.closeTime).toISOString().slice(0, 10)
+      byDay.set(key, (byDay.get(key) || 0) + (Number(t.profit) || 0))
+    }
+    const days = [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    const out: number[] = [0]
+    let cum = 0
+    for (const [, pnl] of days) { cum += pnl; out.push(cum) }
+    return out
+  }, [history])
+
   const equityPoints = useMemo(() => {
     const chronological = [...history].sort((a, b) => (a.closeTime || 0) - (b.closeTime || 0))
     const points: number[] = [0]
@@ -181,33 +195,54 @@ export function Dashboard({ tradingMode, onOpenPosition }: {
         </div>
       ) : (
         <>
-          <section className="dash-hero">
+          <section className="dash-hero dash-hero2">
             <div className="dash-hero-top">
               <span>Portfolio Value</span>
               <span className={`tag ${today.pnl >= 0 ? '' : 'r'}`}>{today.pnl >= 0 ? '+' : ''}{fmt(today.pnl, totals.currency)} bugun</span>
             </div>
-            <div className="dash-hero-value">{fmt(totals.balance, totals.currency)}</div>
-            <div className="dash-hero-sub">
-              <span>Equity <b>{fmt(totals.equity, totals.currency)}</b></span>
-              <span>Free margin <b>{totals.freeMargin ? fmt(totals.freeMargin, totals.currency) : '—'}</b></span>
-              <span>Margin level <b>{totals.marginLevel != null ? `${totals.marginLevel.toFixed(1)}%` : '—'}</b></span>
+            <div className="dash-hero-mid">
+              <div>
+                <div className="dash-hero-value">{fmt(totals.balance, totals.currency)}</div>
+                <div className="dash-hero-sub">
+                  <span>Equity <b>{fmt(totals.equity, totals.currency)}</b></span>
+                  <span>Free margin <b>{totals.freeMargin ? fmt(totals.freeMargin, totals.currency) : '—'}</b></span>
+                  <span>Margin level <b>{totals.marginLevel != null ? `${totals.marginLevel.toFixed(1)}%` : '—'}</b></span>
+                </div>
+              </div>
+              <div className="dash-hero-spark">
+                {equityPoints.length > 1 ? (
+                  <Sparkline values={equityPoints} positive={derived.net >= 0} id="dashboard-hero-eq" height={64} />
+                ) : (
+                  <span className="muted">Graf:</span>
+                )}
+              </div>
             </div>
           </section>
 
           <div className="dash-kpis">
-            <div className="dash-kpi"><small>Daily PNL</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><span>{today.count} bitim · {today.wins} yutuq</span></div>
-            <div className="dash-kpi"><small>Open Trade</small><strong>{totals.openPositions.length}</strong><span>ochiq pozitsiya</span></div>
-            <div className="dash-kpi"><small>Open PNL</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><span>suzuvchi natija</span></div>
-            <div className="dash-kpi"><small>Potential Profit</small><strong>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</strong><span>TPgacha kutilgan</span></div>
+            <div className="dash-kpi dash-kpi2"><small>Daily PNL</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong><span>{today.count} bitim · {today.wins} yutuq</span>{dailySeries.length > 1 && <Sparkline values={dailySeries} positive={today.pnl >= 0} id="kpi-daily" height={34} />}</div>
+            <div className="dash-kpi dash-kpi2"><small>Open Trade</small><strong>{totals.openPositions.length}</strong><span>ochiq pozitsiya</span>{totals.openPositions.length > 0 && <Sparkline values={totals.openPositions.map((x) => Number(x.pos.profit) || 0)} positive={totals.floating >= 0} id="kpi-open" height={34} />}</div>
+            <div className="dash-kpi dash-kpi2"><small>Open PNL</small><strong className={totals.floating >= 0 ? 'up' : 'down'}>{signed(totals.floating, totals.currency)}</strong><span>suzuvchi natija</span>{totals.openPositions.length > 0 && <Sparkline values={totals.openPositions.map((x) => Number(x.pos.profit) || 0)} positive={totals.floating >= 0} id="kpi-pnl" height={34} />}</div>
+            <div className="dash-kpi dash-kpi2"><small>Potential Profit</small><strong>{totals.potential > 0 ? signed(totals.potential, totals.currency) : '—'}</strong><span>TPgacha kutilgan</span>{totals.openPositions.length > 0 && <Sparkline values={totals.openPositions.map((x) => Number(x.pos.tp) > 0 ? Math.abs(Number(x.pos.tp) - Number(x.pos.price_open)) * Number(x.pos.volume || 0) * (Number((x.pos as { contract?: number }).contract) || 1) : 0)} positive={totals.potential > 0} id="kpi-pot" height={34} />}</div>
           </div>
 
           <div className="card dash-card">
             <div className="dash-card-head"><strong>Today's Statistics</strong><span className="tag">{today.count} bitim</span></div>
-            <div className="dash-today">
-              <div><small>Yutuqlar</small><strong className="up">{today.wins}</strong></div>
-              <div><small>Zararlar</small><strong className="down">{today.count - today.wins}</strong></div>
-              <div><small>Net P&amp;L</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong></div>
-              <div><small>Hisoblar</small><strong>{visibleAccounts.length} ulangan</strong></div>
+            <div className="dash-today2">
+              <div className="dash-ring-wrap">
+                <svg className="dash-ring" viewBox="0 0 84 84" aria-hidden="true">
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="var(--surface-2)" strokeWidth="10" />
+                  <circle cx="42" cy="42" r="34" fill="none" stroke={today.pnl >= 0 ? 'var(--up)' : 'var(--down)'} strokeWidth="10" strokeLinecap="round"
+                    strokeDasharray={`${today.count ? (today.wins / today.count) * 213.6 : 0} 213.6`} transform="rotate(-90 42 42)" />
+                </svg>
+                <div className="dash-ring-center"><b>{today.count ? Math.round((today.wins / today.count) * 100) : 0}%</b><small>winrate</small></div>
+              </div>
+              <div className="dash-today">
+                <div><small>Yutuqlar</small><strong className="up">{today.wins}</strong></div>
+                <div><small>Zararlar</small><strong className="down">{today.count - today.wins}</strong></div>
+                <div><small>Net P&amp;L</small><strong className={today.pnl >= 0 ? 'up' : 'down'}>{signed(today.pnl, totals.currency)}</strong></div>
+                <div><small>Hisoblar</small><strong>{visibleAccounts.length} ulangan</strong></div>
+              </div>
             </div>
             <div className="dash-risk">
               <small>Risk / Prosadka (tarix asosida)</small>

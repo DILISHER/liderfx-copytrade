@@ -681,3 +681,19 @@ button:active{transform:scale(.98)}
 @media(min-width:900px){.dash-kpis{grid-template-columns:repeat(4,1fr)}}
 .dash-chart-card .spark{width:100%;margin-top:10px}
 .dash-chart-range{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:6px}
+
+/* Dashboard: trader-card style hero + KPI sparklines + ring */
+.dash-hero2{background:linear-gradient(145deg,#ffffff,#f8fafc);position:relative;overflow:hidden}
+.dash-hero2:before{content:"";position:absolute;right:-40px;top:-40px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(17,24,39,.08),transparent 65%)}
+.dash-hero-mid{display:flex;gap:14px;align-items:center;position:relative}
+.dash-hero-mid>div:first-child{flex:1;min-width:0}
+.dash-hero-spark{width:44%;min-width:120px}
+.dash-kpi2 .spark{width:100%;margin-top:8px}
+.dash-today2{display:flex;gap:14px;align-items:center}
+.dash-today2 .dash-today{flex:1}
+.dash-ring-wrap{position:relative;width:84px;height:84px;flex:0 0 auto}
+.dash-ring{width:84px;height:84px}
+.dash-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.dash-ring-center b{font-size:16px;line-height:1}
+.dash-ring-center small{color:var(--muted);font-size:9px}
+@media(max-width:420px){.dash-hero-mid{flex-direction:column;align-items:stretch}.dash-hero-spark{width:100%}.dash-today2{flex-direction:column;align-items:stretch}.dash-ring-wrap{margin:0 auto}}
