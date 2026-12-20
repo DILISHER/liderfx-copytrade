@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from './Icons'
 import type { NotificationSettings } from '../types'
 import { isLanguageId, LANGUAGE_OPTIONS, t, type LanguageId } from '../i18n'
@@ -50,34 +50,17 @@ const read = <T,>(key: string, fallback: T): T => {
   }
 }
 
-function base32(bytes: Uint8Array): string {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-  let out = ''
-  let buffer = 0
-  let bits = 0
-  for (const byte of bytes) {
-    buffer = (buffer << 8) | byte
-    bits += 8
-    while (bits >= 5) {
-      out += alphabet[(buffer >>> (bits - 5)) & 31]
-      bits -= 5
-    }
-  }
-  if (bits > 0) out += alphabet[(buffer << (5 - bits)) & 31]
-  return out
-}
-
 export function Settings({
   user, isTelegram, darkMode, onDarkModeChange, language, onLanguageChange,
-  notificationSettings, onOpenNotifications, onOpenRegister, onOpenPortfolio, onOpenProfile, onClearLocalData, onNavigate,
+  notificationSettings, onOpenNotifications, onClearLocalData,
 }: Props) {
   const tr = (key: Parameters<typeof t>[1]) => t(language, key)
   const [basic, setBasic] = useState<BasicInformation>(() => read('ct_basic_info_v1', {
     firstName: user?.first_name ?? '', lastName: user?.last_name ?? '', username: user?.username ?? '', email: '', photoUrl: user?.photo_url ?? '',
   }))
   const [external, setExternal] = useState<ExternalAccounts>(() => read('ct_external_accounts_v1', { telegram: '', instagram: '', youtube: '' }))
-  const [twoFa, setTwoFa] = useState(() => read<{ enabled: boolean; secret: string }>('ct_2fa_v1', { enabled: false, secret: '' }))
-  const [authCode, setAuthCode] = useState('')
+  // Avvalgi versiyadagi soxta 2FA maxfiy kalitni brauzerda ochiq saqlardi — uni o'chiramiz.
+  useEffect(() => { try { localStorage.removeItem('ct_2fa_v1') } catch { /* ignore */ } }, [])
 
   const referralLink = useMemo(() => {
     const id = user?.id ?? 'demo'
@@ -100,23 +83,6 @@ export function Settings({
     try { await navigator.clipboard.writeText(text) } catch { /* clipboard yo'q */ }
   }
 
-  const generate2fa = () => {
-    const bytes = new Uint8Array(20)
-    crypto.getRandomValues(bytes)
-    const next = { enabled: twoFa.enabled, secret: base32(bytes) }
-    setTwoFa(next)
-    localStorage.setItem('ct_2fa_v1', JSON.stringify(next))
-  }
-
-  const toggle2fa = () => {
-    // Real backend TOTP verify keyin; hozir UI + secret. `authCode` 6-digit validate.
-    if (!twoFa.enabled && (!twoFa.secret || !/^\d{6}$/.test(authCode))) return
-    const next = { ...twoFa, enabled: !twoFa.enabled }
-    setTwoFa(next)
-    localStorage.setItem('ct_2fa_v1', JSON.stringify(next))
-    setAuthCode('')
-  }
-
   const shareReferral = async () => {
     if (navigator.share) {
       try { await navigator.share({ title: 'CopyTrade', url: referralLink }) ; return } catch { /* user canceled */ }
@@ -133,22 +99,6 @@ export function Settings({
         </div>
       </header>
 
-      <div className="menu-list settings-list">
-        <button className="menu-row" onClick={() => onNavigate('dashboard')}><span>▦</span><span>Dashboard</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('accounts')}><span>▤</span><span>MT5 Accounts</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('market')}><span>♟</span><span>My Traders</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={onOpenPortfolio}><Icon name="copy" size={18} /><span>Copy Trading</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('results')}><span>▦</span><span>Positions</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('results')}><span>◷</span><span>Trading History</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('analytics')}><span>◈</span><span>Statistics</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('subscription')}><span>★</span><span>Subscriptions</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={onOpenProfile}><Icon name="user" size={18} /><span>{tr('profile')}</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={onOpenNotifications}><Icon name="bell" size={18} /><span>{tr('notifications')}</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('journal')}><span>📖</span><span>Journal</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('markets')}><span>↗</span><span>Watchlist & Markets</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={() => onNavigate('support')}><span>✉</span><span>Support</span><Icon name="arrow" size={15} /></button>
-        <button className="menu-row" onClick={onOpenRegister}><Icon name="check" size={18} /><span>Royxatdan o'tish</span><Icon name="arrow" size={15} /></button>
-      </div>
 
 
 
@@ -186,21 +136,11 @@ export function Settings({
         </div>
 
         <div className="settings-subtitle">{tr('googleAuthenticator')}</div>
-        <p className="settings-note">UI + secret; backend TOTP verify keyin. Real 2FA hozir yo'q.</p>
-        <div className="settings-actions">
-          <button className="btn-outline" type="button" onClick={generate2fa}>Generate secret</button>
-          <button className="btn-outline" type="button" onClick={() => copy(twoFa.secret)}><Icon name="copy" size={15} />{tr('copy')}</button>
-        </div>
-        {twoFa.secret && <>
-          <input className="secret-input" readOnly value={twoFa.secret} />
-          <input
-            className="secret-input" inputMode="numeric" maxLength={6} placeholder="6-digit code"
-            value={authCode} onChange={(e) => setAuthCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          />
-          <button className={twoFa.enabled ? 'btn' : 'btn-outline'} type="button" onClick={toggle2fa}>
-            {twoFa.enabled ? '2FA enabled' : 'Enable 2FA'}
-          </button>
-        </>}
+        <p className="settings-note">
+          Hozir ilovaga kirish Telegram akkauntingiz orqali tekshiriladi. Himoyani kuchaytirish uchun Telegram’da
+          “Ikki bosqichli tasdiqlash” ni yoqing (Sozlamalar → Maxfiylik). Ilova ichidagi Authenticator kodi
+          server tomonida tekshiruv bilan keyingi bosqichda qo‘shiladi.
+        </p>
 
         <div className="settings-subtitle">{tr('loggedInDevice')}</div>
         <div className="device-row"><Icon name="shield" size={17} /><span>{tr('currentDevice')}</span><small>{currentDevice}</small></div>

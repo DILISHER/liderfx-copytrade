@@ -404,7 +404,17 @@ export default function App() {
         ) : (
           <>
             {tab === 'dashboard' && (
-              <Dashboard tradingMode={tradingMode} onOpenPosition={() => changeTab('portfolio')} />
+              <Dashboard
+                tradingMode={tradingMode}
+                onTradingModeChange={setTradingMode}
+                traders={TRADERS}
+                onOpenTrader={openTrader}
+                onSeeAllTraders={() => changeTab('market')}
+                onOpenWallet={() => changeTab('wallet')}
+                onOpenAccounts={() => changeTab('accounts')}
+                onLinkAccount={openMt5Link}
+                onOpenPosition={() => changeTab('portfolio')}
+              />
             )}
             {tab === 'wallet' && <WalletPage onLinkAccount={openMt5Link} />}
             {tab === 'results' && <ResultsPage />}

@@ -170,15 +170,7 @@ export function Portfolio({
         </div>
       </header>
 
-      <div className="portfolio-mode-row">
-        <TradingModeSwitch tradingMode={tradingMode} onTradingModeChange={onTradingModeChange} />
-        <span className="muted">{tradingMode === 'demo' ? 'Demo hisoblar ko‘rinadi' : 'Live hisoblar ko‘rinadi'}</span>
-      </div>
-
-      <div id="mt5-account-link">
-        <Mt5AccountLink formOnly />
-      </div>
-
+      <TradingModeSwitch tradingMode={tradingMode} onTradingModeChange={onTradingModeChange} />
 
       {hasRealAccounts ? (
         <>
@@ -370,7 +362,7 @@ export function Portfolio({
           <div className="portfolio-empty">
             <div className="empty-icon"><Icon name="copy" size={26} /></div>
             <strong>MT5 hisob hali ulanmagan</strong>
-            <p>Follower kartasi va hajm sozlamalari shu yerda ko‘rinadi. Hisobni ulash formasi ushbu sahifa tepasida.</p>
+            <p>Follower kartasi va hajm sozlamalari shu yerda ko‘rinadi. Hisobni ulash formasi ushbu sahifaning pastida.</p>
             <button className="btn-outline" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>MT5 hisobni ulash</button>
           </div>
 
@@ -482,6 +474,12 @@ export function Portfolio({
           )}
         </>
       )}
+
+      {/* CopyFX: avval natija va nusxalar, hisob ulash formasi pastda */}
+      <div className="section-head"><h3>{hasRealAccounts ? 'Yana hisob ulash' : 'MT5 hisob ulash'}</h3></div>
+      <div id="mt5-account-link">
+        <Mt5AccountLink formOnly />
+      </div>
     </div>
   )
 }
