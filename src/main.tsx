@@ -1,7 +1,8 @@
-import React from 'react'
+﻿import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
+import './copyfx.css'
 
 // Render paytidagi xato qora ekranga aylanmasin: ekranda xato matni va qayta yuklash tugmasi chiqadi.
 try {

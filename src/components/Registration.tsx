@@ -83,7 +83,7 @@ export function Registration({ onDone }: { onDone: () => void }) {
         </div>
         <h3>{tr('accountSecurity')}</h3>
         <div className="external-grid">
-          <label>Birja accountlari<input value={form.exchangeAccounts} onChange={(e) => setForm({ ...form, exchangeAccounts: e.target.value })} placeholder="Binance/Bybit/OKX/MT5" /></label>
+          <label>MT5 hisoblari<input value={form.exchangeAccounts} onChange={(e) => setForm({ ...form, exchangeAccounts: e.target.value })} placeholder="MT5 login / server" /></label>
           <label>Prop accountlar<input placeholder="Prop company accountlari" /></label>
           <label>Broker accountlar<input placeholder="Forex broker" /></label>
           <label>KYC<button type="button" className="btn-outline" onClick={() => setForm({ ...form, kycVerified: !form.kycVerified })}>{form.kycVerified ? 'KYC tayyor' : 'KYC ulash'}</button></label>

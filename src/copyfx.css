@@ -1,0 +1,236 @@
+/* CopyFX dizayn tizimi — index.css dan keyin yuklanadi va uning ranglarini almashtiradi.
+   Ranglar faqat shu yerdagi o'zgaruvchilardan olinadi; komponentlar qattiq rang yozmasin.
+   Standart mavzu: qorong'i (CopyFX). Yorug' mavzu Sozlamalarda qoladi. */
+
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #eef2f7;
+  --text: #0f1722;
+  --text-soft: #3a4556;
+  --muted: #667085;
+  --border: #e2e7ef;
+  --accent: #3d7bff;
+  --accent-soft: #2f5fc4;
+  --accent-text: #ffffff;
+  --up: #1fa971;
+  --down: #e5484d;
+  --warn: #c98a0c;
+  --radius: 14px;
+  --shadow: 0 4px 16px rgba(15, 23, 34, 0.05);
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b0f15;
+  --surface: #121821;
+  --surface-2: #18202b;
+  --text: #e8ecf2;
+  --text-soft: #c3cddb;
+  --muted: #8590a0;
+  --border: #222b38;
+  --accent: #3d7bff;
+  --accent-soft: #8aa8e8;
+  --accent-text: #ffffff;
+  --up: #2fbf86;
+  --down: #ec5b5b;
+  --warn: #e0a526;
+  --shadow: none;
+}
+
+body { font-variant-numeric: tabular-nums; }
+
+/* index.css dagi qattiq yozilgan "qora tugma" ranglarini tokenlarga qaytaramiz */
+.btn-primary, .btn-small, .dash-refresh,
+.chip.active, .segmented button.active, .periods button.active,
+.mode-switch button.active, .nav-more-item.on,
+:root[data-theme='dark'] .btn-primary, :root[data-theme='dark'] .btn-small {
+  background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+}
+.btn-primary:hover, .btn-small:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+.mode-switch button.active.live { background: var(--down); }
+.btn-outline, .topup-btn, :root[data-theme='dark'] .btn-outline {
+  background: var(--surface-2); color: var(--text); border-color: var(--border);
+}
+.btn-small.outline { background: transparent; color: var(--down); border: 1px solid var(--down); }
+.nav-more-icon, .nav-more-item.on .nav-more-icon { background: var(--surface); color: var(--text); }
+.cmd-save { background: var(--up); border-color: var(--up); }
+.cmd-safe { background: var(--accent); border-color: var(--accent); }
+.cmd-danger { background: var(--down); border-color: var(--down); }
+.pos-side.buy { background: color-mix(in srgb, var(--up) 15%, transparent); color: var(--up); }
+.pos-side.sell { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+.mt5-status.pending, .risk-medium { color: var(--warn); }
+.risk-medium { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.dash-hero, .dash-hero2 { background: var(--surface); box-shadow: var(--shadow); }
+.dash-hero2:before { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%); }
+.dash-cal-day.win { background: color-mix(in srgb, var(--up) 14%, var(--surface)); border-color: color-mix(in srgb, var(--up) 40%, transparent); color: var(--up); }
+.dash-cal-day.loss { background: color-mix(in srgb, var(--down) 14%, var(--surface)); border-color: color-mix(in srgb, var(--down) 40%, transparent); color: var(--down); }
+.trophy-icon { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+
+/* ---------- Yuqori panel (☰ · sarlavha · qo'ng'iroq) ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 10px;
+  max-width: 540px; margin: 0 auto; width: 100%;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-title { flex: 1; font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+.topbar-title small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+.icon-btn {
+  position: relative; width: 38px; height: 38px; flex: 0 0 auto;
+  display: grid; place-items: center; border-radius: 11px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text);
+}
+.icon-btn .dot-badge {
+  position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--down); box-shadow: 0 0 0 2px var(--surface);
+}
+.mode-pill {
+  font-size: 10px; font-weight: 800; letter-spacing: .6px; padding: 4px 8px; border-radius: 999px;
+  color: var(--accent-soft); background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mode-pill.live { color: var(--down); background: color-mix(in srgb, var(--down) 14%, transparent); }
+
+/* ---------- Pastki 4 ta tab ---------- */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; transform: none;
+  width: 100%; max-width: none;
+  display: flex; justify-content: space-around;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px); border-top: 1px solid var(--border);
+}
+.nav-item, .nav-item.active, :root[data-theme='dark'] .nav-item.active {
+  position: relative; flex: 1; background: transparent; border-radius: 10px;
+}
+.nav-item.active { color: var(--accent); }
+.nav-item.active::before {
+  content: ""; position: absolute; top: -6px; left: 30%; right: 30%; height: 2px;
+  border-radius: 0 0 2px 2px; background: var(--accent);
+}
+.nav-item span { font-size: 11px; font-weight: 600; }
+
+/* ---------- Chap menyu (drawer) ---------- */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); animation: fade .18s ease; }
+.drawer {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 61; width: min(84vw, 320px);
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow-y: auto;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  animation: drawerIn .22s ease;
+}
+@keyframes drawerIn { from { transform: translateX(-100%); } to { transform: none; } }
+.drawer-head { display: flex; align-items: center; gap: 10px; padding: 4px 6px 14px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.drawer-head strong { display: block; font-size: 15px; }
+.drawer-head small { color: var(--muted); font-size: 12px; }
+.drawer-group { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 12px 8px 4px; }
+.drawer-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 11px 10px; border-radius: 10px; color: var(--text); font-size: 14px;
+}
+.drawer-item:active, .drawer-item.on { background: var(--surface-2); }
+.drawer-item.on { color: var(--accent); }
+.drawer-item > span { flex: 1; text-align: left; }
+.drawer-foot { margin-top: auto; padding: 14px 8px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+/* ---------- Umumiy CopyFX bloklari ---------- */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.panel h3 { font-size: 14px; margin: 0 0 10px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.panel-head h3 { margin: 0; }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.kv:first-of-type { border-top: 0; }
+.kv span { color: var(--muted); }
+.kv b { font-weight: 650; }
+.big-num { font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+.label-sm { color: var(--muted); font-size: 12px; }
+.note {
+  display: flex; gap: 10px; align-items: flex-start; font-size: 12px; line-height: 1.5; color: var(--text-soft);
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+}
+.note.info { background: color-mix(in srgb, var(--accent) 9%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.row-gap { display: flex; gap: 8px; }
+.row-gap > * { flex: 1; }
+.btn-primary.block, .btn-outline.block { width: 100%; justify-content: center; }
+
+/* Treyder qatori (CopyFX ro'yxati) */
+.trader-card { border-radius: var(--radius); }
+.tc-mid .tc-roi span { font-size: 22px; }
+
+/* Profil */
+.pf-head { display: flex; align-items: center; gap: 14px; }
+.pf-avatar {
+  width: 58px; height: 58px; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center;
+  font-size: 22px; font-weight: 800; color: var(--accent-text); background: var(--accent); object-fit: cover;
+}
+.pf-name { font-size: 18px; font-weight: 750; }
+.pf-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.pf-stats div { background: var(--surface-2); border-radius: 11px; padding: 10px; }
+.pf-stats small { display: block; color: var(--muted); font-size: 11px; }
+.pf-stats b { font-size: 15px; }
+
+/* Hamyon → broker balansi */
+.acct-card { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 12px; margin-top: 10px; }
+.acct-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.acct-card-top strong { font-family: var(--mono); font-size: 13px; }
+.badge { font-size: 10px; font-weight: 800; letter-spacing: .4px; padding: 3px 7px; border-radius: 999px; text-transform: uppercase; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-soft); }
+.badge.live { background: color-mix(in srgb, var(--down) 14%, transparent); color: var(--down); }
+.badge.ok { background: color-mix(in srgb, var(--up) 14%, transparent); color: var(--up); }
+.badge.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--text-soft); }
+
+/* Sarlavha yuqori panelda turadi — ekran ichidagi katta h1 takrorlanmasin */
+.has-topbar .page-head h1 { display: none; }
+.has-topbar .page-head p { margin-top: 0; }
+.has-topbar .screen { padding-top: 14px; }
+.has-topbar .page-head:not(:has(p, button, select, span, a)) { display: none; }
+.version { text-align: center; color: var(--muted); font-size: 11px; margin: 16px 0 8px; }
+
+/* ---------- Treyder kartasi va qatori (CopyFX) ---------- */
+.cfx-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; text-align: left; }
+.cfx-card-top { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; color: var(--text); }
+.cfx-roi { text-align: right; }
+.cfx-roi strong { display: block; font-size: 20px; font-weight: 750; letter-spacing: -0.4px; }
+.cfx-roi small { color: var(--muted); font-size: 11px; }
+.cfx-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cfx-metrics > div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.cfx-metrics small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+.cfx-metrics b { font-size: 14px; }
+.cfx-metrics .risk { display: inline-block; font-size: 11px; }
+.cfx-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; text-align: left; color: var(--text); border-top: 1px solid var(--border); }
+.cfx-row:first-child { border-top: 0; }
+.cfx-row .tc-id { flex: 1; min-width: 0; }
+.cfx-row-spark { width: 64px; flex: 0 0 auto; }
+.panel.flush { padding: 0; overflow: hidden; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; }
+.section-head h3 { margin: 0; font-size: 14px; }
+.link-btn { color: var(--accent); font-size: 13px; font-weight: 600; }
+
+/* ---------- Asosiy ekran (CopyFX) ---------- */
+.seg { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+.seg button { flex: 1; padding: 9px 4px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg button.active { background: var(--accent); color: var(--accent-text); }
+.seg button.active.live { background: var(--down); }
+.broker-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: var(--text); padding: 12px 14px; }
+.broker-row .ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent-soft); flex: 0 0 auto; }
+.broker-row > div { flex: 1; min-width: 0; }
+.broker-row small { display: block; color: var(--muted); font-size: 12px; }
+.home-equity { margin: 4px 2px 12px; }
+.home-equity .big-num { margin: 4px 0 6px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.pill.up { background: color-mix(in srgb, var(--up) 14%, transparent); }
+.pill.down { background: color-mix(in srgb, var(--down) 14%, transparent); }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.stats3 > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.stats3 small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+.stats3 b { font-size: 15px; }
+.cfx-trade { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; text-align: left; color: var(--text); border-top: 1px solid var(--border); }
+.cfx-trade:first-child { border-top: 0; }
+.cfx-trade > div { flex: 1; min-width: 0; }
+.cfx-trade small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }

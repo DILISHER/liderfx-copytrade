@@ -265,7 +265,7 @@ export function CalendarPage() {
   )
 }
 
-const MARKET_SYMBOLS = ['EURUSD', 'GBPUSD', 'XAUUSD', 'USDJPY', 'US30', 'NAS100', 'GER40', 'BTCUSD']
+const MARKET_SYMBOLS = ['EURUSD', 'GBPUSD', 'XAUUSD', 'USDJPY', 'US30', 'NAS100', 'GER40']
 export function MarketPage() {
   const [rows, setRows] = useState<Array<{ symbol: string; price: number | null; changePct24h: number | null; error?: string }>>([])
   const [loading, setLoading] = useState(true)
@@ -311,13 +311,16 @@ export function AccountsPage({ onAdd }: { onAdd: () => void }) {
     void run()
     return () => { cancelled = true }
   }, [])
-  void onAdd
   if (loading) return <div className="screen"><header className="page-head"><div><h1>Accounts</h1><p>Yuklanmoqda…</p></div></header><div className="dash-skeleton" /></div>
   return (
     <div className="screen">
       <header className="page-head"><div><h1>Accounts</h1><p>{accounts.length} ta MT5 hisob</p></div></header>
       {accounts.length === 0 ? (
-        <div className="dash-empty"><strong>Hisob ulanmagan</strong><p>Portfel bo‘limidan birinchi MT5 hisobni ulang.</p></div>
+        <div className="dash-empty">
+          <strong>Hisob ulanmagan</strong>
+          <p>Birinchi MT5 hisobingizni ulang.</p>
+          <button type="button" className="btn-small" style={{ marginTop: 12 }} onClick={onAdd}>+ MT5 hisob ulash</button>
+        </div>
       ) : accounts.map((a) => (
         <div className="card dash-card" key={a.id}>
           <div className="dash-card-head"><strong>{a.role === 'trader' ? 'Treyder' : 'Follower'} · {a.loginMasked}</strong><span className={`mt5-status ${a.status}`}>{a.status}</span></div>

@@ -4,8 +4,7 @@ import { Baskets } from './Baskets'
 import { Squads } from './Squads'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
-import { EXCHANGES } from '../data/mockData'
-import type { Basket, Exchange, RiskLevel, Squad, SquadJoin, Trader } from '../types'
+import type { Basket, RiskLevel, Squad, SquadJoin, Trader } from '../types'
 
 type SortKey = 'roi30d' | 'followers' | 'winRate'
 type Segment = 'traders' | 'baskets' | 'squads'
@@ -28,17 +27,16 @@ export function Marketplace({
   const tr = useT()
   const [segment, setSegment] = useState<Segment>('traders')
   const [query, setQuery] = useState('')
-  const [exchange, setExchange] = useState<Exchange | 'all'>('all')
   const [risk, setRisk] = useState<RiskLevel | 'all'>('all')
   const [sort, setSort] = useState<SortKey>('roi30d')
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
     return traders
-      .filter((t) => (exchange === 'all' || t.exchange === exchange) && (risk === 'all' || t.risk === risk))
+      .filter((t) => risk === 'all' || t.risk === risk)
       .filter((t) => !q || `${t.name} ${t.handle} ${t.specialties.join(' ')}`.toLowerCase().includes(q))
       .sort((a, b) => b[sort] - a[sort])
-  }, [traders, query, exchange, risk, sort])
+  }, [traders, query, risk, sort])
 
   return (
     <div className="screen">
@@ -72,19 +70,6 @@ export function Marketplace({
               placeholder={tr('searchPlaceholder')}
             />
             {query && <button onClick={() => setQuery('')} className="clear"><Icon name="close" size={14} /></button>}
-          </div>
-
-          <div className="filter-scroll">
-            <button className={`chip ${exchange === 'all' ? 'active' : ''}`} onClick={() => setExchange('all')}>Barchasi</button>
-            {EXCHANGES.map((e) => (
-              <button
-                key={e.id}
-                className={`chip ${exchange === e.id ? 'active' : ''}`}
-                onClick={() => setExchange(e.id)}
-              >
-                <i className="dot" style={{ background: e.color }} /> {e.label}
-              </button>
-            ))}
           </div>
 
           <div className="secondary-row">

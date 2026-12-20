@@ -14,6 +14,9 @@ import { Profile } from './components/Profile'
 import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
+import { TopBar } from './components/TopBar'
+import { DrawerMenu } from './components/DrawerMenu'
+import { WalletPage } from './components/WalletPage'
 import { Settings } from './components/Settings'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Registration } from './components/Registration'
@@ -26,6 +29,26 @@ const KEYS = {
   joins: 'ct_joins_v1',
   notifications: 'ct_notifs_v1',
   settings: 'ct_settings_v1',
+}
+
+// Yuqori paneldagi sarlavhalar (CopyFX: sarlavha ekranda emas, panelda).
+const TITLES: Partial<Record<Tab, string>> = {
+  dashboard: 'Asosiy',
+  market: 'Treyderlar',
+  portfolio: 'Portfel',
+  profile: 'Profil',
+  wallet: 'Hamyon',
+  accounts: 'MT5 hisoblar',
+  results: 'Pozitsiyalar va tarix',
+  journal: 'Jurnal',
+  analytics: 'Statistika',
+  calendar: 'Kalendar',
+  markets: 'Bozorlar',
+  leaderboard: 'Reyting',
+  notifications: 'Bildirishnomalar',
+  menu: 'Sozlamalar',
+  register: 'Ro‘yxatdan o‘tish',
+  support: 'Yordam',
 }
 
 const DEFAULT_SETTINGS: NotificationSettings = { trades: true, copy: true, risk: true, digest: false }
@@ -68,9 +91,10 @@ export default function App() {
     const stored = localStorage.getItem('ct_dark_mode_v1')
     if (stored === '1') return true
     if (stored === '0') return false
-    // Standart: yorug' minimal (foydalanuvchi tanlovi). Saqlangan tanlov bo'lmasa ham yorug'.
-    return false
+    // Standart: CopyFX qorong'i mavzusi. Yorug' mavzu Sozlamalarda tanlanadi.
+    return true
   })
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [language, setLanguage] = useState<LanguageId>(() => { const raw = localStorage.getItem('ct_language_v1'); return isLanguageId(raw) ? raw : 'uz' })
   const [selected, setSelected] = useState<Trader | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
@@ -340,10 +364,32 @@ export default function App() {
   }
 
   const activeCopy = selected ? copies.find((c) => c.traderId === selected.id) : undefined
+  const userName = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
+
+  const openMt5Link = () => {
+    changeTab('portfolio')
+    window.setTimeout(() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+  }
 
   return (
     <LanguageContext.Provider value={language}>
-    <div className="app">
+    <div className="app has-topbar">
+      {!selected && (
+        <TopBar
+          title={TITLES[tab] ?? 'CopyFX'}
+          unread={unread}
+          tradingMode={tradingMode}
+          onMenu={() => { haptic('light'); setDrawerOpen(true) }}
+          onBell={() => changeTab('notifications')}
+        />
+      )}
+      <DrawerMenu
+        open={drawerOpen}
+        active={tab}
+        userName={userName}
+        onClose={() => setDrawerOpen(false)}
+        onNavigate={changeTab}
+      />
       <div className="content">
         <ErrorBoundary key={`${tab}-${selected?.id ?? ''}`}>
         {selected ? (
@@ -358,14 +404,25 @@ export default function App() {
         ) : (
           <>
             {tab === 'dashboard' && (
-              <Dashboard tradingMode={tradingMode} onOpenPosition={() => changeTab('portfolio')} />
+              <Dashboard
+                tradingMode={tradingMode}
+                onTradingModeChange={setTradingMode}
+                traders={TRADERS}
+                onOpenTrader={openTrader}
+                onSeeAllTraders={() => changeTab('market')}
+                onOpenWallet={() => changeTab('wallet')}
+                onOpenAccounts={() => changeTab('accounts')}
+                onLinkAccount={openMt5Link}
+                onOpenPosition={() => changeTab('portfolio')}
+              />
             )}
+            {tab === 'wallet' && <WalletPage onLinkAccount={openMt5Link} />}
             {tab === 'results' && <ResultsPage />}
             {tab === 'journal' && <JournalPage />}
             {tab === 'analytics' && <AnalyticsPage />}
             {tab === 'calendar' && <CalendarPage />}
             {tab === 'markets' && <MarketPage />}
-            {tab === 'accounts' && <AccountsPage onAdd={() => changeTab('portfolio')} />}
+            {tab === 'accounts' && <AccountsPage onAdd={openMt5Link} />}
             {tab === 'bots' && <ComingSoonPage title="My Bots" text="Bot strategiyalari va signallar" />}
             {tab === 'terminal' && <ComingSoonPage title="Trading Terminal" text="Jonli grafik va buyruqlar" />}
             {tab === 'signals' && <ComingSoonPage title="Signals" text="Treyder signallari oqimi" />}
@@ -421,7 +478,15 @@ export default function App() {
               />
             )}
             {tab === 'profile' && (
-              <Profile user={user} isTelegram={isTelegram} balance={balance} copies={copies.length} traders={TRADERS} />
+              <Profile
+                user={user}
+                isTelegram={isTelegram}
+                balance={balance}
+                copies={copies.length}
+                tradingMode={tradingMode}
+                onNavigate={changeTab}
+                onLinkAccount={openMt5Link}
+              />
             )}
             {tab === 'register' && <Registration onDone={() => changeTab('menu')} />}
             {tab === 'menu' && (
@@ -446,7 +511,7 @@ export default function App() {
         </ErrorBoundary>
       </div>
 
-      <BottomNav active={tab} onChange={changeTab} unread={unread} />
+      <BottomNav active={tab} onChange={changeTab} />
 
       {modal?.kind === 'copy' && (
         <AmountModal
