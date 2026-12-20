@@ -40,7 +40,7 @@ export function BrokerSection({ title, storageKey, role }: { title: string; stor
 
       <div className="settings-grid">
         <label>Broker<input placeholder="MT5 broker / Forex / prop" value={form.brokerName} onChange={(e) => setForm({ ...form, brokerName: e.target.value })} /></label>
-        <label>Turi<select value={form.brokerType} onChange={(e) => setForm({ ...form, brokerType: e.target.value as BrokerConnection['brokerType'] })}><option value="mt5">MT5</option><option value="forex">Forex</option><option value="crypto">Crypto</option><option value="prop">Prop</option></select></label>
+        <label>Turi<select value={form.brokerType} onChange={(e) => setForm({ ...form, brokerType: e.target.value as BrokerConnection['brokerType'] })}><option value="mt5">MT5</option><option value="forex">Forex</option><option value="prop">Prop</option></select></label>
         <label>Account login<input value={form.accountLogin} onChange={(e) => setForm({ ...form, accountLogin: e.target.value })} /></label>
         <label>Server<input value={form.server} onChange={(e) => setForm({ ...form, server: e.target.value })} /></label>
         <label>Account type<select value={form.accountType} onChange={(e) => setForm({ ...form, accountType: e.target.value as BrokerConnection['accountType'] })}><option value="demo">Demo</option><option value="live">Live</option><option value="prop">Prop</option></select></label>

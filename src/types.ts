@@ -1,11 +1,12 @@
-export type Exchange = 'binance' | 'bybit' | 'okx' | 'forex'
+// Faqat MT5 Forex. Kripto birjalar keyinroq alohida qo'shiladi.
+export type Exchange = 'forex'
 export type RiskLevel = 'low' | 'medium' | 'high'
 export type TraderRole = 'copy_trader' | 'trader'
 
 export interface BrokerConnection {
   id: string
   brokerName: string
-  brokerType: 'mt5' | 'forex' | 'crypto' | 'prop'
+  brokerType: 'mt5' | 'forex' | 'prop'
   accountLogin: string
   server: string
   accountType: 'demo' | 'live' | 'prop'
@@ -135,4 +136,4 @@ export interface NotificationSettings {
   digest: boolean
 }
 
-export type Tab = 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'accounts' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support'
+export type Tab = 'wallet' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'accounts' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support'

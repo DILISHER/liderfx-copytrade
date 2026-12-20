@@ -1,9 +1,7 @@
-import { useState } from 'react'
 import { Icon } from './Icons'
 import { compact, pct } from '../utils/format'
 import { useT } from '../i18n'
-import { EXCHANGES } from '../data/mockData'
-import type { Exchange, Trader } from '../types'
+import type { Trader } from '../types'
 
 interface Props {
   traders: Trader[]
@@ -12,10 +10,7 @@ interface Props {
 
 export function Leaderboard({ traders, onOpen }: Props) {
   const tr = useT()
-  const [exchange, setExchange] = useState<Exchange | 'all'>('all')
-  const list = [...traders]
-    .filter((t) => exchange === 'all' || t.exchange === exchange)
-    .sort((a, b) => b.roi30d - a.roi30d)
+  const list = [...traders].sort((a, b) => b.roi30d - a.roi30d)
 
   return (
     <div className="screen">
@@ -26,15 +21,6 @@ export function Leaderboard({ traders, onOpen }: Props) {
         </div>
         <span className="trophy-icon"><Icon name="trophy" size={22} /></span>
       </header>
-
-      <div className="filter-scroll">
-        <button className={`chip ${exchange === 'all' ? 'active' : ''}`} onClick={() => setExchange('all')}>{tr('all')}</button>
-        {EXCHANGES.map((e) => (
-          <button key={e.id} className={`chip ${exchange === e.id ? 'active' : ''}`} onClick={() => setExchange(e.id)}>
-            <i className="dot" style={{ background: e.color }} /> {e.label}
-          </button>
-        ))}
-      </div>
 
       <div className="podium">
         {list.slice(0, 3).map((t, i) => (

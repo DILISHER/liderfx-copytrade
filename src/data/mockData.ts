@@ -1,9 +1,6 @@
 import type { Basket, Exchange, RiskLevel, Squad, Trader } from '../types'
 
 export const EXCHANGES: { id: Exchange; label: string; color: string }[] = [
-  { id: 'binance', label: 'Binance', color: '#f0b90b' },
-  { id: 'bybit', label: 'Bybit', color: '#f7a600' },
-  { id: 'okx', label: 'OKX', color: '#7c8cff' },
   { id: 'forex', label: 'Forex', color: '#34c759' },
 ]
 
@@ -35,7 +32,7 @@ const tradersRaw: Omit<Trader, 'equity'>[] = [
     handle: '@maxmudovtemur',
     avatar: '🏆',
     color: '#4a9eff',
-    exchange: 'binance',
+    exchange: 'forex',
     verified: true,
     followers: 0,
     copiers: 0,
@@ -65,7 +62,7 @@ const tradersRaw: Omit<Trader, 'equity'>[] = [
     handle: '@erkaqoziyevasrorjon',
     avatar: '💎',
     color: '#a76bff',
-    exchange: 'binance',
+    exchange: 'forex',
     verified: true,
     followers: 0,
     copiers: 0,
