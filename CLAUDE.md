@@ -6,12 +6,13 @@ Foydalanuvchi o'zbek tilida yozadi: javoblar ham o'zbekcha bo'lsin.
 
 Suhbat tarixi sessiyalar va kompyuterlar orasida yo'qolishi mumkin. Shuning uchun ish holati **repoda** saqlanadi:
 
-1. **Sessiya boshida** `docs/ish-jurnali.md` ni o'qing. Foydalanuvchi "qayerda to'xtagan edik" desa, javobni shu jurnaldan va `git log` dan bering.
+1. **Sessiya boshida** `docs/ish-jurnali.md` ning faqat tepasini (eng yangi 2–3 yozuv, taxminan 60 qator) o'qing, butun faylni emas. Foydalanuvchi "qayerda to'xtagan edik" desa, javobni shu jurnaldan va `git log` dan bering.
 2. **Har bir vazifa tugagach** (yoki sessiya oxirida, hatto ish yarim qolsa ham):
    - `docs/ish-jurnali.md` ning tepasiga yangi yozuv qo'shing: sana, nima qilindi, qaysi fayllar, nima tekshirildi/tekshirilmadi, keyingi qadamlar.
    - Doimiy sozlamalar o'zgargan bo'lsa (manzillar, skriptlar, deploy), `docs/saved-state.md` ni ham yangilang.
    - Commit qilib, darhol push qiling. Push qilinmagan ish konteyner yopilganda yo'qoladi.
-3. Jurnalga **hech qachon** token, parol, MT5 login/parol yoki boshqa maxfiy ma'lumot yozilmaydi.
+3. Yozuvlar qisqa bo'lsin (5–10 qator). Jurnal 100 qatordan oshsa, eski yozuvlarni `docs/ish-jurnali-arxiv.md` ga ko'chiring; arxiv faqat kerak bo'lganda o'qiladi.
+4. Jurnalga **hech qachon** token, parol, MT5 login/parol yoki boshqa maxfiy ma'lumot yozilmaydi.
 
 ## Loyiha haqida qisqacha
 
