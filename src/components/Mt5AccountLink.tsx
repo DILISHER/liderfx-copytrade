@@ -16,7 +16,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     role: 'copier' as 'trader' | 'copier',
     accountType: 'demo' as 'demo' | 'live' | 'prop',
   })
-  const [confirmLive, setConfirmLive] = useState(false)
   const [hasToken, setHasToken] = useState(false)
   const [tokenCreatedAt, setTokenCreatedAt] = useState<string | null>(null)
   const [newToken, setNewToken] = useState('')
@@ -74,10 +73,9 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     if (!/^\d{4,12}$/.test(form.login.trim())) { setError('Login 4-12 xonali raqam bo‘lishi kerak'); return }
     if (form.server.trim().length < 2) { setError('Server nomini yozing (masalan Broker-Demo)'); return }
     if (form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
-    if (form.accountType !== 'demo' && !confirmLive) { setError('Real pul hisobi uchun tasdiqni belgilang'); return }
     setBusy(true)
     try {
-      await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim(), confirmLive: form.accountType !== 'demo' ? confirmLive : undefined })
+      await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim() })
       setForm({ ...form, password: '' })
       setDone('Hisob yuborildi va shifrlandi. Agent uni avtomatik oladi — boshqa hech narsa qilish shart emas.')
       await refresh()
@@ -128,8 +126,7 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     }
   }
 
-  const isLive = form.accountType !== 'demo'
-  const canSubmit = !busy && (!isLive || confirmLive)
+  const canSubmit = !busy
 
   return (
     <div className="cfx-connect">
@@ -166,22 +163,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
             <p className="cfx-hint">
               {form.role === 'copier' ? 'Follower: bitimlar shu hisobda nusxalanadi.' : 'Treyder: bu hisobning bitimlari signal manbasi bo‘ladi.'}
             </p>
-
-            <div className="cfx-label" style={{ marginTop: 14 }}>Hisob turi</div>
-            <div className="seg" role="radiogroup" aria-label="Hisob turi">
-              {(['demo', 'live', 'prop'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={form.accountType === t}
-                  className={`${form.accountType === t ? 'active' : ''} ${t === 'live' ? 'live' : ''}`}
-                  onClick={() => { setForm({ ...form, accountType: t }); setConfirmLive(false) }}
-                >
-                  {t === 'demo' ? 'Demo' : t === 'live' ? 'Real' : 'Prop'}
-                </button>
-              ))}
-            </div>
           </section>
 
           <section className="panel">
@@ -197,19 +178,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
               <span>MT5 parol</span>
               <input type="password" autoComplete="new-password" name="mt5-password" placeholder="••••••••" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </label>
-
-            {isLive && (
-              <div className="note warn">
-                <span>⚠️</span>
-                <span>
-                  <strong>Real pul hisobi.</strong> Bu hisobda haqiqiy pul bilan savdo bo‘ladi. Riskni tushunib, faqat o‘z hisobingizni ulang.
-                  <label className="cfx-check">
-                    <input type="checkbox" checked={confirmLive} onChange={(e) => setConfirmLive(e.target.checked)} />
-                    <span>Real pul bilan savdo riskini tushunaman</span>
-                  </label>
-                </span>
-              </div>
-            )}
 
             <button className="btn-primary block" type="button" disabled={!canSubmit} onClick={submit}>
               <Icon name={busy ? 'layers' : 'plus'} size={16} /> {busy ? 'Yuborilmoqda…' : 'Hisobni ulash'}

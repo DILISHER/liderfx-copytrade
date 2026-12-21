@@ -5,6 +5,16 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Broker ulash soddalashtirildi, menyu tozalandi (`copyfx-dizayn-2`)
+
+- "Broker ulash" (`Mt5AccountLink`): Demo/Real/Prop tanlovi va real-pul tasdig'i olib tashlandi (`accountType` serverga default `demo` bo'lib ketadi). Qolgani: rol, login, server, parol.
+- Registratsiyadagi `BrokerSection`: faqat "Hisobga nom bering", login, server (valyuta, leverage, usul, balans, equity, izoh, tur/platforma olib tashlandi).
+- Menyu: Portfel va Bozorlar bandlari olib tashlandi; o'rniga "Hisob holati" suzuvchi paneli (follower hisoblar equity/balans/ochiq P&L, bosilsa Portfel). Sozlamalar/Xavfsizlik va Ro'yxatdan o'tish faqat Profilda.
+- Profil: "Real" ko'rsatkichi o'rniga "Follower"; Portfel kartasida hisob turi yozuvi olib tashlandi.
+- Tekshirildi: build; soxta API bilan skrinshotlar. Tekshirilmadi: haqiqiy backend.
+
+---
+
 ## 2026-12-21 — Tuzilmani qayta tashkil qilish (`copyfx-dizayn-2`)
 
 - Hamyon sahifasi (`WalletPage.tsx`) va "MT5 hisoblar" sahifasi olib tashlandi; broker balansi + hisoblar endi Portfelda (faqat ulangan hisoblar, MT5 ulash tugmasi yo'q).

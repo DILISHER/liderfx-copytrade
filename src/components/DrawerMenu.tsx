@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { getBackendSession, listMt5Accounts, normalizeBalance, type Mt5Account } from '../backend'
+import { money } from '../utils/format'
 import { Icon } from './Icons'
 import type { Tab } from '../types'
 
@@ -9,7 +11,6 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Hisob',
     items: [
-      { id: 'portfolio', icon: 'wallet', label: 'Portfel (hisoblar va balans)' },
       { id: 'results', icon: 'history', label: 'Pozitsiyalar va tarix' },
     ],
   },
@@ -19,15 +20,12 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { id: 'journal', icon: 'copy', label: 'Jurnal' },
       { id: 'analytics', icon: 'chart', label: 'Statistika' },
       { id: 'calendar', icon: 'grid', label: 'Kalendar' },
-      { id: 'markets', icon: 'market', label: 'Bozorlar' },
       { id: 'leaderboard', icon: 'trophy', label: 'Reyting' },
     ],
   },
   {
     title: 'Ilova',
     items: [
-      { id: 'menu', icon: 'settings', label: 'Sozlamalar va xavfsizlik' },
-      { id: 'register', icon: 'check', label: 'Ro‘yxatdan o‘tish' },
       { id: 'support', icon: 'support', label: 'Yordam' },
     ],
   },
@@ -47,7 +45,23 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  // Suzuvchi hisob paneli: ulangan follower hisoblar umumiy equity/balansi (menyu ochilganda yangilanadi).
+  const [accounts, setAccounts] = useState<Mt5Account[] | null>(null)
+  useEffect(() => {
+    if (!open || !getBackendSession()) return
+    let cancelled = false
+    listMt5Accounts().then((r) => { if (!cancelled) setAccounts(r.accounts) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [open])
+
   if (!open) return null
+  const copiers = (accounts ?? []).filter((a) => a.role === 'copier')
+  const sum = (pick: (a: Mt5Account) => number | null | undefined) =>
+    copiers.reduce((t, a) => { const v = normalizeBalance(pick(a) ?? null, a.currency); return Number.isFinite(v) ? t + v : t }, 0)
+  const equity = sum((a) => a.equity ?? a.balance)
+  const balance = sum((a) => a.balance)
+  const profit = sum((a) => a.profit ?? 0)
+  const usd = (v: number) => `$${money(v, 2)}`
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
@@ -59,6 +73,23 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
             <small>CopyFX · LiderFX</small>
           </div>
         </div>
+        <button type="button" className="drawer-balance" onClick={() => { onNavigate('portfolio'); onClose() }}>
+          <span className="label-sm">Hisob holati</span>
+          {accounts === null && getBackendSession()
+            ? <strong>…</strong>
+            : copiers.length === 0
+              ? <strong style={{ fontSize: 14 }}>Hisob ulanmagan</strong>
+              : (
+                <>
+                  <strong>{usd(equity)}</strong>
+                  <span className="drawer-balance-row">
+                    <small>Balans {usd(balance)}</small>
+                    <small className={profit >= 0 ? 'up' : 'down'}>{profit >= 0 ? '+' : '−'}{usd(Math.abs(profit))}</small>
+                  </span>
+                </>
+              )}
+          <Icon name="arrow" size={14} />
+        </button>
         {GROUPS.map((g) => (
           <div key={g.title}>
             <div className="drawer-group">{g.title}</div>

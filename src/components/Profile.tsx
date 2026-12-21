@@ -34,7 +34,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount }: Props) 
 
   const total = accounts?.length
   const running = accounts?.filter((a) => a.status === 'deployed').length
-  const real = accounts?.filter((a) => a.accountType !== 'demo').length
+  const followers = accounts?.filter((a) => a.role === 'copier').length
 
   return (
     <div className="screen">
@@ -51,7 +51,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount }: Props) 
         <div className="pf-stats">
           <div><small>MT5 hisoblar</small><b>{total ?? '…'}</b></div>
           <div><small>Ishlayapti</small><b>{running ?? '…'}</b></div>
-          <div><small>Real</small><b>{real ?? '…'}</b></div>
+          <div><small>Follower</small><b>{followers ?? '…'}</b></div>
         </div>
       </section>
 
