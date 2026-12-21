@@ -330,7 +330,7 @@ body { font-variant-numeric: tabular-nums; }
 .cfx-follow-foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
 
 /* Portfel: ochiq pozitsiya qatori siqilib ketmasin */
-.pos-symbol { white-space: nowrap; overflow-wrap: normal; flex: 1; min-width: 0; }
+.pos-symbol { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 2px; overflow-wrap: normal; }
 .pos-copy { white-space: nowrap; }
 .pos-vol, .pos-price { white-space: nowrap; }
 .pos-row-btn { width: 100%; }
