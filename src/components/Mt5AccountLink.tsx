@@ -233,7 +233,7 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
             </div>
           )}
 
-          <button className="btn-outline" type="button" disabled={busy || (form.accountType !== 'demo' && !confirmLive)} onClick={submit}>
+          <button className="btn-primary" type="button" disabled={busy || (form.accountType !== 'demo' && !confirmLive)} onClick={submit}>
             <Icon name={busy ? 'layers' : 'plus'} size={15} /> {busy ? 'Yuborilmoqda...' : 'Hisobni ulash'}
           </button>
 
@@ -264,7 +264,7 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
                       <button className="btn-outline" type="button" disabled={busy} onClick={() => changeRole(account)}>
                         <Icon name="copy" size={13} /> {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
                       </button>
-                      <button className="btn-outline" type="button" disabled={busy} onClick={() => remove(account.id)}>
+                      <button className="btn-outline danger" type="button" disabled={busy} onClick={() => remove(account.id)}>
                         <Icon name="close" size={13} /> O‘chirish
                       </button>
                     </div>

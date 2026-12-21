@@ -363,7 +363,7 @@ export function Portfolio({
             <div className="empty-icon"><Icon name="copy" size={26} /></div>
             <strong>MT5 hisob hali ulanmagan</strong>
             <p>Follower kartasi va hajm sozlamalari shu yerda ko‘rinadi. Hisobni ulash formasi ushbu sahifaning pastida.</p>
-            <button className="btn-outline" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>MT5 hisobni ulash</button>
+            <button className="btn-primary" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>MT5 hisobni ulash</button>
           </div>
 
           {basketGroups.length > 0 && (

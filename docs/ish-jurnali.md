@@ -5,6 +5,16 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Tugmalar tizimi (CopyFX)
+
+- `src/copyfx.css`: yagona tugma tizimi — asosiy 48px ko'k, ikkinchi darajali kulrang, xavfli qizil; bosilganda siqilish, fokus halqasi, hover faqat sichqonchada; segment, chip, ikonka tugmalari bir xil balandlikda.
+- Treyderlar: xavf chiplari endi kesilmaydi, saralash alohida qatorda.
+- "Hisobni ulash" va "MT5 hisobni ulash" asosiy (ko'k) tugma; "O'chirish" qizil.
+- Build o'tdi, 4 tab skrinshotda tekshirildi. MT5 formasi (login kerak) brauzerda ko'rilmadi.
+- Keyingi: `main` ga qo'shish, Netlify'ga deploy (`NETLIFY_TOKEN`), Mini App `v=` versiyasini yangilash.
+
+---
+
 ## 2026-12-21 — Token tejash chegarasi
 
 - `CLAUDE.md`: sessiya boshida jurnalning faqat tepasi (2–3 yozuv) o'qiladi; 100 qatordan oshsa eski yozuvlar `docs/ish-jurnali-arxiv.md` ga ko'chiriladi.
