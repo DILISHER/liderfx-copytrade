@@ -4,12 +4,23 @@
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
+// Server javob bermasa so'rov cheksiz osilib qolmasin (bepul server uyg'onishi ~30 s).
+const fetch: typeof window.fetch = (input, init) =>
+  window.fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(25000) })
+
 let currentSession = ''
 export function getBackendSession(): string { return currentSession }
 
 const sessionWaiters = new Set<(session: string) => void>()
+// Telegram'siz (brauzerda) ochilganda sessiya hech qachon kelmaydi — 30 s kutmasdan darhol qaytamiz.
+function hasTelegramInitData(): boolean {
+  try {
+    return Boolean((window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData)
+  } catch { return false }
+}
 export function waitForBackendSession(timeoutMs = 30000): Promise<string> {
   if (currentSession) return Promise.resolve(currentSession)
+  if (!hasTelegramInitData()) return Promise.resolve('')
   return new Promise((resolve) => {
     const timer = window.setTimeout(() => { sessionWaiters.delete(onReady); resolve(currentSession) }, timeoutMs)
     const onReady = (session: string) => { window.clearTimeout(timer); sessionWaiters.delete(onReady); resolve(session) }
@@ -148,7 +159,30 @@ function authHeaders(): Record<string, string> {
   return { 'Content-Type': 'application/json', Authorization: `Bearer ${currentSession}` }
 }
 
-export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean }> {
+// Kesh: sahifaga qayta kirilganda oxirgi ma'lumot darhol ko'rinadi, yangisi fonda olinadi.
+// Bir vaqtda kelgan bir xil so'rovlar bitta so'rovga birlashtiriladi.
+const cache = new Map<string, { at: number; value: unknown }>()
+const inflight = new Map<string, Promise<unknown>>()
+export function peekCache<T>(key: string): T | undefined {
+  return cache.get(key)?.value as T | undefined
+}
+function cached<T>(key: string, maxAgeMs: number, load: () => Promise<T>, force = false): Promise<T> {
+  const hit = cache.get(key)
+  if (!force && hit && Date.now() - hit.at < maxAgeMs) return Promise.resolve(hit.value as T)
+  const running = inflight.get(key)
+  if (running) return running as Promise<T>
+  const p = load()
+    .then((value) => { cache.set(key, { at: Date.now(), value }); return value })
+    .finally(() => inflight.delete(key))
+  inflight.set(key, p)
+  return p
+}
+export function invalidateMt5Cache() { cache.clear() }
+
+export function listMt5Accounts(force = false): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean }> {
+  return cached('mt5:accounts', 3000, fetchMt5Accounts, force)
+}
+async function fetchMt5Accounts(): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean }> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, { headers: authHeaders() })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisoblar olinmadi')
@@ -156,6 +190,7 @@ export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agent
 }
 
 export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop'; confirmLive?: boolean }): Promise<Mt5Account> {
+  invalidateMt5Cache()
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, {
     method: 'POST',
     headers: authHeaders(),
@@ -170,6 +205,7 @@ export async function setMt5AccountSettings(
   id: string,
   settings: { lotMode: 'proportional' | 'fixed' | 'percent'; lotValue: number; maxLot: number; followTraderIds?: string[] },
 ): Promise<void> {
+  invalidateMt5Cache()
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(),
@@ -180,6 +216,7 @@ export async function setMt5AccountSettings(
 }
 
 export async function unlinkMt5Account(id: string): Promise<void> {
+  invalidateMt5Cache()
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: authHeaders(),
@@ -199,6 +236,7 @@ export interface Mt5Command {
 }
 
 export async function sendMt5Command(accountId: string, type: 'close_all' | 'breakeven'): Promise<string> {
+  invalidateMt5Cache()
   const response = await fetch(`${API_BASE}/api/mt5/commands`, {
     method: 'POST',
     headers: authHeaders(),
@@ -225,6 +263,7 @@ export interface Mt5ChartData {
 }
 
 export async function setMt5AccountPaused(id: string, paused: boolean): Promise<void> {
+  invalidateMt5Cache()
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(),
@@ -301,7 +340,11 @@ export interface Mt5ClosedTrade {
   profit: number
 }
 
-export async function getMt5History(accountId?: string, limit = 200): Promise<Mt5ClosedTrade[]> {
+export const historyCacheKey = (accountId?: string, limit = 200) => `mt5:history:${accountId ?? ''}:${limit}`
+export function getMt5History(accountId?: string, limit = 200): Promise<Mt5ClosedTrade[]> {
+  return cached(historyCacheKey(accountId, limit), 3000, () => fetchMt5History(accountId, limit))
+}
+async function fetchMt5History(accountId?: string, limit = 200): Promise<Mt5ClosedTrade[]> {
   const qs = new URLSearchParams()
   if (accountId) qs.set('accountId', accountId)
   qs.set('limit', String(limit))
@@ -312,6 +355,7 @@ export async function getMt5History(accountId?: string, limit = 200): Promise<Mt
 }
 
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
+  invalidateMt5Cache()
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(),

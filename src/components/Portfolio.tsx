@@ -200,9 +200,9 @@ export function Portfolio({
             </div>
           </div>
 
-          <div className="section-title-row">
+          <div className="section-title-row" id="mt5-accounts">
             <h3>MT5 hisoblar ({accounts.length})</h3>
-            <button className="link-btn" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Boshqarish</button>
+            <button className="link-btn" type="button" onClick={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>+ Yangi hisob</button>
           </div>
 
           {accounts.map((account) => (

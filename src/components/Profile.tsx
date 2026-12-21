@@ -10,6 +10,7 @@ interface Props {
   unread: number
   tradingMode: 'demo' | 'live'
   onNavigate: (t: Tab) => void
+  onOpenMt5: () => void
 }
 
 type IconName = Parameters<typeof Icon>[0]['name']
@@ -17,7 +18,7 @@ type Row = { icon: IconName; label: string; hint?: string; badge?: string; go: (
 
 // Profil = shaxsiy hisob: kimligim, holatim, xavfsizlik va sozlamalar.
 // Bozor, tahlil va moliya asboblari chap menyuda (☰) turadi.
-export function Profile({ user, isTelegram, balance, copies, unread, tradingMode, onNavigate }: Props) {
+export function Profile({ user, isTelegram, balance, copies, unread, tradingMode, onNavigate, onOpenMt5 }: Props) {
   const name = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
   const verified = Boolean(user && isTelegram)
   const handle = user?.username ? `@${user.username}` : verified ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi'
@@ -28,7 +29,7 @@ export function Profile({ user, isTelegram, balance, copies, unread, tradingMode
       title: 'Mening hisobim',
       rows: [
         { icon: 'copy', label: 'Mening nusxalarim', hint: `${copies} ta`, go: () => onNavigate('portfolio') },
-        { icon: 'layers', label: 'Broker hisobi (MT5)', go: () => onNavigate('accounts') },
+        { icon: 'layers', label: 'MT5 hisoblar va nusxa sozlamalari', go: onOpenMt5 },
         { icon: 'check', label: 'Ro‘yxatdan o‘tish', go: () => onNavigate('register') },
       ],
     },

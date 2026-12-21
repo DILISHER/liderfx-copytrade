@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getBackendSession, listMt5Accounts, normalizeBalance, waitForBackendSession, type Mt5Account } from '../backend'
+import { getBackendSession, listMt5Accounts, peekCache, normalizeBalance, waitForBackendSession, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
 
 // Hamyon = ulangan MT5 hisoblarining balansi. Pul ilovada emas, brokerda turadi:
@@ -16,8 +16,8 @@ const STATUS: Record<Mt5Account['status'], { label: string; cls: string }> = {
 }
 
 export function WalletPage({ onLinkAccount }: { onLinkAccount: () => void }) {
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
-  const [loading, setLoading] = useState(true)
+  const [accounts, setAccounts] = useState<Mt5Account[]>(() => peekCache<{ accounts: Mt5Account[] }>('mt5:accounts')?.accounts ?? [])
+  const [loading, setLoading] = useState(() => !peekCache('mt5:accounts'))
   const [error, setError] = useState('')
 
   useEffect(() => {

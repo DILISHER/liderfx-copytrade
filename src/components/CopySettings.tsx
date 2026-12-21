@@ -203,7 +203,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
       {error && <p className="mt5-error">{error}</p>}
       {saved && <p className="mt5-ok">{saved}</p>}
 
-      <button className="btn-outline" type="button" disabled={busy} onClick={save}>
+      <button className="btn-primary" type="button" disabled={busy} onClick={save}>
         {busy ? 'Saqlanmoqda...' : 'Hajm sozlamasini saqlash'}
       </button>
     </div>

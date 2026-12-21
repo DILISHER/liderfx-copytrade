@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getBackendSession, getMt5History, listMt5Accounts, getReadOnlyMarket, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
+import { getBackendSession, getMt5History, historyCacheKey, listMt5Accounts, peekCache, getReadOnlyMarket, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
 import { money } from '../utils/format'
 
 function fmtNum(value: number | null | undefined) {
@@ -23,14 +23,16 @@ function closeCause(t: Mt5ClosedTrade) {
 }
 
 export function useHistory(accountId?: string) {
-  const [trades, setTrades] = useState<Mt5ClosedTrade[]>([])
-  const [loading, setLoading] = useState(true)
+  const cachedTrades = peekCache<Mt5ClosedTrade[]>(historyCacheKey(accountId, 300))
+  const [trades, setTrades] = useState<Mt5ClosedTrade[]>(() => cachedTrades ?? [])
+  const [loading, setLoading] = useState(() => !cachedTrades)
   const [error, setError] = useState('')
   useEffect(() => {
     let cancelled = false
     const run = async () => {
       if (!getBackendSession()) await waitForBackendSession(30000)
       if (cancelled) return
+      if (!getBackendSession()) throw new Error('Savdo tarixini ko‘rish uchun ilovani Telegram ichida (@LiderFX_bot) oching')
       return getMt5History(accountId, 300)
     }
     run()
@@ -298,14 +300,16 @@ export function MarketPage() {
 }
 
 export function AccountsPage({ onAdd }: { onAdd: () => void }) {
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
-  const [loading, setLoading] = useState(true)
+  const [accounts, setAccounts] = useState<Mt5Account[]>(() => peekCache<{ accounts: Mt5Account[] }>('mt5:accounts')?.accounts ?? [])
+  const [loading, setLoading] = useState(() => !peekCache('mt5:accounts'))
+  const [error, setError] = useState('')
   useEffect(() => {
     let cancelled = false
     const run = async () => {
       if (!getBackendSession()) await waitForBackendSession(30000)
       if (cancelled) return
-      try { const d = await listMt5Accounts(); if (!cancelled) setAccounts(d.accounts) } catch { /* ignore */ }
+      if (!getBackendSession()) { setError('MT5 hisoblarini ko‘rish uchun ilovani Telegram ichida (@LiderFX_bot) oching'); setLoading(false); return }
+      try { const d = await listMt5Accounts(); if (!cancelled) { setAccounts(d.accounts); setError('') } } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : 'Hisoblar olinmadi') }
       if (!cancelled) setLoading(false)
     }
     void run()
@@ -315,7 +319,11 @@ export function AccountsPage({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="screen">
       <header className="page-head"><div><h1>Accounts</h1><p>{accounts.length} ta MT5 hisob</p></div></header>
-      {accounts.length === 0 ? (
+      {error && <p className="mt5-error">{error}</p>}
+      <button type="button" className="btn-primary" style={{ marginBottom: 12 }} onClick={onAdd}>
+        Rol, nusxa hajmi va risk sozlamalari
+      </button>
+      {error ? null : accounts.length === 0 ? (
         <div className="dash-empty">
           <strong>Hisob ulanmagan</strong>
           <p>Birinchi MT5 hisobingizni ulang.</p>

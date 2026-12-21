@@ -5,6 +5,17 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Tezlik va MT5 sozlamalariga yo'l
+
+- Sabab: har sahifa serverdan qayta yuklanardi, Telegram'siz esa 20–30 s kutardi.
+- `backend.ts`: hisoblar/tarix uchun kesh (qayta kirganda darhol), so'rovlarni birlashtirish, 25 s timeout, Telegram'siz darhol xabar.
+- MT5 sozlamalari (Treyder/Follower, hajm va risk, qaysi treyder, saqlash) Portfelda — o'zgarmagan, faqat Telegram ichida ko'rinadi.
+- Menyu "Nusxalash (MT5)" va Profil qatori endi to'g'ridan-to'g'ri hisoblar va hajm sozlamalariga olib boradi.
+- Select va lot maydonlari CopyFX uslubida, "Hajm sozlamasini saqlash" asosiy tugma.
+- Soxta Telegram/server bilan tekshirildi: sahifaga qayta kirish ~0.1 s.
+
+---
+
 ## 2026-12-21 — Menyu va Profil ajratildi (CopyFX v2 prototipi bo'yicha)
 
 - Qoida (prototipdan): Menyu (☰) = asboblar; Profil = shaxsiy hisob.

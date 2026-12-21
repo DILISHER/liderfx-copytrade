@@ -4,7 +4,7 @@ import { money } from '../utils/format'
 import type { Tab } from '../types'
 
 type IconName = Parameters<typeof Icon>[0]['name']
-type Item = { id: Tab; icon: IconName; label: string; hint?: string }
+type Item = { id: Tab | 'mt5'; icon: IconName; label: string; hint?: string }
 
 // Menyu (☰) = asboblar: bozor, savdo tahlili va moliya.
 // Shaxsiy narsalar (hisob, xavfsizlik, sozlamalar, yordam) Profil tabida turadi.
@@ -26,10 +26,17 @@ const GROUPS: { title: string; items: Item[] }[] = [
     ],
   },
   {
+    title: 'Nusxalash (MT5)',
+    items: [
+      { id: 'mt5', icon: 'layers', label: 'Hisoblar: Treyder / Follower' },
+      { id: 'mt5', icon: 'shield', label: 'Nusxa hajmi va risk', hint: 'Qaysi treyder' },
+    ],
+  },
+  {
     title: 'Moliya',
     items: [
       { id: 'wallet', icon: 'wallet', label: 'Hamyon', hint: 'Broker balansi' },
-      { id: 'accounts', icon: 'layers', label: 'MT5 hisoblar' },
+      { id: 'accounts', icon: 'chart', label: 'Hisoblar balansi' },
     ],
   },
 ]
@@ -52,7 +59,7 @@ export function DrawerMenu({ open, active, balance, tradingMode, onClose, onNavi
 
   if (!open) return null
   const live = tradingMode === 'live'
-  const go = (t: Tab) => { onNavigate(t); onClose() }
+  const go = (t: Tab | 'mt5') => { if (t === 'mt5') onLinkAccount(); else onNavigate(t); onClose() }
 
   return (
     <>
@@ -74,7 +81,7 @@ export function DrawerMenu({ open, active, balance, tradingMode, onClose, onNavi
             <div className="drawer-group">{g.title}</div>
             {g.items.map((it) => (
               <button
-                key={it.id}
+                key={it.label}
                 type="button"
                 className={`drawer-item ${active === it.id ? 'on' : ''}`}
                 onClick={() => go(it.id)}

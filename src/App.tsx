@@ -367,7 +367,19 @@ export default function App() {
 
   const openMt5Link = () => {
     changeTab('portfolio')
-    window.setTimeout(() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+    // Hisoblar bo'lsa — rol, hajm va risk sozlamalariga; bo'lmasa — ulash formasiga.
+    // Hisoblar serverdan kelguncha bir necha marta tekshiramiz.
+    let tries = 0
+    const jump = () => {
+      const target = document.getElementById('mt5-accounts')
+      if (target || tries >= 8) {
+        (target ?? document.getElementById('mt5-account-link'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+      tries++
+      window.setTimeout(jump, 150)
+    }
+    window.setTimeout(jump, 120)
   }
 
   return (
@@ -487,6 +499,7 @@ export default function App() {
                 unread={unread}
                 tradingMode={tradingMode}
                 onNavigate={changeTab}
+                onOpenMt5={openMt5Link}
               />
             )}
             {tab === 'register' && <Registration onDone={() => changeTab('menu')} />}

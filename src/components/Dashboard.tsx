@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getBackendSession, getMt5History, listMt5Accounts, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
+import { getBackendSession, getMt5History, historyCacheKey, listMt5Accounts, peekCache, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
 import { money } from '../utils/format'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
@@ -29,9 +29,9 @@ export function Dashboard({
   onLinkAccount: () => void
   onOpenPosition: () => void
 }) {
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
-  const [history, setHistory] = useState<Mt5ClosedTrade[]>([])
-  const [status, setStatus] = useState<Status>(() => (getBackendSession() ? 'ready' : 'loading'))
+  const [accounts, setAccounts] = useState<Mt5Account[]>(() => peekCache<{ accounts: Mt5Account[] }>('mt5:accounts')?.accounts ?? [])
+  const [history, setHistory] = useState<Mt5ClosedTrade[]>(() => peekCache<Mt5ClosedTrade[]>(historyCacheKey(undefined, 200)) ?? [])
+  const [status, setStatus] = useState<Status>(() => (getBackendSession() || peekCache('mt5:accounts') ? 'ready' : 'loading'))
   const [error, setError] = useState('')
 
   useEffect(() => {
