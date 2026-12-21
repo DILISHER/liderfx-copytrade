@@ -1,3 +1,4 @@
+import { initials } from './TraderCard'
 import { Icon } from './Icons'
 import { compact, pct } from '../utils/format'
 import { useT } from '../i18n'
@@ -26,9 +27,7 @@ export function Leaderboard({ traders, onOpen }: Props) {
         {list.slice(0, 3).map((t, i) => (
           <button key={t.id} className={`podium-item rank-${i + 1}`} onClick={() => onOpen(t)}>
             <span className="medal">{['🥇', '🥈', '🥉'][i]}</span>
-            <div className="avatar sm" style={{ background: `${t.color}22`, borderColor: `${t.color}55` }}>
-              <span>{t.avatar}</span>
-            </div>
+            <div className="mono">{initials(t.name)}</div>
             <strong>{t.name.split(' ')[0]}</strong>
             <small className="up">{pct(t.roi30d)}</small>
           </button>
@@ -39,9 +38,7 @@ export function Leaderboard({ traders, onOpen }: Props) {
         {list.slice(3).map((t, i) => (
           <button className="leader-row" key={t.id} onClick={() => onOpen(t)}>
             <span className="rank">#{i + 4}</span>
-            <div className="avatar sm" style={{ background: `${t.color}22`, borderColor: `${t.color}55` }}>
-              <span>{t.avatar}</span>
-            </div>
+            <div className="mono">{initials(t.name)}</div>
             <div className="leader-id">
               <strong>{t.name}</strong>
               <small>{compact(t.followers)} obonachi</small>

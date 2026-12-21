@@ -29,6 +29,13 @@ type IconName =
   | 'send'
   | 'settings'
   | 'menu'
+  | 'home'
+  | 'pie'
+  | 'calendar'
+  | 'chev'
+  | 'gift'
+  | 'clock'
+  | 'trendUp'
 
 const paths: Record<IconName, JSX.Element> = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
@@ -54,6 +61,13 @@ const paths: Record<IconName, JSX.Element> = {
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
   send: <><path d="m21 3-9 18-2.5-7.5L2 11l19-8Z" /><path d="M9.5 13.5 21 3" /></>,
   menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+  home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  pie: <path d="M12 3v9h9A9 9 0 0012 3zM10 5a8 8 0 108.5 8.5" />,
+  calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
+  chev: <path d="M9 6l6 6-6 6" />,
+  gift: <path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13" />,
+  clock: <path d="M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z" />,
+  trendUp: <path d="M7 17L17 7M9 7h8v8" />,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v2m0 16v2M4.9 4.9 6.3 6.3m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
 }
 

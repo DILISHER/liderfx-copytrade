@@ -1,3 +1,4 @@
+import { initials } from './TraderCard'
 import { useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
@@ -35,9 +36,7 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
       </div>
 
       <div className="detail-hero">
-        <div className="avatar lg" style={{ background: `${trader.color}22`, borderColor: `${trader.color}55` }}>
-          <span>{trader.avatar}</span>
-        </div>
+        <div className="mono lg">{initials(trader.name)}</div>
         <div className="detail-title">
           <div className="tc-name big">
             {trader.name}

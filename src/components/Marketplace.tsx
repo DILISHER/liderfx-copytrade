@@ -4,9 +4,8 @@ import { Baskets } from './Baskets'
 import { Squads } from './Squads'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
-import type { Basket, RiskLevel, Squad, SquadJoin, Trader } from '../types'
+import type { Basket, Squad, SquadJoin, Trader } from '../types'
 
-type SortKey = 'roi30d' | 'followers' | 'winRate'
 type Segment = 'traders' | 'baskets' | 'squads'
 
 interface Props {
@@ -27,81 +26,68 @@ export function Marketplace({
   const tr = useT()
   const [segment, setSegment] = useState<Segment>('traders')
   const [query, setQuery] = useState('')
-  const [risk, setRisk] = useState<RiskLevel | 'all'>('all')
-  const [sort, setSort] = useState<SortKey>('roi30d')
+  const [filter, setFilter] = useState<'all' | 'low' | 'top'>('all')
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
     return traders
-      .filter((t) => risk === 'all' || t.risk === risk)
+      .filter((t) => filter !== 'low' || t.risk === 'low')
       .filter((t) => !q || `${t.name} ${t.handle} ${t.specialties.join(' ')}`.toLowerCase().includes(q))
-      .sort((a, b) => b[sort] - a[sort])
-  }, [traders, query, risk, sort])
+      .sort((a, b) => (filter === 'top' ? b.roi30d - a.roi30d : b.followers - a.followers))
+  }, [traders, query, filter])
+
+  if (segment !== 'traders') {
+    return (
+      <div className="screen">
+        <button type="button" className="back-link" onClick={() => setSegment('traders')}>
+          <Icon name="chev" size={16} /> Treyderlar
+        </button>
+        {segment === 'baskets' && <Baskets baskets={baskets} traders={traders} onCopy={onCopyBasket} />}
+        {segment === 'squads' && (
+          <Squads squads={squads} traders={traders} joins={joins} onJoin={onJoinSquad} onLeave={onLeaveSquad} />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="screen">
-      <header className="page-head">
-        <div>
-          <h1>{tr('traders')}</h1>
-          <p>{tr('marketplaceDesc')}</p>
-        </div>
-        <div className="live-badge"><i /> {tr('live')}</div>
-      </header>
-
-      <div className="segmented">
-        <button className={segment === 'traders' ? 'active' : ''} onClick={() => setSegment('traders')}>
-          <Icon name="user" size={15} /> {tr('traders')}
-        </button>
-        <button className={segment === 'baskets' ? 'active' : ''} onClick={() => setSegment('baskets')}>
-          <Icon name="layers" size={15} /> {tr('baskets')}
-        </button>
-        <button className={segment === 'squads' ? 'active' : ''} onClick={() => setSegment('squads')}>
-          <Icon name="users" size={15} /> {tr('squads')}
-        </button>
+      <div className="search-box">
+        <Icon name="search" size={18} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Treyder qidirish" />
+        {query && <button onClick={() => setQuery('')} className="clear" aria-label="Tozalash"><Icon name="close" size={14} /></button>}
       </div>
 
-      {segment === 'traders' && (
-        <>
-          <div className="search-box">
-            <Icon name="search" size={18} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={tr('searchPlaceholder')}
-            />
-            {query && <button onClick={() => setQuery('')} className="clear"><Icon name="close" size={14} /></button>}
-          </div>
+      <div className="seg">
+        {([['all', 'Hammasi'], ['low', 'Past risk'], ['top', 'Eng foydali']] as const).map(([id, label]) => (
+          <button key={id} type="button" className={filter === id ? 'active' : ''} onClick={() => setFilter(id)}>{label}</button>
+        ))}
+      </div>
 
-          <div className="secondary-row">
-            <div className="filter-scroll small">
-              {(['all', 'low', 'medium', 'high'] as const).map((r) => (
-                <button key={r} className={`chip tiny ${risk === r ? 'active' : ''}`} onClick={() => setRisk(r)}>
-                  {r === 'all' ? tr('riskAll') : r === 'low' ? tr('low') : r === 'medium' ? tr('medium') : tr('high')}
-                </button>
-              ))}
-            </div>
-            <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-              <option value="roi30d">{tr('sortRoi')}</option>
-              <option value="followers">{tr('sortFollowers')}</option>
-              <option value="winRate">{tr('sortWinRate')}</option>
-            </select>
-          </div>
+      <div className="card-list">
+        {list.map((t) => (
+          <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
+        ))}
+        {list.length === 0 && <div className="empty">{tr('notFound')}</div>}
+      </div>
 
-          <div className="result-count">{list.length} {tr('tradersFound')}</div>
+      <div className="section-head"><h3>Boshqa usullar</h3></div>
+      <section className="panel flush">
+        <button type="button" className="broker-row" onClick={() => setSegment('baskets')}>
+          <span className="ico"><Icon name="layers" size={18} /></span>
+          <div><strong>{tr('baskets')}</strong><small>Bir nechta treyderni birga nusxalash</small></div>
+          <Icon name="chev" size={18} />
+        </button>
+        <button type="button" className="broker-row" onClick={() => setSegment('squads')}>
+          <span className="ico"><Icon name="users" size={18} /></span>
+          <div><strong>{tr('squads')}</strong><small>Do‘stlar bilan guruh bo‘lib nusxalash</small></div>
+          <Icon name="chev" size={18} />
+        </button>
+      </section>
 
-          <div className="card-list">
-            {list.map((t) => (
-              <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
-            ))}
-            {list.length === 0 && <div className="empty">{tr('notFound')}</div>}
-          </div>
-        </>
-      )}
-
-      {segment === 'baskets' && <Baskets baskets={baskets} traders={traders} onCopy={onCopyBasket} />}
-      {segment === 'squads' && (
-        <Squads squads={squads} traders={traders} joins={joins} onJoin={onJoinSquad} onLeave={onLeaveSquad} />
-      )}
+      <div className="warn-box">
+        Treyder strategiyasi ogohlantirishsiz o‘zgarishi mumkin. Bitta treyderga barcha mablag‘ni qo‘ymang, bir nechtasiga taqsimlang.
+      </div>
     </div>
   )
 }

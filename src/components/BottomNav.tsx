@@ -1,13 +1,13 @@
 import { Icon } from './Icons'
 import type { Tab } from '../types'
 
-type NavItem = { id: Tab; icon: 'grid' | 'users' | 'portfolio' | 'user'; label: string }
+type NavItem = { id: Tab; icon: 'home' | 'users' | 'pie' | 'user'; label: string }
 
 // CopyFX: pastda 4 ta asosiy bo'lim. Qolganlari chap menyuda (☰).
 export const MAIN_TABS: NavItem[] = [
-  { id: 'dashboard', icon: 'grid', label: 'Asosiy' },
+  { id: 'dashboard', icon: 'home', label: 'Asosiy' },
   { id: 'market', icon: 'users', label: 'Treyderlar' },
-  { id: 'portfolio', icon: 'portfolio', label: 'Portfel' },
+  { id: 'portfolio', icon: 'pie', label: 'Portfel' },
   { id: 'profile', icon: 'user', label: 'Profil' },
 ]
 
@@ -22,7 +22,7 @@ export function BottomNav({ active, onChange }: { active: Tab; onChange: (t: Tab
           onClick={() => onChange(it.id)}
           aria-current={active === it.id ? 'page' : undefined}
         >
-          <span className="nav-icon-wrap"><Icon name={it.icon} size={24} /></span>
+          <span className="nav-icon-wrap"><Icon name={it.icon} size={21} /></span>
           <span>{it.label}</span>
         </button>
       ))}

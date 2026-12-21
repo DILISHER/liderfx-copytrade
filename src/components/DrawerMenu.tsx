@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Icon } from './Icons'
 import { money } from '../utils/format'
+import { normalizeBalance, peekCache, type Mt5Account } from '../backend'
 import type { Tab } from '../types'
 
 type IconName = Parameters<typeof Icon>[0]['name']
@@ -12,7 +13,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Bozor',
     items: [
-      { id: 'markets', icon: 'market', label: 'Kotirovkalar' },
+      { id: 'markets', icon: 'chart', label: 'Kotirovkalar' },
+      { id: 'calendar', icon: 'calendar', label: 'Foyda kalendari' },
       { id: 'leaderboard', icon: 'trophy', label: 'Treyderlar reytingi' },
     ],
   },
@@ -20,9 +22,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Savdo tahlili',
     items: [
       { id: 'results', icon: 'history', label: 'Pozitsiyalar va tarix' },
-      { id: 'analytics', icon: 'chart', label: 'Statistika' },
+      { id: 'analytics', icon: 'trendUp', label: 'Statistika' },
       { id: 'journal', icon: 'copy', label: 'Savdo jurnali' },
-      { id: 'calendar', icon: 'grid', label: 'Foyda kalendari' },
     ],
   },
   {
@@ -36,7 +37,16 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Moliya',
     items: [
       { id: 'wallet', icon: 'wallet', label: 'Hamyon', hint: 'Broker balansi' },
-      { id: 'accounts', icon: 'chart', label: 'Hisoblar balansi' },
+      { id: 'accounts', icon: 'pie', label: 'Hisoblar balansi' },
+      { id: 'results', icon: 'clock', label: 'Tranzaksiyalar' },
+    ],
+  },
+  {
+    title: 'Daromad',
+    items: [
+      { id: 'menu', icon: 'gift', label: 'Referal dastur' },
+      { id: 'menu', icon: 'users', label: 'Ijtimoiy tarmoq accountlarim' },
+      { id: 'mt5', icon: 'user', label: 'Treyder bo‘lish' },
     ],
   },
 ]
@@ -59,21 +69,26 @@ export function DrawerMenu({ open, active, balance, tradingMode, onClose, onNavi
 
   if (!open) return null
   const live = tradingMode === 'live'
+  // Kapital: ulangan MT5 hisoblari (shu rejim) equity yig'indisi; hisob bo'lmasa demo balans.
+  const accs = (peekCache<{ accounts: Mt5Account[] }>('mt5:accounts')?.accounts ?? [])
+    .filter((a) => (live ? a.accountType !== 'demo' : a.accountType === 'demo'))
+  const equity = accs.reduce((s, a) => s + (normalizeBalance(a.equity ?? a.balance, a.currency) || 0), 0)
+  const openPnl = accs.reduce((s, a) => s + (normalizeBalance(a.profit ?? 0, a.currency) || 0), 0)
+  const capital = accs.length ? equity : live ? null : balance
   const go = (t: Tab | 'mt5') => { if (t === 'mt5') onLinkAccount(); else onNavigate(t); onClose() }
 
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-label="Asboblar menyusi">
-        <div className="drawer-title">Asboblar</div>
+        <div className="lb" style={{ padding: '0 8px' }}>Asboblar</div>
 
         <button type="button" className="drawer-cap" onClick={() => go('wallet')}>
-          <span className="drawer-cap-top">
-            <small>{live ? 'Real hisob' : 'Demo balans'}</small>
-            <span className={`badge ${live ? 'live' : ''}`}>{live ? 'Real' : 'Demo'}</span>
-          </span>
-          <b>{live ? 'Broker balansi' : `$${money(balance, 2)}`}</b>
-          <span className="drawer-cap-link">Hamyonni ochish <Icon name="arrow" size={13} /></span>
+          <span className="lb">Kapital · {live ? 'Real' : 'Demo'}</span>
+          <b>{capital == null ? '—' : `$${money(capital, 2)}`}</b>
+          {accs.length > 0
+            ? <span className={`pill ${openPnl >= 0 ? 'up' : 'down'}`}><Icon name="trendUp" size={12} />{openPnl >= 0 ? '+' : '−'}${money(Math.abs(openPnl), 2)} ochiq</span>
+            : <span className="label-sm">Hamyonni ochish</span>}
         </button>
 
         {GROUPS.map((g) => (
@@ -86,7 +101,7 @@ export function DrawerMenu({ open, active, balance, tradingMode, onClose, onNavi
                 className={`drawer-item ${active === it.id ? 'on' : ''}`}
                 onClick={() => go(it.id)}
               >
-                <Icon name={it.icon} size={18} />
+                <Icon name={it.icon} size={19} />
                 <span>{it.label}</span>
                 {it.hint && <small className="label-sm">{it.hint}</small>}
               </button>
@@ -94,9 +109,6 @@ export function DrawerMenu({ open, active, balance, tradingMode, onClose, onNavi
           </div>
         ))}
 
-        <button type="button" className="btn-primary drawer-cta" onClick={() => { onLinkAccount(); onClose() }}>
-          <Icon name="plus" size={16} /> MT5 hisob ulash
-        </button>
 
         <div className="drawer-foot">
           Forex savdosi yuqori xavfli. Kopiya-savdo foyda kafolatlamaydi — faqat yo‘qotishga tayyor summani kiriting.

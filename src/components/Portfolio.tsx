@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { CopySettings } from './CopySettings'
+import { PortfolioSummary } from './PortfolioSummary'
 import { Mt5AccountLink } from './Mt5AccountLink'
 import { TradingModeSwitch } from './TradingModeSwitch'
 import { LiveChart } from './LiveChart'
@@ -163,17 +164,15 @@ export function Portfolio({
 
   return (
     <div className="screen">
-      <header className="page-head">
-        <div>
-          <h1>{tr('portfolio')}</h1>
-          <p>{hasRealAccounts ? 'MT5 hisoblar · jonli nusxa holati' : 'Demo hisob · real pul ishtirok etmaydi'}</p>
-        </div>
-      </header>
-
       <TradingModeSwitch tradingMode={tradingMode} onTradingModeChange={onTradingModeChange} />
 
       {hasRealAccounts ? (
         <>
+          <PortfolioSummary
+            accounts={accounts.filter((a) => (tradingMode === 'demo' ? a.accountType === 'demo' : a.accountType !== 'demo'))}
+            onManage={() => document.getElementById('mt5-accounts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+          <div className="section-head"><h3>Nusxa holati</h3></div>
           <div className="balance-card">
             <div className="balance-top">
               <span>Follower balansi</span>

@@ -5,6 +5,18 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Ilova CopyFX v2 prototipiga moslandi (copyfx-v2.html + CopyFX-handoff.md)
+
+- Asosiy: kotirovka lentasi (/api/market), kapital grafigi + davr (1K/1H/1O/1Y/Max), Foyda/Nusxalar/Erkin qatori, "Treyder bo'ling" (→ MT5 Treyder qilish). Yangiliklar yo'q (manba yo'q).
+- Treyderlar: qidiruv, Hammasi/Past risk/Eng foydali, kartada bosh harflar (AK), Drawdown/G'alaba/Risk; Basketlar/Squadlar pastda.
+- Portfel tepasi (`PortfolioSummary.tsx`): Jami foyda, aylana taqsimot, Faol nusxalar, Oxirgi bitimlar; MT5 boshqaruvi pastda o'zgarmagan.
+- Profil: markaz karta, statistika, Daromad/Kunlik grafiklari, Hisob/Xavfsizlik/Sozlamalar.
+- Menyu: Asboblar, Kapital kartasi, Bozor/Savdo tahlili/Nusxalash/Moliya/Daromad.
+- Uslub: `copyfx.css` oxiridagi "v2 prototipi" bloki (kulrang segment, markazdagi sarlavha, uppercase yorliqlar).
+- Prototipdagi soxta narsalar (daraja %, KYC, Face ID, DNA moslik, yangiliklar) qo'shilmadi — ma'lumot manbasi yo'q.
+
+---
+
 ## 2026-12-21 — Tezlik va MT5 sozlamalariga yo'l
 
 - Sabab: har sahifa serverdan qayta yuklanardi, Telegram'siz esa 20–30 s kutardi.

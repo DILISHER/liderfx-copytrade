@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { getBackendSession, getMt5History, historyCacheKey, listMt5Accounts, peekCache, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
 import { money } from '../utils/format'
 import { Icon } from './Icons'
-import { Sparkline } from './Sparkline'
+import { EquityChart, PERIODS, PeriodSeg, type PeriodId } from './EquityChart'
+import { Ticker } from './Ticker'
 import { TraderRow } from './TraderCard'
 import { TradingModeSwitch } from './TradingModeSwitch'
 import type { Trader } from '../types'
@@ -33,6 +34,7 @@ export function Dashboard({
   const [history, setHistory] = useState<Mt5ClosedTrade[]>(() => peekCache<Mt5ClosedTrade[]>(historyCacheKey(undefined, 200)) ?? [])
   const [status, setStatus] = useState<Status>(() => (getBackendSession() || peekCache('mt5:accounts') ? 'ready' : 'loading'))
   const [error, setError] = useState('')
+  const [period, setPeriod] = useState<PeriodId>('1O')
 
   useEffect(() => {
     let cancelled = false
@@ -85,25 +87,40 @@ export function Dashboard({
     return { balance: has ? balance : null, equity: has ? equity : null, open, free: has ? free : null, positions }
   }, [visible])
 
-  const closed = useMemo(() => {
+  // Yopilgan bitimlar (shu rejimdagi hisoblar), vaqt bo'yicha.
+  const trades = useMemo(() => {
     const ids = new Set(visible.map((a) => a.id))
-    const byAcc = new Map(visible.map((a) => [a.id, a.currency]))
-    const trades = history
-      .filter((t) => t.accountId && ids.has(t.accountId))
-      .sort((x, y) => (x.closeTime ?? 0) - (y.closeTime ?? 0))
-    const curve = [0]
-    let cum = 0
-    for (const t of trades) { cum += normalizeBalance(num(t.profit), byAcc.get(t.accountId!) ?? null) || 0; curve.push(cum) }
-    const wins = trades.filter((t) => num(t.profit) > 0).length
-    return { net: cum, curve, count: trades.length, winRate: trades.length ? Math.round((wins / trades.length) * 100) : null }
+    const cur = new Map(visible.map((a) => [a.id, a.currency]))
+    return history
+      .filter((t) => t.accountId && ids.has(t.accountId) && t.closeTime)
+      .map((t) => ({ at: t.closeTime as number, p: normalizeBalance(num(t.profit), cur.get(t.accountId!) ?? null) || 0 }))
+      .sort((x, y) => x.at - y.at)
   }, [history, visible])
 
-  const equityPct = totals.balance && totals.balance - closed.net > 0 ? (closed.net / (totals.balance - closed.net)) * 100 : null
+  // Tanlangan davr: kapital egri chizig'i = hozirgi balans − davrdan keyingi foyda, keyin har bitim qo'shiladi.
+  const view = useMemo(() => {
+    const days = PERIODS.find((p) => p.id === period)?.days ?? 0
+    const from = days ? Date.now() - days * 86400000 : 0
+    const inPeriod = trades.filter((t) => t.at >= from)
+    const profit = inPeriod.reduce((s, t) => s + t.p, 0)
+    const end = totals.balance ?? 0
+    const start = end - profit
+    const curve = [start]
+    let v = start
+    for (const t of inPeriod) { v += t.p; curve.push(v) }
+    if (totals.equity != null) curve.push(totals.equity)
+    const pct = start > 0 ? (profit / start) * 100 : null
+    return { profit, curve, pct, count: inPeriod.length }
+  }, [trades, period, totals.balance, totals.equity])
+
   const topTraders = useMemo(() => [...traders].sort((a, b) => b.roi30d - a.roi30d).slice(0, 3), [traders])
+  const copierCount = visible.filter((a) => a.role === 'copier' && !a.paused).length
   const loading = status === 'loading'
+  const noSession = status === 'no-session'
 
   return (
-    <div className="screen">
+    <div className="screen home">
+      <Ticker />
       <TradingModeSwitch tradingMode={tradingMode} onTradingModeChange={onTradingModeChange} />
 
       <section className="panel flush">
@@ -112,43 +129,40 @@ export function Dashboard({
           <div>
             <strong>{copier ? `MT5 · ${copier.loginMasked}` : 'Broker ulanmagan'}</strong>
             <small>
-              {status === 'no-session' ? 'Telegram ichida oching — hisoblar shu yerda ko‘rinadi'
+              {noSession ? 'Telegram ichida oching — hisoblar shu yerda ko‘rinadi'
                 : copier ? `${copier.server} · ${visible.length} ta hisob`
-                  : 'MT5 hisobingizni ulang va nusxalashni boshlang'}
+                  : 'Hisobni ulang va nusxalashni boshlang'}
             </small>
           </div>
-          <Icon name="arrow" size={16} />
+          <Icon name="chev" size={18} />
         </button>
       </section>
 
-      <div className="home-equity">
-        <div className="label-sm">Umumiy kapital</div>
-        <div className="big-num">{loading ? '…' : usd(totals.equity)}</div>
-        {closed.count > 0 && (
-          <span className={`pill ${closed.net >= 0 ? 'up' : 'down'}`}>
-            {signedUsd(closed.net)}{equityPct != null ? ` · ${equityPct >= 0 ? '+' : ''}${equityPct.toFixed(1)}%` : ''}
-            <span className="label-sm" style={{ fontWeight: 500 }}>&nbsp;{closed.count} bitim</span>
-          </span>
-        )}
-        {closed.curve.length > 2 && (
-          <div style={{ marginTop: 10 }}>
-            <Sparkline values={closed.curve} positive={closed.net >= 0} id="home-equity" height={96} />
-          </div>
-        )}
-        {!loading && totals.equity == null && status !== 'no-session' && (
-          <p className="label-sm" style={{ marginTop: 6 }}>Hali {tradingMode === 'demo' ? 'demo' : 'real'} hisob yo‘q. MT5 hisobni ulang.</p>
-        )}
+      <div className="lb">Umumiy kapital</div>
+      <div className="bal">{loading ? '…' : usd(totals.equity)}</div>
+      <div className="bal-sub">
+        <span className={`pill ${view.profit >= 0 ? 'up' : 'down'}`}>
+          <Icon name="trendUp" size={12} />
+          {view.pct != null ? `${view.pct >= 0 ? '+' : '−'}${Math.abs(view.pct).toFixed(1)}%` : signedUsd(view.profit)}
+        </span>
+        <span className="label-sm">tanlangan davr · {view.count} bitim</span>
       </div>
+
+      <EquityChart values={view.curve} id="home" />
+      <PeriodSeg value={period} onChange={setPeriod} />
 
       {error && <p className="mt5-error">{error}</p>}
+      {!loading && !noSession && totals.equity == null && (
+        <p className="label-sm" style={{ marginTop: 8 }}>Hali {tradingMode === 'demo' ? 'demo' : 'real'} hisob yo‘q. MT5 hisobni ulang.</p>
+      )}
 
-      <div className="stats3">
-        <div><small>Ochiq P&amp;L</small><b className={totals.open >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(totals.open)}</b></div>
-        <div><small>Bo‘sh marja</small><b>{loading ? '…' : usd(totals.free)}</b></div>
-        <div><small>G‘alaba</small><b>{closed.winRate == null ? '—' : `${closed.winRate}%`}</b></div>
+      <div className="stats-row">
+        <div><span className="lb">Foyda</span><b className={view.profit >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(view.profit)}</b></div>
+        <div><span className="lb">Nusxalar</span><b>{loading ? '…' : `${copierCount} ta`}</b></div>
+        <div><span className="lb">Erkin</span><b>{loading ? '…' : usd(totals.free)}</b></div>
       </div>
 
-      <button type="button" className="btn-primary block" onClick={onOpenWallet}>Hamyon · broker balansi</button>
+      <button type="button" className="btn-primary block home-wallet" onClick={onOpenWallet}>Hamyon · broker balansi</button>
 
       {totals.positions.length > 0 && (
         <>
@@ -162,9 +176,8 @@ export function Dashboard({
               const pnl = normalizeBalance(num(pos.profit), a.currency) || 0
               return (
                 <button type="button" className="cfx-trade" key={`${a.id}:${pos.ticket}`} onClick={onOpenPosition}>
-                  <span className={`pos-side ${buy ? 'buy' : 'sell'}`}>{buy ? 'BUY' : 'SELL'}</span>
                   <div>
-                    <strong>{pos.symbol}</strong>
+                    <strong>{pos.symbol} · {buy ? 'BUY' : 'SELL'}</strong>
                     <small>{pos.volume} lot · {pos.price_open} → {pos.price_current}</small>
                   </div>
                   <strong className={pnl >= 0 ? 'up' : 'down'}>{signedUsd(pnl)}</strong>
@@ -181,6 +194,16 @@ export function Dashboard({
       </div>
       <section className="panel flush">
         {topTraders.map((t) => <TraderRow key={t.id} trader={t} onOpen={onOpenTrader} />)}
+      </section>
+
+      <section className="panel flush" style={{ marginTop: 14 }}>
+        <button type="button" className="broker-row" onClick={onLinkAccount}>
+          <div>
+            <strong>Treyder bo‘ling</strong>
+            <small>MT5 hisobingizni “Treyder” qiling — boshqalar nusxalaydi</small>
+          </div>
+          <Icon name="chev" size={18} />
+        </button>
       </section>
 
       <p className="label-sm" style={{ textAlign: 'center', lineHeight: 1.5, marginTop: 16 }}>
