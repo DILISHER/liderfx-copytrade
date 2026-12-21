@@ -5,6 +5,14 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Profil va menyu takrorini bartaraf qilish (`copyfx-dizayn-2`)
+
+- Muammo: Profilda Hisob/Tahlil/Sozlamalar ro'yxati menyu (DrawerMenu) bilan bir xil edi.
+- `src/components/Profile.tsx`: navigatsiya ro'yxatlari olib tashlandi; endi shaxsiy ma'lumot: sarlavha va ko'rsatkichlar, "Mening MT5 hisoblarim" (backenddan, login maskalangan), "MT5 hisob ulash", "Xavfsizlik, til va mavzu", "Ro'yxatdan o'tish". Bo'limlarga o'tish faqat menyuda.
+- Tekshirildi: `npm run build` o'tdi; Profil skrinshoti xatosiz. Tekshirilmadi: haqiqiy MT5 hisoblar bilan ro'yxat ko'rinishi.
+
+---
+
 ## 2026-12-21 — CopyFX prototip dizayni (2-bosqich), branch `copyfx-dizayn-2`
 
 - Yangi: `src/components/InfoTip.tsx` (atamalar yonida "!" izohi, pastdan sheet), `src/hooks/useCountUp.ts` (Asosiy ekrandagi kapital raqami sanab chiqadi).
