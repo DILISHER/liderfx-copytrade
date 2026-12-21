@@ -5,6 +5,18 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Yangi yo'nalish: copy-trade marketplace (spec)
+
+- Shazi eski ishni to'xtatib, marketplace g'oyasini berdi: treyderlar signal sotadi, profil statistikasi, VIP kanal (avto obuna/chiqarish), darsliklar, MT5 avto/qo'lda nusxalash, bitim xabarlari (SL/TP o'zgarish tarixi bilan). Narx: follower $30/oy, +$10 har qo'shimcha hisob (5 tagacha). Uy PC = VPS.
+- Baholash va bosqichli reja berildi; Shazi "avval batafsil spec" ni tanladi.
+- Spec Claude Doc'da: "LiderFX copy-trade marketplace: texnik spec" (claude.ai artifact QMJS4uKKLXPCvgncbd8x3j).
+- Tavsiya: mavjud `vps/mt5_worker.py`, `liderfx_symbols.py`, initData auth qayta ishlatiladi; Mini App ekranlari va ma'lumotlar tuzilmasi yangidan.
+- Kod o'zgartirilmadi.
+
+**Keyingi qadamlar:** spec'dagi ochiq savollarga javob (treyder tarifi, $30 bo'linishi, brokerlar, uy PC RAM/UPS), keyin 1-bosqich (MVP) kodini boshlash.
+
+---
+
 ## 2026-12-21 — Token tejash chegarasi
 
 - `CLAUDE.md`: sessiya boshida jurnalning faqat tepasi (2–3 yozuv) o'qiladi; 100 qatordan oshsa eski yozuvlar `docs/ish-jurnali-arxiv.md` ga ko'chiriladi.
