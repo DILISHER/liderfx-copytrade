@@ -1,27 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
-import { CopySettings } from './CopySettings'
-import { createAgentToken, deleteAgentToken, getAgentTokenInfo, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram, setMt5AccountRole, unlinkMt5Account, type Mt5Account } from '../backend'
+import { createAgentToken, deleteAgentToken, getAgentTokenInfo, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
 
-const STATUS_LABEL: Record<Mt5Account['status'], string> = {
-  pending: 'VPS kutilmoqda',
-  deployed: 'Ishlayapti',
-  error: 'Xato',
-  stopped: 'To‘xtagan',
-}
-
-const STATUS_CLASS: Record<Mt5Account['status'], string> = {
-  pending: 'pending',
-  deployed: 'deployed',
-  error: 'error',
-  stopped: 'error',
-}
-
-export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}) {
+// Broker (MT5 hisob) ulash ekrani. Ulangan hisoblar Portfelda ko'rinadi va shu yerda boshqarilmaydi.
+export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
   const [session, setSession] = useState(() => getBackendSession())
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [agentConfigured, setAgentConfigured] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -29,7 +13,7 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
     login: '',
     server: '',
     password: '',
-    role: '' as '' | 'trader' | 'copier',
+    role: 'copier' as 'trader' | 'copier',
     accountType: 'demo' as 'demo' | 'live' | 'prop',
   })
   const [confirmLive, setConfirmLive] = useState(false)
@@ -43,26 +27,22 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
   const [loginError, setLoginError] = useState('')
 
   const refresh = async () => {
-    if (!getBackendSession()) { setLoading(false); return }
+    if (!getBackendSession()) return
     try {
       const data = await listMt5Accounts()
-      setAccounts(data.accounts)
       setAgentConfigured(data.agentConfigured)
       try {
         const info = await getAgentTokenInfo()
         setHasToken(info.hasToken)
         setTokenCreatedAt(info.createdAt)
       } catch {}
-      setError('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Hisoblar olinmadi')
-    } finally {
-      setLoading(false)
+      setError(err instanceof Error ? err.message : 'Ma‘lumot olinmadi')
     }
   }
 
   useEffect(() => {
-    if (session) { setLoading(true); void refresh(); return }
+    if (session) { void refresh(); return }
     const timer = setInterval(() => {
       const found = getBackendSession()
       if (found) { setSession(found); clearInterval(timer) }
@@ -91,7 +71,6 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
   const submit = async () => {
     setError('')
     setDone('')
-    if (!form.role) { setError('Rolni tanlang: Treyder yoki Follower'); return }
     if (!/^\d{4,12}$/.test(form.login.trim())) { setError('Login 4-12 xonali raqam bo‘lishi kerak'); return }
     if (form.server.trim().length < 2) { setError('Server nomini yozing (masalan Broker-Demo)'); return }
     if (form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
@@ -100,26 +79,10 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
     try {
       await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim(), confirmLive: form.accountType !== 'demo' ? confirmLive : undefined })
       setForm({ ...form, password: '' })
-      setDone('Hisob yuborildi va shifrlandi. Agent uni avtomatik oladi — telefonda boshqa hech narsa qilish shart emas.')
+      setDone('Hisob yuborildi va shifrlandi. Agent uni avtomatik oladi — boshqa hech narsa qilish shart emas.')
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hisob ulanmadi')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const changeRole = async (account: Mt5Account) => {
-    const next = account.role === 'trader' ? 'copier' : 'trader'
-    setBusy(true)
-    setError('')
-    setDone('')
-    try {
-      await setMt5AccountRole(account.id, next)
-      setDone(next === 'trader' ? 'Bu hisob endi Treyder (signallar manbasi).' : 'Bu hisob endi Follower.')
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Rol o‘zgartirilmadi')
     } finally {
       setBusy(false)
     }
@@ -165,157 +128,126 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
     }
   }
 
-  const remove = async (id: string) => {
-    setBusy(true)
-    try {
-      await unlinkMt5Account(id)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'O‘chirilmadi')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const isLive = form.accountType !== 'demo'
+  const canSubmit = !busy && (!isLive || confirmLive)
 
   return (
-    <section className="settings-card">
-      <h3>MT5 hisobni ulash</h3>
-      <p className="settings-note">
-        📱 Hammasi telefonda: hisobni ulang — terminal LiderFX agentida avtomatik ochiladi,
-        kompyuterga hech narsa o‘rnatishingiz shart emas. Parol AES-256-GCM bilan shifrlanadi,
-        telefonga qaytmaydi va loglarga yozilmaydi. Bu <strong>to‘liq savdo huquqi</strong> — faqat o‘z hisobingizni ulang.
-      </p>
+    <div className="cfx-connect">
+      <section className="panel">
+        <h3 className="cfx-h">Broker ulash</h3>
+        <p className="cfx-sub">
+          MT5 hisobingizni ulang, terminal LiderFX agentida avtomatik ochiladi. Parol AES-256-GCM bilan shifrlanadi
+          va telefonga qaytmaydi. Bu <strong>to‘liq savdo huquqi</strong>, shuning uchun faqat o‘z hisobingizni ulang.
+        </p>
+      </section>
 
       {!session ? (
-        <div className="mt5-note">
-          Serverga kirish hali ochilmagan (server First marta uxlab qolgan bo‘lishi mumkin).
-          <button className="btn-outline" type="button" disabled={loginBusy} onClick={() => void retryLogin()}>
+        <section className="panel">
+          <p className="cfx-sub" style={{ marginTop: 0 }}>
+            Serverga kirish hali ochilmagan (server uxlab qolgan bo‘lishi mumkin).
+          </p>
+          <button className="btn-primary block" type="button" disabled={loginBusy} onClick={() => void retryLogin()}>
             {loginBusy ? 'Ulanmoqda…' : 'Serverga qayta ulanish'}
           </button>
           {loginError && <p className="mt5-error">{loginError}</p>}
-        </div>
+        </section>
       ) : (
         <>
-          <div className="settings-grid">
-            <label>Rol
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as '' | 'trader' | 'copier' })}>
-                <option value="">Rolni tanlang</option>
-                <option value="trader">Treyder (signallar manbasi)</option>
-                <option value="copier">Copy-trader (follower)</option>
-              </select>
-            </label>
-            <label>Account turi
-              <select value={form.accountType} onChange={(e) => { setForm({ ...form, accountType: e.target.value as 'demo' | 'live' | 'prop' }); setConfirmLive(false) }}>
-                <option value="demo">Demo</option>
-                <option value="live">Live</option>
-                <option value="prop">Prop</option>
-              </select>
-            </label>
-            <label>MT5 login
+          <section className="panel">
+            <div className="cfx-label">Hisob roli</div>
+            <div className="seg" role="radiogroup" aria-label="Hisob roli">
+              <button type="button" role="radio" aria-checked={form.role === 'copier'} className={form.role === 'copier' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'copier' })}>
+                Follower
+              </button>
+              <button type="button" role="radio" aria-checked={form.role === 'trader'} className={form.role === 'trader' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'trader' })}>
+                Treyder
+              </button>
+            </div>
+            <p className="cfx-hint">
+              {form.role === 'copier' ? 'Follower: bitimlar shu hisobda nusxalanadi.' : 'Treyder: bu hisobning bitimlari signal manbasi bo‘ladi.'}
+            </p>
+
+            <div className="cfx-label" style={{ marginTop: 14 }}>Hisob turi</div>
+            <div className="seg" role="radiogroup" aria-label="Hisob turi">
+              {(['demo', 'live', 'prop'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.accountType === t}
+                  className={`${form.accountType === t ? 'active' : ''} ${t === 'live' ? 'live' : ''}`}
+                  onClick={() => { setForm({ ...form, accountType: t }); setConfirmLive(false) }}
+                >
+                  {t === 'demo' ? 'Demo' : t === 'live' ? 'Real' : 'Prop'}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel">
+            <label className="cfx-field">
+              <span>MT5 login</span>
               <input inputMode="numeric" autoComplete="off" placeholder="51234567" value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value.replace(/[^\d]/g, '') })} />
             </label>
-            <label>Server
+            <label className="cfx-field">
+              <span>Server</span>
               <input autoComplete="off" placeholder="Broker-Demo" value={form.server} onChange={(e) => setForm({ ...form, server: e.target.value })} />
             </label>
-            <label>MT5 parol
+            <label className="cfx-field">
+              <span>MT5 parol</span>
               <input type="password" autoComplete="new-password" name="mt5-password" placeholder="••••••••" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </label>
-          </div>
 
-          {form.accountType !== 'demo' && (
-            <div className="live-warning">
-              <strong>⚠️ Real pul hisobi!</strong>
-              <p>Bu hisobda haqiqiy pul bilan savdo bo‘ladi. Faqat o‘z hisobingizni ulang va riskni tushuning.</p>
-              <label className="live-confirm">
-                <input type="checkbox" checked={confirmLive} onChange={(e) => setConfirmLive(e.target.checked)} />
-                <span>Real pul bilan savdo riskini tushunaman</span>
-              </label>
-            </div>
-          )}
+            {isLive && (
+              <div className="note warn">
+                <span>⚠️</span>
+                <span>
+                  <strong>Real pul hisobi.</strong> Bu hisobda haqiqiy pul bilan savdo bo‘ladi. Riskni tushunib, faqat o‘z hisobingizni ulang.
+                  <label className="cfx-check">
+                    <input type="checkbox" checked={confirmLive} onChange={(e) => setConfirmLive(e.target.checked)} />
+                    <span>Real pul bilan savdo riskini tushunaman</span>
+                  </label>
+                </span>
+              </div>
+            )}
 
-          <button className="btn-outline" type="button" disabled={busy || (form.accountType !== 'demo' && !confirmLive)} onClick={submit}>
-            <Icon name={busy ? 'layers' : 'plus'} size={15} /> {busy ? 'Yuborilmoqda...' : 'Hisobni ulash'}
-          </button>
+            <button className="btn-primary block" type="button" disabled={!canSubmit} onClick={submit}>
+              <Icon name={busy ? 'layers' : 'plus'} size={16} /> {busy ? 'Yuborilmoqda…' : 'Hisobni ulash'}
+            </button>
 
-          {error && <p className="mt5-error">{error}</p>}
-          {done && <p className="mt5-ok">{done}</p>}
+            {error && <p className="mt5-error">{error}</p>}
+            {done && (
+              <>
+                <p className="mt5-ok">{done}</p>
+                {onDone && <button className="btn-outline block" type="button" style={{ marginTop: 10 }} onClick={onDone}>Portfelga o‘tish</button>}
+              </>
+            )}
+          </section>
 
-          {!formOnly && (loading ? (
-            <p className="settings-note">Yuklanmoqda...</p>
-          ) : accounts.length === 0 ? (
-            <p className="settings-note">Hali hisob ulanmagan.</p>
-          ) : (
-            <div>
-              {accounts.map((account) => (
-                <div className="mt5-account-block" key={account.id}>
-                  <div className="mt5-account">
-                    <div>
-                      <div className="mt5-account-title">
-                        {account.role === 'trader' ? 'Treyder' : 'Follower'} · {account.accountType !== 'demo' ? <span className="account-live">{account.accountType.toUpperCase()}</span> : account.accountType.toUpperCase()}
-                        <span className={`mt5-status ${STATUS_CLASS[account.status]}`}>{STATUS_LABEL[account.status]}</span>
-                      </div>
-                      <small>{account.loginMasked} · {account.server}</small>
-                      {account.balance != null && (
-                        <small>Balans: {Number(account.balance).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} {account.currency || ''}</small>
-                      )}
-                      {account.statusMessage && <small>{account.statusMessage}</small>}
-                    </div>
-                    <div className="mt5-account-actions">
-                      <button className="btn-outline" type="button" disabled={busy} onClick={() => changeRole(account)}>
-                        <Icon name="copy" size={13} /> {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
-                      </button>
-                      <button className="btn-outline" type="button" disabled={busy} onClick={() => remove(account.id)}>
-                        <Icon name="close" size={13} /> O‘chirish
-                      </button>
-                    </div>
-                  </div>
-                  {account.role === 'copier' && (
-                    <CopySettings
-                      key={account.id}
-                      account={account}
-                      traderBalance={accounts.find((item) => item.role === 'trader')?.balance ?? null}
-                      traderCurrency={accounts.find((item) => item.role === 'trader')?.currency ?? null}
-                      traderAccounts={accounts.filter((item) => item.role === 'trader')}
-                      onSaved={refresh}
-                    />
-                  )}
-                </div>
-              ))}
-              {!accounts.some((account) => account.role === 'trader') && (
-                <p className="mt5-error">Ko‘chirish ishlashi uchun bitta hisobni “Treyder qilish” tugmasi bilan belgilang.</p>
-              )}
-              {!accounts.some((account) => account.role === 'copier') && (
-                <p className="mt5-note">Hozircha faqat treyder bor. Nusxa ochish uchun Follower hisobini ham ulang.</p>
-              )}
-            </div>
-          ))}
-
-          <div className="agent-token-panel">
-            <strong>💻 Kompyuter agenti (token) — ixtiyoriy</strong>
-            <p className="settings-note">
-              Bu bo‘lim <strong>ixtiyoriy</strong>: hisobni o‘z kompyuteringizdagi terminal bilan
-              ishlatmoqchi bo‘lsangiz shu token kerak. Oddiy foydalanishda token ham, kompyuter ham
-              shart emas — hisobingiz LiderFX agentiga avtomatik ulanadi, siz faqat telefondan
-              kuzatasiz va bitimlarni boshqarasiz.
+          <details className="panel cfx-details">
+            <summary>Kompyuter agenti (token), ixtiyoriy</summary>
+            <p className="cfx-sub">
+              Token faqat hisobni o‘z kompyuteringizdagi terminal bilan ishlatmoqchi bo‘lsangiz kerak. Oddiy foydalanishda
+              token ham, kompyuter ham shart emas.
             </p>
-            <p className="settings-note">
+            <p className="cfx-hint">
               {hasToken
                 ? `✓ Token faol${tokenCreatedAt ? ` (yaratilgan: ${tokenCreatedAt.slice(0, 10)})` : ''}`
-                : 'Token yo‘q — bu shart emas, hisobingiz baribir agentga ulanadi.'}
+                : 'Token yo‘q. Bu shart emas, hisobingiz baribir agentga ulanadi.'}
             </p>
             {newToken && (
               <div className="agent-token-box">
                 <code>{newToken}</code>
-                <button className="btn-outline" type="button" onClick={() => void copyToken()}>
+                <button className="btn-outline block" type="button" onClick={() => void copyToken()}>
                   {tokenCopied ? '✓ Nusxalandi' : 'Tokenni nusxalash'}
                 </button>
-                <small>Bu token faqat hozir ko‘rsatiladi. Saqlab oling — keyingi yaratish eskisini bekor qiladi.</small>
+                <small>Bu token faqat hozir ko‘rsatiladi. Saqlab oling: keyingi yaratish eskisini bekor qiladi.</small>
               </div>
             )}
             {tokenError && <p className="mt5-error">{tokenError}</p>}
             <div className="agent-token-actions">
               <button className="btn-outline" type="button" disabled={tokenBusy} onClick={() => void makeToken()}>
-                {tokenBusy ? '...' : hasToken ? 'Tokenni yangilash' : 'Token yaratish'}
+                {tokenBusy ? '…' : hasToken ? 'Tokenni yangilash' : 'Token yaratish'}
               </button>
               {hasToken && (
                 <button className="btn-outline" type="button" disabled={tokenBusy} onClick={() => void revokeToken()}>
@@ -323,15 +255,15 @@ export function Mt5AccountLink({ formOnly = false }: { formOnly?: boolean } = {}
                 </button>
               )}
             </div>
-          </div>
+          </details>
 
           {!agentConfigured && (
-            <p className="settings-note">
-              VPS agent hali sozlanmagan: hisob saqlanadi, lekin terminal ochilmaydi. VPS tayyor bo‘lganda agent ulanadi.
+            <p className="cfx-hint" style={{ textAlign: 'center' }}>
+              VPS agent hali sozlanmagan: hisob saqlanadi, lekin terminal ochilmaydi. Agent tayyor bo‘lganda ulanadi.
             </p>
           )}
         </>
       )}
-    </section>
+    </div>
   )
 }

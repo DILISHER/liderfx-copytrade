@@ -7,7 +7,7 @@ import type {
 import { Marketplace } from './components/Marketplace'
 import { Portfolio } from './components/Portfolio'
 import { Dashboard } from './components/Dashboard'
-import { AccountsPage, AnalyticsPage, CalendarPage, ComingSoonPage, JournalPage, MarketPage, ResultsPage } from './components/TradingPages'
+import { AnalyticsPage, CalendarPage, ComingSoonPage, JournalPage, MarketPage, ResultsPage } from './components/TradingPages'
 import { Leaderboard } from './components/Leaderboard'
 import { Notifications } from './components/Notifications'
 import { Profile } from './components/Profile'
@@ -16,7 +16,7 @@ import { AmountModal } from './components/AmountModal'
 import { BottomNav } from './components/BottomNav'
 import { TopBar } from './components/TopBar'
 import { DrawerMenu } from './components/DrawerMenu'
-import { WalletPage } from './components/WalletPage'
+import { Mt5AccountLink } from './components/Mt5AccountLink'
 import { Settings } from './components/Settings'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Registration } from './components/Registration'
@@ -37,8 +37,7 @@ const TITLES: Partial<Record<Tab, string>> = {
   market: 'Treyderlar',
   portfolio: 'Portfel',
   profile: 'Profil',
-  wallet: 'Hamyon',
-  accounts: 'MT5 hisoblar',
+  connect: 'Broker ulash',
   results: 'Pozitsiyalar va tarix',
   journal: 'Jurnal',
   analytics: 'Statistika',
@@ -111,7 +110,6 @@ export default function App() {
     ...load(KEYS.settings, DEFAULT_SETTINGS),
   }))
   const [guardian, setGuardian] = useState({ enabled: true, stop: 10 })
-  const [tradingMode, setTradingMode] = useState<'demo' | 'live'>(() => (localStorage.getItem('ct_trading_mode_v1') === 'live' ? 'live' : 'demo'))
   const guardianHandled = useRef<Set<string>>(new Set())
   const backendSession = useRef<string | null>(null)
   const backendHydrated = useRef(false)
@@ -133,10 +131,6 @@ export default function App() {
     document.documentElement.lang = language
     localStorage.setItem('ct_language_v1', language)
   }, [language])
-
-  useEffect(() => {
-    localStorage.setItem('ct_trading_mode_v1', tradingMode)
-  }, [tradingMode])
 
   // Backend `VITE_API_BASE` bo'lsa, initData serverda tekshiriladi.
   // `/api/state` ma'lumotlari remote; localStorage zaxira sifatida qoladi.
@@ -345,15 +339,6 @@ export default function App() {
     haptic('success')
   }
 
-  const stopBasket = (b: Basket) => {
-    const items = copies.filter((c) => c.basketId === b.id)
-    const refund = items.reduce((s, c) => s + c.equity, 0)
-    setBalance((prev) => +(prev + refund).toFixed(2))
-    setCopies((prev) => prev.filter((c) => c.basketId !== b.id))
-    notify('copy', 'copy', 'Basket tugatildi', `${b.name} · $${refund.toFixed(2)} qaytarildi.`)
-    haptic('success')
-  }
-
   const leaveSquad = (s: Squad) => {
     const join = joins.find((j) => j.squadId === s.id)
     if (join) setBalance((prev) => +(prev + join.amount).toFixed(2))
@@ -367,8 +352,7 @@ export default function App() {
   const userName = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
 
   const openMt5Link = () => {
-    changeTab('portfolio')
-    window.setTimeout(() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+    changeTab('connect')
   }
 
   return (
@@ -378,7 +362,6 @@ export default function App() {
         <TopBar
           title={TITLES[tab] ?? 'CopyFX'}
           unread={unread}
-          tradingMode={tradingMode}
           onMenu={() => { haptic('light'); setDrawerOpen(true) }}
           onBell={() => changeTab('notifications')}
         />
@@ -405,24 +388,20 @@ export default function App() {
           <>
             {tab === 'dashboard' && (
               <Dashboard
-                tradingMode={tradingMode}
-                onTradingModeChange={setTradingMode}
                 traders={TRADERS}
                 onOpenTrader={openTrader}
                 onSeeAllTraders={() => changeTab('market')}
-                onOpenWallet={() => changeTab('wallet')}
-                onOpenAccounts={() => changeTab('accounts')}
+                onOpenPortfolio={() => changeTab('portfolio')}
+                onOpenHistory={() => changeTab('results')}
                 onLinkAccount={openMt5Link}
-                onOpenPosition={() => changeTab('portfolio')}
               />
             )}
-            {tab === 'wallet' && <WalletPage onLinkAccount={openMt5Link} />}
+            {tab === 'connect' && <div className="screen"><Mt5AccountLink onDone={() => changeTab('portfolio')} /></div>}
             {tab === 'results' && <ResultsPage />}
             {tab === 'journal' && <JournalPage />}
             {tab === 'analytics' && <AnalyticsPage />}
             {tab === 'calendar' && <CalendarPage />}
             {tab === 'markets' && <MarketPage />}
-            {tab === 'accounts' && <AccountsPage onAdd={openMt5Link} />}
             {tab === 'bots' && <ComingSoonPage title="My Bots" text="Bot strategiyalari va signallar" />}
             {tab === 'terminal' && <ComingSoonPage title="Trading Terminal" text="Jonli grafik va buyruqlar" />}
             {tab === 'signals' && <ComingSoonPage title="Signals" text="Treyder signallari oqimi" />}
@@ -444,22 +423,7 @@ export default function App() {
               />
             )}
             {tab === 'portfolio' && (
-              <Portfolio
-                copies={copies}
-                traders={TRADERS}
-                baskets={BASKETS}
-                squads={SQUADS}
-                joins={joins}
-                balance={balance}
-                onOpenTrader={openTrader}
-                onStop={stopCopy}
-                onStopBasket={stopBasket}
-                onLeaveSquad={leaveSquad}
-                onTopUp={() => { setBalance((b) => b + 1000); haptic('success') }}
-                onOpenSettings={() => document.getElementById('mt5-account-link')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                tradingMode={tradingMode}
-                onTradingModeChange={setTradingMode}
-              />
+              <Portfolio />
             )}
             {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
             {tab === 'notifications' && (
@@ -481,9 +445,6 @@ export default function App() {
               <Profile
                 user={user}
                 isTelegram={isTelegram}
-                balance={balance}
-                copies={copies.length}
-                tradingMode={tradingMode}
                 onNavigate={changeTab}
                 onLinkAccount={openMt5Link}
               />

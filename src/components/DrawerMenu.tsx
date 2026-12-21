@@ -9,8 +9,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Hisob',
     items: [
-      { id: 'wallet', icon: 'wallet', label: 'Hamyon (broker balansi)' },
-      { id: 'accounts', icon: 'layers', label: 'MT5 hisoblar' },
+      { id: 'portfolio', icon: 'wallet', label: 'Portfel (hisoblar va balans)' },
       { id: 'results', icon: 'history', label: 'Pozitsiyalar va tarix' },
     ],
   },
@@ -27,7 +26,6 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Ilova',
     items: [
-      { id: 'notifications', icon: 'bell', label: 'Bildirishnomalar' },
       { id: 'menu', icon: 'settings', label: 'Sozlamalar va xavfsizlik' },
       { id: 'register', icon: 'check', label: 'Ro‘yxatdan o‘tish' },
       { id: 'support', icon: 'support', label: 'Yordam' },

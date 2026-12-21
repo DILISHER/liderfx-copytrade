@@ -290,3 +290,47 @@ body { font-variant-numeric: tabular-nums; }
   .spark-fill { animation: none; opacity: 1; }
   .info-sheet, .sheet-backdrop { animation: none; }
 }
+
+/* ===== Broker ulash formasi ===== */
+.cfx-connect .cfx-h, .cfx-h { margin: 0 0 6px; font-size: 17px; }
+.cfx-sub { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 0 0 4px; }
+.cfx-hint { color: var(--muted); font-size: 11.5px; line-height: 1.45; margin: 8px 0 0; }
+.cfx-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; margin-bottom: 8px; }
+.cfx-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; min-width: 0; }
+.cfx-field > span { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.cfx-field input, .cfx-field select {
+  width: 100%; min-width: 0; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 12px; padding: 13px 14px; font: inherit; font-size: 15px; transition: border-color .15s, box-shadow .15s;
+}
+.cfx-field input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.cfx-field input:focus, .cfx-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.cfx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-top: 14px; }
+@media (max-width: 380px) { .cfx-grid { grid-template-columns: 1fr; } }
+.cfx-check { display: flex; align-items: center; gap: 10px; margin: 10px 0 14px; font-size: 13px; cursor: pointer; }
+.cfx-check input { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
+.cfx-connect .seg { margin-bottom: 0; }
+.cfx-connect .btn-primary.block, .cfx-connect .btn-outline.block { margin-top: 6px; }
+.note.warn { background: color-mix(in srgb, var(--down) 10%, transparent); border-color: color-mix(in srgb, var(--down) 40%, transparent); margin: 4px 0 14px; }
+.cfx-details summary { cursor: pointer; font-weight: 650; font-size: 14px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.cfx-details summary::-webkit-details-marker { display: none; }
+.cfx-details summary::after { content: '+'; color: var(--muted); font-size: 18px; }
+.cfx-details[open] summary::after { content: '−'; }
+.cfx-details[open] summary { margin-bottom: 8px; }
+.cfx-acct { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
+.cfx-acct small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.agent-token-box { background: var(--surface-2); border: 1px solid var(--border); }
+.agent-token-box small { color: var(--muted); }
+
+/* ===== Asosiy: nusxalanayotgan treyder paneli ===== */
+.cfx-follow-head { display: flex; align-items: center; gap: 10px; }
+.cfx-follow-head > div { flex: 1; }
+.cfx-follow-head strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.cfx-follow-head small { color: var(--muted); font-size: 11px; }
+.cfx-follow-head .ico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--accent); flex: 0 0 auto; }
+.cfx-follow-foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+/* Portfel: ochiq pozitsiya qatori siqilib ketmasin */
+.pos-symbol { white-space: nowrap; overflow-wrap: normal; flex: 1; min-width: 0; }
+.pos-copy { white-space: nowrap; }
+.pos-vol, .pos-price { white-space: nowrap; }
+.pos-row-btn { width: 100%; }

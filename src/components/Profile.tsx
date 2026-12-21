@@ -1,26 +1,18 @@
 import { useEffect, useState } from 'react'
 import { getBackendSession, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
 import { Icon } from './Icons'
-import { money } from '../utils/format'
 import type { Tab } from '../types'
 
 interface Props {
   user?: { first_name: string; last_name?: string; username?: string; photo_url?: string } | null
   isTelegram: boolean
-  balance: number
-  copies: number
-  tradingMode: 'demo' | 'live'
   onNavigate: (t: Tab) => void
   onLinkAccount: () => void
 }
 
-const STATUS: Record<Mt5Account['status'], string> = {
-  pending: 'Kutilmoqda', deployed: 'Ishlayapti', error: 'Xato', stopped: 'To‘xtatilgan',
-}
-const KIND: Record<Mt5Account['accountType'], string> = { demo: 'Demo', live: 'Real', prop: 'Prop' }
-
-// Profil = shaxsiy ma'lumot (kim, qaysi hisoblar, xavfsizlik). Bo'limlar bo'ylab navigatsiya menyuda (DrawerMenu).
-export function Profile({ user, isTelegram, balance, copies, tradingMode, onNavigate, onLinkAccount }: Props) {
+// Profil = shaxsiy ma'lumot (kim, nechta hisob ulangan, xavfsizlik).
+// Bo'limlarga o'tish menyuda (DrawerMenu), hisoblar va balans Portfelda.
+export function Profile({ user, isTelegram, onNavigate, onLinkAccount }: Props) {
   const name = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
   const sub = user?.username ? `@${user.username}` : isTelegram ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi — Telegram ichida oching'
   const [accounts, setAccounts] = useState<Mt5Account[] | null>(null)
@@ -40,6 +32,10 @@ export function Profile({ user, isTelegram, balance, copies, tradingMode, onNavi
     return () => { cancelled = true }
   }, [])
 
+  const total = accounts?.length
+  const running = accounts?.filter((a) => a.status === 'deployed').length
+  const real = accounts?.filter((a) => a.accountType !== 'demo').length
+
   return (
     <div className="screen">
       <section className="panel">
@@ -51,37 +47,21 @@ export function Profile({ user, isTelegram, balance, copies, tradingMode, onNavi
             <div className="pf-name">{name}</div>
             <div className="pf-sub">{sub}</div>
           </div>
-          <span className={`badge ${tradingMode === 'live' ? 'live' : ''}`}>{tradingMode === 'live' ? 'Real' : 'Demo'}</span>
         </div>
         <div className="pf-stats">
-          <div><small>Demo balans</small><b>${money(balance, 0)}</b></div>
-          <div><small>Faol kopiya</small><b>{copies}</b></div>
-          <div><small>Rejim</small><b>{tradingMode === 'live' ? 'Real' : 'Demo'}</b></div>
+          <div><small>MT5 hisoblar</small><b>{total ?? '…'}</b></div>
+          <div><small>Ishlayapti</small><b>{running ?? '…'}</b></div>
+          <div><small>Real</small><b>{real ?? '…'}</b></div>
         </div>
-      </section>
-
-      <section className="panel" style={{ padding: '6px 6px' }}>
-        <div className="drawer-group" style={{ paddingTop: 8 }}>Mening MT5 hisoblarim</div>
-        {accounts === null && <div className="label-sm" style={{ padding: '8px 12px' }}>Yuklanmoqda…</div>}
-        {accounts?.length === 0 && <div className="label-sm" style={{ padding: '8px 12px' }}>Hozircha ulangan hisob yo‘q.</div>}
-        {accounts?.map((a) => (
-          <button type="button" className="drawer-item" key={a.id} onClick={() => onNavigate('accounts')}>
-            <Icon name="layers" size={18} />
-            <span style={{ flex: 1, minWidth: 0 }}>
-              {a.loginMasked} <small className="label-sm">· {a.server}</small>
-            </span>
-            <small className="label-sm">{KIND[a.accountType]} · {STATUS[a.status]}</small>
-          </button>
-        ))}
-        <button type="button" className="drawer-item" onClick={onLinkAccount}>
-          <Icon name="plus" size={18} />
-          <span style={{ flex: 1 }}>MT5 hisob ulash</span>
-          <Icon name="arrow" size={14} />
-        </button>
       </section>
 
       <section className="panel" style={{ padding: '6px 6px' }}>
         <div className="drawer-group" style={{ paddingTop: 8 }}>Shaxsiy</div>
+        <button type="button" className="drawer-item" onClick={onLinkAccount}>
+          <Icon name="plus" size={18} />
+          <span style={{ flex: 1 }}>Broker ulash</span>
+          <Icon name="arrow" size={14} />
+        </button>
         <button type="button" className="drawer-item" onClick={() => onNavigate('menu')}>
           <Icon name="shield" size={18} />
           <span style={{ flex: 1 }}>Xavfsizlik, til va mavzu</span>

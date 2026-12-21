@@ -46,6 +46,7 @@ npm run tunnel                    # vaqtinchalik HTTPS tunnel (localhost.run)
 - Tokenlar va umumiy stillar: `src/copyfx.css` (`index.css` dan keyin yuklanadi). Qorong'i mavzu standart, urg'u rangi `#3d7bff`.
 - Atama izohlari: `src/components/InfoTip.tsx` ichidagi `GLOSSARY` (yangi atama qo'shish uchun shu obyektga yozing).
 - Trader profili tablari: Umumiy / DNA / Bitimlar (`TraderDetail.tsx`).
+- Ekranlar: Asosiy, Treyderlar, Portfel (ulangan MT5 hisoblar + balans), Profil. Hamyon sahifasi yo'q. Broker ulash: `Tab = 'connect'` (Profil va Asosiydan ochiladi). Menyu: Portfel, Tarix, Tahlil, Sozlamalar.
 - Animatsiyalar `prefers-reduced-motion` ni hisobga oladi.
 
 ## Maxfiy ma'lumotlar qoidasi

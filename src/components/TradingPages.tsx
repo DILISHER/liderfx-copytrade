@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getBackendSession, getMt5History, listMt5Accounts, getReadOnlyMarket, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
+import { getBackendSession, getMt5History, getReadOnlyMarket, waitForBackendSession, type Mt5ClosedTrade } from '../backend'
 import { money } from '../utils/format'
 
 function fmtNum(value: number | null | undefined) {
@@ -293,47 +293,6 @@ export function MarketPage() {
           <p className="muted" style={{ marginTop: 10 }}>Narxlar broker/bozor manbasidan. Simvol grafigi bitimni bosganda ochiladi.</p>
         </div>
       )}
-    </div>
-  )
-}
-
-export function AccountsPage({ onAdd }: { onAdd: () => void }) {
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
-  const [loading, setLoading] = useState(true)
-  useEffect(() => {
-    let cancelled = false
-    const run = async () => {
-      if (!getBackendSession()) await waitForBackendSession(30000)
-      if (cancelled) return
-      try { const d = await listMt5Accounts(); if (!cancelled) setAccounts(d.accounts) } catch { /* ignore */ }
-      if (!cancelled) setLoading(false)
-    }
-    void run()
-    return () => { cancelled = true }
-  }, [])
-  if (loading) return <div className="screen"><header className="page-head"><div><h1>Accounts</h1><p>Yuklanmoqda…</p></div></header><div className="dash-skeleton" /></div>
-  return (
-    <div className="screen">
-      <header className="page-head"><div><h1>Accounts</h1><p>{accounts.length} ta MT5 hisob</p></div></header>
-      {accounts.length === 0 ? (
-        <div className="dash-empty">
-          <strong>Hisob ulanmagan</strong>
-          <p>Birinchi MT5 hisobingizni ulang.</p>
-          <button type="button" className="btn-small" style={{ marginTop: 12 }} onClick={onAdd}>+ MT5 hisob ulash</button>
-        </div>
-      ) : accounts.map((a) => (
-        <div className="card dash-card" key={a.id}>
-          <div className="dash-card-head"><strong>{a.role === 'trader' ? 'Treyder' : 'Follower'} · {a.loginMasked}</strong><span className={`mt5-status ${a.status}`}>{a.status}</span></div>
-          <div className="muted" style={{ marginTop: 6 }}>{a.server} · {a.accountType.toUpperCase()} · {a.currency || ''}</div>
-          <div className="dash-account-nums" style={{ marginTop: 10 }}>
-            <span>Balans <b>{fmtNum(a.balance)}</b></span>
-            <span>Equity <b>{fmtNum(a.equity ?? a.balance)}</b></span>
-            <span>Free margin <b>{fmtNum(a.freeMargin)}</b></span>
-            <span>Margin level <b>{a.marginLevel != null ? `${Number(a.marginLevel).toFixed(1)}%` : '—'}</b></span>
-          </div>
-          {a.statusMessage && <p className="muted" style={{ marginTop: 8 }}>{a.statusMessage}</p>}
-        </div>
-      ))}
     </div>
   )
 }

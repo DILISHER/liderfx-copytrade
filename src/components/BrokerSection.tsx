@@ -33,33 +33,76 @@ export function BrokerSection({ title, storageKey, role }: { title: string; stor
     localStorage.setItem(storageKey, JSON.stringify(updated))
   }
 
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm({ ...form, [k]: v })
+
   return (
-    <section className="settings-card">
-      <h3>{title}</h3>
-      <p className="settings-note">Rol: <strong>{role === 'trader' ? 'Treyder' : 'Oddiy copy-trader'}</strong>. Real order <strong>DRY_RUN</strong>; secret/password saqlanmaydi. Own MT5 relay + `MT5_WEBHOOK_SECRET`, no `MetaAPI`.</p>
+    <section className="panel cfx-connect">
+      <h3 className="cfx-h">{title}</h3>
+      <p className="cfx-sub">
+        Rol: <strong>{role === 'trader' ? 'Treyder' : 'Oddiy copy-trader'}</strong>. Bu yerda faqat hisob ma’lumotlari
+        saqlanadi. Parol va maxfiy kalitlar saqlanmaydi, real buyurtmalar yuborilmaydi (DRY_RUN).
+      </p>
 
-      <div className="settings-grid">
-        <label>Broker<input placeholder="MT5 broker / Forex / prop" value={form.brokerName} onChange={(e) => setForm({ ...form, brokerName: e.target.value })} /></label>
-        <label>Turi<select value={form.brokerType} onChange={(e) => setForm({ ...form, brokerType: e.target.value as BrokerConnection['brokerType'] })}><option value="mt5">MT5</option><option value="forex">Forex</option><option value="prop">Prop</option></select></label>
-        <label>Account login<input value={form.accountLogin} onChange={(e) => setForm({ ...form, accountLogin: e.target.value })} /></label>
-        <label>Server<input value={form.server} onChange={(e) => setForm({ ...form, server: e.target.value })} /></label>
-        <label>Account type<select value={form.accountType} onChange={(e) => setForm({ ...form, accountType: e.target.value as BrokerConnection['accountType'] })}><option value="demo">Demo</option><option value="live">Live</option><option value="prop">Prop</option></select></label>
-        <label>Currency<input value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} /></label>
-        <label>Leverage<input value={form.leverage} onChange={(e) => setForm({ ...form, leverage: e.target.value })} /></label>
-        <label>Mode<select value={form.connectionMode} onChange={(e) => setForm({ ...form, connectionMode: e.target.value as BrokerConnection['connectionMode'] })}><option value="mt5-webrequest">MT5 WebRequest</option><option value="own-bridge">Own bridge</option><option value="manual">Manual</option></select></label>
-        <label>Balance<input type="number" value={form.balance ?? ''} onChange={(e) => setForm({ ...form, balance: e.target.value ? Number(e.target.value) : undefined })} /></label>
-        <label>Equity<input type="number" value={form.equity ?? ''} onChange={(e) => setForm({ ...form, equity: e.target.value ? Number(e.target.value) : undefined })} /></label>
-        <label>Read-only<input type="checkbox" checked={form.readOnly} onChange={(e) => setForm({ ...form, readOnly: e.target.checked })} /></label>
-        <label>Notes<input value={form.notes ?? ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+      <div className="cfx-label">Hisob turi</div>
+      <div className="seg" role="radiogroup" aria-label="Hisob turi">
+        {(['demo', 'live', 'prop'] as const).map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={form.accountType === t}
+            className={`${form.accountType === t ? 'active' : ''} ${t === 'live' ? 'live' : ''}`}
+            onClick={() => set('accountType', t)}>
+            {t === 'demo' ? 'Demo' : t === 'live' ? 'Real' : 'Prop'}
+          </button>
+        ))}
       </div>
-      <button className="btn-outline" type="button" onClick={save}><Icon name="check" size={15} /> Add broker account</button>
 
-      {accounts.length > 0 && <div className="external-grid">
-        {accounts.map((a) => <div key={a.id} className="settings-row">
-          <span><strong>{a.brokerName}</strong><small>{a.brokerType} · {a.accountLogin} · {a.server} · {a.accountType}</small><small>{a.currency} · {a.leverage} · {a.verificationStatus} · readOnly={String(a.readOnly)}</small></span>
-          <button className="btn-outline" type="button" onClick={() => remove(a.id)}>Remove</button>
-        </div>)}
-      </div>}
+      <div className="cfx-label" style={{ marginTop: 14 }}>Platforma</div>
+      <div className="seg" role="radiogroup" aria-label="Platforma">
+        {(['mt5', 'forex', 'prop'] as const).map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={form.brokerType === t}
+            className={form.brokerType === t ? 'active' : ''} onClick={() => set('brokerType', t)}>
+            {t === 'mt5' ? 'MT5' : t === 'forex' ? 'Forex' : 'Prop'}
+          </button>
+        ))}
+      </div>
+
+      <div className="cfx-grid">
+        <label className="cfx-field"><span>Broker nomi</span><input placeholder="Masalan, Exness" value={form.brokerName} onChange={(e) => set('brokerName', e.target.value)} /></label>
+        <label className="cfx-field"><span>Hisob logini</span><input inputMode="numeric" value={form.accountLogin} onChange={(e) => set('accountLogin', e.target.value)} /></label>
+        <label className="cfx-field"><span>Server</span><input value={form.server} onChange={(e) => set('server', e.target.value)} /></label>
+        <label className="cfx-field"><span>Valyuta</span><input value={form.currency} onChange={(e) => set('currency', e.target.value)} /></label>
+        <label className="cfx-field"><span>Leverage</span><input value={form.leverage} onChange={(e) => set('leverage', e.target.value)} /></label>
+        <label className="cfx-field">
+          <span>Ulanish usuli</span>
+          <select value={form.connectionMode} onChange={(e) => set('connectionMode', e.target.value as BrokerConnection['connectionMode'])}>
+            <option value="mt5-webrequest">MT5 WebRequest</option>
+            <option value="own-bridge">O‘z ko‘prigi (bridge)</option>
+            <option value="manual">Qo‘lda</option>
+          </select>
+        </label>
+        <label className="cfx-field"><span>Balans</span><input type="number" value={form.balance ?? ''} onChange={(e) => set('balance', e.target.value ? Number(e.target.value) : undefined)} /></label>
+        <label className="cfx-field"><span>Equity</span><input type="number" value={form.equity ?? ''} onChange={(e) => set('equity', e.target.value ? Number(e.target.value) : undefined)} /></label>
+      </div>
+      <label className="cfx-field"><span>Izoh</span><input value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} /></label>
+      <label className="cfx-check">
+        <input type="checkbox" checked={form.readOnly} onChange={(e) => set('readOnly', e.target.checked)} />
+        <span>Faqat o‘qish (read-only)</span>
+      </label>
+
+      <button className="btn-primary block" type="button" onClick={save}><Icon name="check" size={16} /> Hisobni qo‘shish</button>
+
+      {accounts.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          {accounts.map((a) => (
+            <div key={a.id} className="cfx-acct">
+              <div>
+                <strong>{a.brokerName || 'Broker'}</strong>
+                <small>{a.brokerType.toUpperCase()} · {a.accountLogin} · {a.server} · {a.accountType}</small>
+                <small>{a.currency} · {a.leverage} · {a.verificationStatus}{a.readOnly ? ' · read-only' : ''}</small>
+              </div>
+              <button className="btn-small outline" type="button" onClick={() => remove(a.id)}>O‘chirish</button>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
