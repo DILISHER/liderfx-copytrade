@@ -44,6 +44,18 @@ export const GLOSSARY = {
     title: 'What-if simulyatsiyasi',
     text: 'Treyderning o‘tgan natijalari bo‘yicha hisoblangan taxminiy o‘yin: agar o‘sha paytda shu summani nusxalaganingizda nima bo‘lardi. Bu kelajak uchun kafolat emas.',
   },
+  journal: {
+    title: 'Bitim izohi',
+    text: 'Har bir bitimga o‘z fikringizni yozing: nega kirdingiz, nima bo‘ldi, nimani o‘zgartirasiz. Izohlar faqat sizga ko‘rinadi va keyingi bitimlarda xatoni takrorlamaslikka yordam beradi.',
+  },
+  pf: {
+    title: 'Profit Factor',
+    text: 'Jami foydaning jami zararga nisbati. 1 dan katta bo‘lsa foyda zarardan ko‘p. Masalan, 2.0 degani har $1 zararga $2 foyda to‘g‘ri kelgan.',
+  },
+  avgtrade: {
+    title: 'O‘rtacha bitim',
+    text: 'Bitta bitimdan o‘rtacha qancha foyda yoki zarar chiqqani (jami natija / bitimlar soni).',
+  },
   aum: {
     title: 'Boshqaruvdagi aktiv (AUM)',
     text: 'Nusxalovchilar shu treyderga ishonib ajratgan jami mablag‘.',

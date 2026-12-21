@@ -28,6 +28,7 @@ const ALLOWED_STATE_KEYS = new Set([
   'ct_joins_v1',
   'ct_notifs_v1',
   'ct_settings_v1',
+  'ct_trade_notes_v1',
 ])
 
 const MT5_AGENT_TOKEN = process.env.MT5_AGENT_TOKEN

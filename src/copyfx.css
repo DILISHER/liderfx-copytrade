@@ -389,3 +389,46 @@ body { font-variant-numeric: tabular-nums; }
 .cs2-follow input { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
 .cs2-follow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cs2-follow small { color: var(--muted); }
+
+/* ===== Tarix / Jurnal / Statistika ===== */
+.tp-tools { margin: 4px 0 8px; }
+.tp-tools .search-box { margin-bottom: 8px; }
+.chips-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.tp-sum { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+.tcard { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+.tcard.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.tcard-main { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px; color: var(--text); background: none; border: 0; }
+.tcard-id { flex: 1; min-width: 0; }
+.tcard-id strong { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.tcard-id small { color: var(--muted); font-size: 11.5px; }
+.tcard-role, .tcard-live { font-style: normal; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+.tcard-role.trader { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tcard-role.copier { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); }
+.tcard-live { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.tcard-pnl { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--accent); }
+.tcard-pnl strong { font-size: 14px; }
+.tcard-pnl small { color: var(--muted); font-size: 11px; }
+.tcard-note-preview { margin: -4px 12px 12px; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; color: var(--muted); font-size: 12.5px; line-height: 1.4; font-style: italic; overflow-wrap: anywhere; }
+.tcard-body { padding: 0 12px 12px; border-top: 1px solid var(--border); }
+.tcard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 12px 0; }
+.tcard-grid small { display: block; color: var(--muted); font-size: 11px; }
+.tcard-grid b { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.tcard-note { display: block; }
+.tcard-note textarea { width: 100%; resize: vertical; min-height: 78px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; font: inherit; font-size: 14px; line-height: 1.45; }
+.tcard-note textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.tcard-note-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.tcard-note-foot small { color: var(--muted); font-size: 11px; }
+.tcard-btns { display: flex; gap: 8px; }
+.tcard-btns .btn-small { padding: 10px 14px; font-size: 13px; border-radius: 11px; }
+.tcard-btns .btn-small:disabled { opacity: .4; }
+.sym-row { padding: 9px 0; border-top: 1px solid var(--border); }
+.sym-row:first-of-type { border-top: 0; }
+.sym-top { display: flex; align-items: baseline; gap: 8px; }
+.sym-top strong { font-size: 14px; }
+.sym-top small { flex: 1; color: var(--muted); font-size: 11px; }
+.sym-bar { height: 6px; border-radius: 99px; background: var(--surface-2); margin-top: 7px; overflow: hidden; }
+.sym-bar i { display: block; height: 100%; border-radius: 99px; }
+.sym-bar i.w { background: var(--up); }
+.sym-bar i.l { background: var(--down); }
+.big-num.up { color: var(--up); }
+.big-num.down { color: var(--down); }
