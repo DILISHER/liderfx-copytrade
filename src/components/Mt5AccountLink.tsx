@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
-import { createAgentToken, deleteAgentToken, getAgentTokenInfo, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
+import { getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
 
 // Broker (MT5 hisob) ulash ekrani. Ulangan hisoblar Portfelda ko'rinadi va shu yerda boshqarilmaydi.
 export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
@@ -16,12 +16,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     role: 'copier' as 'trader' | 'copier',
     accountType: 'demo' as 'demo' | 'live' | 'prop',
   })
-  const [hasToken, setHasToken] = useState(false)
-  const [tokenCreatedAt, setTokenCreatedAt] = useState<string | null>(null)
-  const [newToken, setNewToken] = useState('')
-  const [tokenBusy, setTokenBusy] = useState(false)
-  const [tokenError, setTokenError] = useState('')
-  const [tokenCopied, setTokenCopied] = useState(false)
   const [loginBusy, setLoginBusy] = useState(false)
   const [loginError, setLoginError] = useState('')
 
@@ -30,11 +24,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     try {
       const data = await listMt5Accounts()
       setAgentConfigured(data.agentConfigured)
-      try {
-        const info = await getAgentTokenInfo()
-        setHasToken(info.hasToken)
-        setTokenCreatedAt(info.createdAt)
-      } catch {}
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ma‘lumot olinmadi')
     }
@@ -83,46 +72,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
       setError(err instanceof Error ? err.message : 'Hisob ulanmadi')
     } finally {
       setBusy(false)
-    }
-  }
-
-  const makeToken = async () => {
-    setTokenBusy(true)
-    setTokenError('')
-    setTokenCopied(false)
-    try {
-      const token = await createAgentToken()
-      setNewToken(token)
-      setHasToken(true)
-      setTokenCreatedAt(new Date().toISOString())
-    } catch (err) {
-      setTokenError(err instanceof Error ? err.message : 'Token yaratilmadi')
-    } finally {
-      setTokenBusy(false)
-    }
-  }
-
-  const revokeToken = async () => {
-    setTokenBusy(true)
-    setTokenError('')
-    try {
-      await deleteAgentToken()
-      setHasToken(false)
-      setTokenCreatedAt(null)
-      setNewToken('')
-    } catch (err) {
-      setTokenError(err instanceof Error ? err.message : 'Token bekor qilinmadi')
-    } finally {
-      setTokenBusy(false)
-    }
-  }
-
-  const copyToken = async () => {
-    try {
-      await navigator.clipboard.writeText(newToken)
-      setTokenCopied(true)
-    } catch {
-      setTokenCopied(false)
     }
   }
 
@@ -191,39 +140,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
               </>
             )}
           </section>
-
-          <details className="panel cfx-details">
-            <summary>Kompyuter agenti (token), ixtiyoriy</summary>
-            <p className="cfx-sub">
-              Token faqat hisobni o‘z kompyuteringizdagi terminal bilan ishlatmoqchi bo‘lsangiz kerak. Oddiy foydalanishda
-              token ham, kompyuter ham shart emas.
-            </p>
-            <p className="cfx-hint">
-              {hasToken
-                ? `✓ Token faol${tokenCreatedAt ? ` (yaratilgan: ${tokenCreatedAt.slice(0, 10)})` : ''}`
-                : 'Token yo‘q. Bu shart emas, hisobingiz baribir agentga ulanadi.'}
-            </p>
-            {newToken && (
-              <div className="agent-token-box">
-                <code>{newToken}</code>
-                <button className="btn-outline block" type="button" onClick={() => void copyToken()}>
-                  {tokenCopied ? '✓ Nusxalandi' : 'Tokenni nusxalash'}
-                </button>
-                <small>Bu token faqat hozir ko‘rsatiladi. Saqlab oling: keyingi yaratish eskisini bekor qiladi.</small>
-              </div>
-            )}
-            {tokenError && <p className="mt5-error">{tokenError}</p>}
-            <div className="agent-token-actions">
-              <button className="btn-outline" type="button" disabled={tokenBusy} onClick={() => void makeToken()}>
-                {tokenBusy ? '…' : hasToken ? 'Tokenni yangilash' : 'Token yaratish'}
-              </button>
-              {hasToken && (
-                <button className="btn-outline" type="button" disabled={tokenBusy} onClick={() => void revokeToken()}>
-                  Tokenni bekor qilish
-                </button>
-              )}
-            </div>
-          </details>
 
           {!agentConfigured && (
             <p className="cfx-hint" style={{ textAlign: 'center' }}>
