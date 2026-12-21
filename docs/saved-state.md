@@ -41,6 +41,13 @@ npm run netlify:site -- da0d2c81-765d-4e59-9e7f-c804768fab61   # NETLIFY_TOKEN=.
 npm run tunnel                    # vaqtinchalik HTTPS tunnel (localhost.run)
 ```
 
+## CopyFX dizayn qatlami
+
+- Tokenlar va umumiy stillar: `src/copyfx.css` (`index.css` dan keyin yuklanadi). Qorong'i mavzu standart, urg'u rangi `#3d7bff`.
+- Atama izohlari: `src/components/InfoTip.tsx` ichidagi `GLOSSARY` (yangi atama qo'shish uchun shu obyektga yozing).
+- Trader profili tablari: Umumiy / DNA / Bitimlar (`TraderDetail.tsx`).
+- Animatsiyalar `prefers-reduced-motion` ni hisobga oladi.
+
 ## Maxfiy ma'lumotlar qoidasi
 
 - `BOT_TOKEN`, `NETLIFY_TOKEN`, `SESSION_SECRET` faqat muhit o'zgaruvchisi / yashirin karta orqali beriladi.

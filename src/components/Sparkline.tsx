@@ -29,8 +29,8 @@ export function Sparkline({ values, positive = true, height = 44, fill = true, i
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      {fill && <polygon points={`0,${height} ${pts.join(' ')} ${w},${height}`} fill={`url(#${gid})`} />}
-      <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      {fill && <polygon className="spark-fill" points={`0,${height} ${pts.join(' ')} ${w},${height}`} fill={`url(#${gid})`} />}
+      <polyline className="spark-line" pathLength={1} points={pts.join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

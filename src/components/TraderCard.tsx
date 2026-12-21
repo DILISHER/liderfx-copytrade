@@ -1,4 +1,5 @@
 import { Icon } from './Icons'
+import { InfoTip } from './InfoTip'
 import { Sparkline } from './Sparkline'
 import { compact, pct } from '../utils/format'
 import { useT } from '../i18n'
@@ -15,6 +16,16 @@ function Avatar({ t, size = 42 }: { t: Trader; size?: number }) {
     <div className="avatar" style={{ width: size, height: size, background: `${t.color}22`, borderColor: `${t.color}55` }}>
       <span>{t.avatar}</span>
     </div>
+  )
+}
+
+// Risk darajasi: 3 ta ustun (past 1, o'rtacha 2, yuqori 3). Yangi raqam o'ylab topilmaydi, faqat mavjud daraja.
+function RiskMeter({ level }: { level: Trader['risk'] }) {
+  const n = level === 'low' ? 1 : level === 'medium' ? 2 : 3
+  return (
+    <span className={`rk3 ${level}`} aria-hidden="true">
+      {[1, 2, 3].map((i) => <i key={i} className={i <= n ? 'on' : ''} />)}
+    </span>
   )
 }
 
@@ -40,9 +51,12 @@ export function TraderCard({ trader: t, copied, onOpen }: Props) {
       </button>
 
       <div className="cfx-metrics">
-        <div><small>Drawdown</small><b>{t.maxDrawdown}%</b></div>
-        <div><small>G‘alaba</small><b>{t.winRate}%</b></div>
-        <div><small>Risk</small><span className={`risk risk-${t.risk}`}>{tr(t.risk)}</span></div>
+        <div><small>Drawdown<InfoTip term="drawdown" /></small><b>{t.maxDrawdown}%</b></div>
+        <div><small>G‘alaba<InfoTip term="win" /></small><b>{t.winRate}%</b></div>
+        <div>
+          <small>Risk<InfoTip term="risk" /></small>
+          <span className="risk-line"><RiskMeter level={t.risk} /><b>{tr(t.risk)}</b></span>
+        </div>
       </div>
 
       <button type="button" className={copied ? 'btn-outline block' : 'btn-primary block'} onClick={() => onOpen(t)}>

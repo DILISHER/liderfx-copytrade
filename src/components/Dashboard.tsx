@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { getBackendSession, getMt5History, listMt5Accounts, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade } from '../backend'
 import { money } from '../utils/format'
 import { Icon } from './Icons'
+import { InfoTip } from './InfoTip'
+import { useCountUp } from '../hooks/useCountUp'
 import { Sparkline } from './Sparkline'
 import { TraderRow } from './TraderCard'
 import { TradingModeSwitch } from './TradingModeSwitch'
@@ -101,6 +103,7 @@ export function Dashboard({
   const equityPct = totals.balance && totals.balance - closed.net > 0 ? (closed.net / (totals.balance - closed.net)) * 100 : null
   const topTraders = useMemo(() => [...traders].sort((a, b) => b.roi30d - a.roi30d).slice(0, 3), [traders])
   const loading = status === 'loading'
+  const equityShown = useCountUp(totals.equity)
 
   return (
     <div className="screen">
@@ -122,8 +125,8 @@ export function Dashboard({
       </section>
 
       <div className="home-equity">
-        <div className="label-sm">Umumiy kapital</div>
-        <div className="big-num">{loading ? '…' : usd(totals.equity)}</div>
+        <div className="label-sm">Umumiy kapital<InfoTip term="equity" /></div>
+        <div className="big-num">{loading ? '…' : usd(equityShown)}</div>
         {closed.count > 0 && (
           <span className={`pill ${closed.net >= 0 ? 'up' : 'down'}`}>
             {signedUsd(closed.net)}{equityPct != null ? ` · ${equityPct >= 0 ? '+' : ''}${equityPct.toFixed(1)}%` : ''}
@@ -143,9 +146,9 @@ export function Dashboard({
       {error && <p className="mt5-error">{error}</p>}
 
       <div className="stats3">
-        <div><small>Ochiq P&amp;L</small><b className={totals.open >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(totals.open)}</b></div>
-        <div><small>Bo‘sh marja</small><b>{loading ? '…' : usd(totals.free)}</b></div>
-        <div><small>G‘alaba</small><b>{closed.winRate == null ? '—' : `${closed.winRate}%`}</b></div>
+        <div><small>Ochiq P&amp;L<InfoTip term="openpl" /></small><b className={totals.open >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(totals.open)}</b></div>
+        <div><small>Bo‘sh marja<InfoTip term="freemargin" /></small><b>{loading ? '…' : usd(totals.free)}</b></div>
+        <div><small>G‘alaba<InfoTip term="win" /></small><b>{closed.winRate == null ? '—' : `${closed.winRate}%`}</b></div>
       </div>
 
       <button type="button" className="btn-primary block" onClick={onOpenWallet}>Hamyon · broker balansi</button>

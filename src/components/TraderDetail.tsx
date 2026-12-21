@@ -3,6 +3,7 @@ import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { DnaRadar } from './DnaRadar'
 import { MarketDataPanel } from './MarketDataPanel'
+import { InfoTip, type Term } from './InfoTip'
 import { compact, money, pct } from '../utils/format'
 import { dnaType, traderDna, whatIf, type Period } from '../utils/analytics'
 import { useT } from '../i18n'
@@ -22,6 +23,7 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
   const tr = useT()
   const positive = trader.roi30d >= 0
   const [period, setPeriod] = useState<Period>(30)
+  const [view, setView] = useState<'overview' | 'dna' | 'trades'>('overview')
   const [whatIfAmount, setWhatIfAmount] = useState(String(trader.minCopy))
   const sim = whatIf(trader, Number(whatIfAmount) || trader.minCopy, period)
   const dna = traderDna(trader)
@@ -61,10 +63,24 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
         <span className={`tag risk-tag risk-${trader.risk}`}>{tr(trader.risk)}</span>
       </div>
 
+      <div className="stats-strip">
+        <div><small>Umumiy ROI<InfoTip term="roi" /></small><strong className={trader.roiAllTime >= 0 ? 'up' : 'down'}>{pct(trader.roiAllTime)}</strong></div>
+        <div><small>G‘alaba<InfoTip term="win" /></small><strong>{trader.winRate}%</strong></div>
+        <div><small>Maks. pasayish<InfoTip term="drawdown" /></small><strong className="down">-{trader.maxDrawdown}%</strong></div>
+      </div>
+
+      <div className="seg" role="tablist" aria-label="Bo‘limlar">
+        {([['overview', 'Umumiy'], ['dna', 'DNA'], ['trades', 'Bitimlar']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>{label}</button>
+        ))}
+      </div>
+
+      {view === 'overview' && (
+        <>
       <div className="chart-card">
         <div className="chart-head">
           <div>
-            <small>Daromad egrisi (30 kun)</small>
+            <small>Daromad egrisi (30 kun)<InfoTip term="curve" /></small>
             <div className={`chart-roi ${positive ? 'up' : 'down'}`}>{pct(trader.roi30d)}</div>
           </div>
           <Icon name="chart" size={20} />
@@ -73,27 +89,8 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
         <div className="chart-axis"><span>30 kun oldin</span><span>Bugun</span></div>
       </div>
 
-      <div className="dna-card">
-        <div className="dna-head">
-          <small>Trader DNA · savdo uslubi barmoq izi</small>
-          <div className="dna-type">{type.emoji} {type.name}</div>
-          <p>{type.desc}</p>
-        </div>
-        <div className="dna-body">
-          <DnaRadar metrics={dna} color={trader.color} />
-          <div className="dna-list">
-            {dna.map((m) => (
-              <div className="dna-row" key={m.label}>
-                <div><span>{m.label}</span><strong>{m.value}</strong></div>
-                <div className="dna-track"><i style={{ width: `${m.score}%`, background: trader.color }} /></div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
       <div className="whatif-card">
-        <div className="whatif-head"><Icon name="chart" size={16} /> What-if simulyatsiyasi <small>DEMO</small></div>
+        <div className="whatif-head"><Icon name="chart" size={16} /> What-if simulyatsiyasi<InfoTip term="whatif" /><small>DEMO</small></div>
         <div className="whatif-controls">
           <div className="periods">
             {([7, 30, 90] as Period[]).map((p) => (
@@ -114,14 +111,46 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
       </div>
 
       <div className="stat-grid">
-        <Stat label="Umumiy ROI" value={pct(trader.roiAllTime)} tone="up" />
-        <Stat label="G'alaba foizi" value={`${trader.winRate}%`} />
-        <Stat label="Maks. pasayish" value={`-${trader.maxDrawdown}%`} tone="down" />
         <Stat label="Savdolar" value={money(trader.tradesCount)} />
-        <Stat label="Boshqaruvdagi aktiv" value={`$${compact(trader.aum)}`} />
+        <Stat label="Boshqaruvdagi aktiv" value={`$${compact(trader.aum)}`} tip="aum" />
         <Stat label="Kopiyalaganlar" value={compact(trader.copiers)} />
       </div>
 
+      <div className="copy-info">
+        <div><small>Min. deposit<InfoTip term="mincopy" /></small><strong>${trader.minCopy}</strong></div>
+        <div><small>Performance fee<InfoTip term="fee" /></small><strong>{trader.fee}%</strong></div>
+        <div><small>Kopiya rejimi</small><strong>Demo</strong></div>
+      </div>
+
+        </>
+      )}
+
+      {view === 'dna' && (
+        <>
+      <div className="dna-card">
+        <div className="dna-head">
+          <small>Trader DNA · savdo uslubi barmoq izi<InfoTip term="dna" /></small>
+          <div className="dna-type">{type.emoji} {type.name}</div>
+          <p>{type.desc}</p>
+        </div>
+        <div className="dna-body">
+          <DnaRadar metrics={dna} color={trader.color} />
+          <div className="dna-list">
+            {dna.map((m) => (
+              <div className="dna-row" key={m.label}>
+                <div><span>{m.label}</span><strong>{m.value}</strong></div>
+                <div className="dna-track"><i style={{ width: `${m.score}%`, background: trader.color }} /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+        </>
+      )}
+
+      {view === 'trades' && (
+        <>
       <MarketDataPanel trader={trader} />
 
       <Section title="Ochiq pozitsiyalar">
@@ -152,11 +181,8 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
         ))}
       </Section>
 
-      <div className="copy-info">
-        <div><small>Min. deposit</small><strong>${trader.minCopy}</strong></div>
-        <div><small>Performance fee</small><strong>{trader.fee}%</strong></div>
-        <div><small>Kopiya rejimi</small><strong>Demo</strong></div>
-      </div>
+        </>
+      )}
 
       <div className="detail-cta">
         {copy ? (
@@ -173,10 +199,10 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
   )
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'up' | 'down' }) {
+function Stat({ label, value, tone, tip }: { label: string; value: string; tone?: 'up' | 'down'; tip?: Term }) {
   return (
     <div className="stat-cell">
-      <small>{label}</small>
+      <small>{label}{tip && <InfoTip term={tip} />}</small>
       <strong className={tone}>{value}</strong>
     </div>
   )
