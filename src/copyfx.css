@@ -319,3 +319,49 @@ button:disabled { cursor: not-allowed; }
 /* Ro'yxat qatorlari bosilganda */
 .broker-row:active, .cfx-row:active, .cfx-trade:active, .cfx-card-top:active, .drawer-item:active { background: var(--surface-2); }
 .nav-item:active { transform: scale(.94); }
+
+/* ---------- Menyu (☰) = asboblar ---------- */
+.drawer-title { font-size: 20px; font-weight: 750; letter-spacing: -0.3px; padding: 2px 8px 12px; }
+.drawer-cap {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; color: var(--text);
+  padding: 14px; border-radius: 14px; margin-bottom: 4px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 18%, var(--surface-2)), var(--surface-2));
+  border: 1px solid var(--border);
+}
+.drawer-cap:active { transform: scale(.98); }
+.drawer-cap-top { display: flex; align-items: center; justify-content: space-between; }
+.drawer-cap small { color: var(--muted); font-size: 12px; }
+.drawer-cap b { font-size: 22px; font-weight: 750; letter-spacing: -0.4px; }
+.drawer-cap-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-soft); font-size: 12px; font-weight: 600; }
+.drawer-item { min-height: 44px; }
+.drawer-item small { margin-left: auto; }
+.drawer-cta { margin-top: 16px; min-height: 46px; }
+.drawer { animation: drawerIn .26s cubic-bezier(.2, .8, .2, 1); }
+.drawer-item { animation: drawerItem .32s ease both; }
+.drawer > div:nth-of-type(2) .drawer-item { animation-delay: .04s; }
+.drawer > div:nth-of-type(3) .drawer-item { animation-delay: .08s; }
+.drawer > div:nth-of-type(4) .drawer-item { animation-delay: .12s; }
+@keyframes drawerItem { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer-item { animation: none; } }
+
+/* ---------- Profil = shaxsiy hisob ---------- */
+.pf-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 20px 16px 16px; }
+.pf-avatar.lg { width: 72px; height: 72px; border-radius: 22px; font-size: 28px; margin-bottom: 4px; }
+.pf-card .pf-sub { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.pf-ok { display: inline-flex; align-items: center; gap: 3px; color: var(--up); font-weight: 600; }
+.pf-card .badge { margin-top: 4px; }
+.pf-stats { margin: 0 0 4px; }
+.pf-stats div { background: var(--surface); border: 1px solid var(--border); }
+.pf-sec { color: var(--muted); font-size: 12px; font-weight: 700; padding: 16px 4px 8px; }
+.pf-list { padding: 4px; margin-bottom: 0; }
+.pf-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 8px 10px;
+  border-radius: 10px; color: var(--text); text-align: left; font-size: 14px;
+}
+.pf-row + .pf-row { border-top: 1px solid var(--border); border-radius: 0; }
+.pf-row:active { background: var(--surface-2); }
+.pf-row > svg:last-child { color: var(--muted); }
+.pf-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: 0 0 auto; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-soft); }
+.pf-label { flex: 1; min-width: 0; }
+.pf-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--down); color: #fff; font-size: 11px; font-weight: 800; }
+.pf-list + .note, section + .note { margin-top: 16px; }

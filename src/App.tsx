@@ -364,7 +364,6 @@ export default function App() {
   }
 
   const activeCopy = selected ? copies.find((c) => c.traderId === selected.id) : undefined
-  const userName = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
 
   const openMt5Link = () => {
     changeTab('portfolio')
@@ -386,9 +385,11 @@ export default function App() {
       <DrawerMenu
         open={drawerOpen}
         active={tab}
-        userName={userName}
+        balance={balance}
+        tradingMode={tradingMode}
         onClose={() => setDrawerOpen(false)}
         onNavigate={changeTab}
+        onLinkAccount={openMt5Link}
       />
       <div className="content">
         <ErrorBoundary key={`${tab}-${selected?.id ?? ''}`}>
@@ -483,9 +484,9 @@ export default function App() {
                 isTelegram={isTelegram}
                 balance={balance}
                 copies={copies.length}
+                unread={unread}
                 tradingMode={tradingMode}
                 onNavigate={changeTab}
-                onLinkAccount={openMt5Link}
               />
             )}
             {tab === 'register' && <Registration onDone={() => changeTab('menu')} />}

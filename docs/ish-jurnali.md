@@ -5,6 +5,15 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-21 — Menyu va Profil ajratildi (CopyFX v2 prototipi bo'yicha)
+
+- Qoida (prototipdan): Menyu (☰) = asboblar; Profil = shaxsiy hisob.
+- `DrawerMenu.tsx`: "Asboblar" sarlavhasi, balans kartasi (→ Hamyon), guruhlar Bozor / Savdo tahlili / Moliya, pastda "MT5 hisob ulash".
+- `Profile.tsx`: markazlashgan profil kartasi (Tasdiqlangan belgisi), statistika, Mening hisobim / Xavfsizlik va sozlamalar / Yordam; takrorlar olib tashlandi.
+- Sinov sahifasi (claude.ai artifact, faqat egasiga ko'rinadi) yangilandi. `main` ga hali qo'shilmagan.
+
+---
+
 ## 2026-12-21 — Tugmalar tizimi (CopyFX)
 
 - `src/copyfx.css`: yagona tugma tizimi — asosiy 48px ko'k, ikkinchi darajali kulrang, xavfli qizil; bosilganda siqilish, fokus halqasi, hover faqat sichqonchada; segment, chip, ikonka tugmalari bir xil balandlikda.

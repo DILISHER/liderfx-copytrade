@@ -7,78 +7,81 @@ interface Props {
   isTelegram: boolean
   balance: number
   copies: number
+  unread: number
   tradingMode: 'demo' | 'live'
   onNavigate: (t: Tab) => void
-  onLinkAccount: () => void
 }
 
 type IconName = Parameters<typeof Icon>[0]['name']
-type Row = { icon: IconName; label: string; hint?: string; go: () => void }
+type Row = { icon: IconName; label: string; hint?: string; badge?: string; go: () => void }
 
-export function Profile({ user, isTelegram, balance, copies, tradingMode, onNavigate, onLinkAccount }: Props) {
+// Profil = shaxsiy hisob: kimligim, holatim, xavfsizlik va sozlamalar.
+// Bozor, tahlil va moliya asboblari chap menyuda (☰) turadi.
+export function Profile({ user, isTelegram, balance, copies, unread, tradingMode, onNavigate }: Props) {
   const name = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
-  const sub = user?.username ? `@${user.username}` : isTelegram ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi — Telegram ichida oching'
+  const verified = Boolean(user && isTelegram)
+  const handle = user?.username ? `@${user.username}` : verified ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi'
+  const live = tradingMode === 'live'
 
   const sections: { title: string; rows: Row[] }[] = [
     {
-      title: 'Hisob',
+      title: 'Mening hisobim',
       rows: [
-        { icon: 'wallet', label: 'Hamyon', hint: 'Broker balansi', go: () => onNavigate('wallet') },
-        { icon: 'layers', label: 'MT5 hisoblar', go: () => onNavigate('accounts') },
-        { icon: 'plus', label: 'MT5 hisob ulash', go: onLinkAccount },
-        { icon: 'history', label: 'Savdo tarixi', go: () => onNavigate('results') },
-      ],
-    },
-    {
-      title: 'Tahlil',
-      rows: [
-        { icon: 'chart', label: 'Statistika', go: () => onNavigate('analytics') },
-        { icon: 'copy', label: 'Jurnal', go: () => onNavigate('journal') },
-        { icon: 'grid', label: 'Kalendar', go: () => onNavigate('calendar') },
-      ],
-    },
-    {
-      title: 'Sozlamalar',
-      rows: [
-        { icon: 'bell', label: 'Bildirishnomalar', go: () => onNavigate('notifications') },
-        { icon: 'shield', label: 'Xavfsizlik, til va mavzu', go: () => onNavigate('menu') },
+        { icon: 'copy', label: 'Mening nusxalarim', hint: `${copies} ta`, go: () => onNavigate('portfolio') },
+        { icon: 'layers', label: 'Broker hisobi (MT5)', go: () => onNavigate('accounts') },
         { icon: 'check', label: 'Ro‘yxatdan o‘tish', go: () => onNavigate('register') },
-        { icon: 'support', label: 'Yordam', hint: '@LiderFX_bot', go: () => onNavigate('support') },
+      ],
+    },
+    {
+      title: 'Xavfsizlik va sozlamalar',
+      rows: [
+        { icon: 'bell', label: 'Bildirishnomalar', badge: unread > 0 ? String(unread) : undefined, go: () => onNavigate('notifications') },
+        { icon: 'shield', label: 'Xavfsizlik, til va mavzu', go: () => onNavigate('menu') },
+      ],
+    },
+    {
+      title: 'Yordam',
+      rows: [
+        { icon: 'support', label: 'Yordam markazi', hint: '@LiderFX_bot', go: () => onNavigate('support') },
       ],
     },
   ]
 
   return (
     <div className="screen">
-      <section className="panel">
-        <div className="pf-head">
-          {user?.photo_url
-            ? <img className="pf-avatar" src={user.photo_url} alt="" />
-            : <div className="pf-avatar">{name.slice(0, 1).toUpperCase()}</div>}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="pf-name">{name}</div>
-            <div className="pf-sub">{sub}</div>
-          </div>
-          <span className={`badge ${tradingMode === 'live' ? 'live' : ''}`}>{tradingMode === 'live' ? 'Real' : 'Demo'}</span>
+      <section className="panel pf-card">
+        {user?.photo_url
+          ? <img className="pf-avatar lg" src={user.photo_url} alt="" />
+          : <div className="pf-avatar lg">{name.slice(0, 1).toUpperCase()}</div>}
+        <div className="pf-name">{name}</div>
+        <div className="pf-sub">
+          {handle} · {verified
+            ? <span className="pf-ok"><Icon name="check" size={12} /> Tasdiqlangan</span>
+            : <span>Telegram ichida oching</span>}
         </div>
-        <div className="pf-stats">
-          <div><small>Demo balans</small><b>${money(balance, 0)}</b></div>
-          <div><small>Faol kopiya</small><b>{copies}</b></div>
-          <div><small>Rejim</small><b>{tradingMode === 'live' ? 'Real' : 'Demo'}</b></div>
-        </div>
+        <span className={`badge ${live ? 'live' : ''}`}>{live ? 'Real rejim' : 'Demo rejim'}</span>
       </section>
 
+      <div className="pf-stats">
+        <div><small>{live ? 'Rejim' : 'Demo balans'}</small><b>{live ? 'Real' : `$${money(balance, 0)}`}</b></div>
+        <div><small>Faol nusxa</small><b>{copies}</b></div>
+        <div><small>Xabarlar</small><b>{unread}</b></div>
+      </div>
+
       {sections.map((s) => (
-        <section className="panel" key={s.title} style={{ padding: '6px 6px' }}>
-          <div className="drawer-group" style={{ paddingTop: 8 }}>{s.title}</div>
-          {s.rows.map((r) => (
-            <button type="button" className="drawer-item" key={r.label} onClick={r.go}>
-              <Icon name={r.icon} size={18} />
-              <span style={{ flex: 1 }}>{r.label}</span>
-              {r.hint && <small className="label-sm">{r.hint}</small>}
-              <Icon name="arrow" size={14} />
-            </button>
-          ))}
+        <section key={s.title}>
+          <div className="pf-sec">{s.title}</div>
+          <div className="panel pf-list">
+            {s.rows.map((r) => (
+              <button type="button" className="pf-row" key={r.label} onClick={r.go}>
+                <span className="pf-ico"><Icon name={r.icon} size={17} /></span>
+                <span className="pf-label">{r.label}</span>
+                {r.badge && <span className="pf-badge">{r.badge}</span>}
+                {r.hint && <small className="label-sm">{r.hint}</small>}
+                <Icon name="arrow" size={14} />
+              </button>
+            ))}
+          </div>
         </section>
       ))}
 
