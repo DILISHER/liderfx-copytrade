@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { CopySettings } from './CopySettings'
+import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { LiveChart } from './LiveChart'
 import { getBackendSession, getMt5Command, listMt5Accounts, normalizeBalance, sendMt5Command, setMt5AccountRole, unlinkMt5Account, waitForBackendSession, type Mt5Account } from '../backend'
@@ -15,20 +16,8 @@ const STATUS_LABEL: Record<Mt5Account['status'], string> = {
   stopped: 'To‘xtagan',
 }
 
-const STATUS_CLASS: Record<Mt5Account['status'], string> = {
-  pending: 'pending',
-  deployed: 'deployed',
-  error: 'error',
-  stopped: 'error',
-}
-
 const usd = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : `$${money(v, 2)}`)
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
-
-function accountBalance(account: Mt5Account) {
-  if (account.balance == null || !Number.isFinite(Number(account.balance))) return '—'
-  return `${money(Number(account.balance), 2)} ${account.currency || ''}`.trim()
-}
 
 export function Portfolio() {
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
@@ -174,126 +163,125 @@ export function Portfolio() {
         <div className="section-head"><h3>Ulangan hisoblar ({accounts.length})</h3></div>
       )}
 
-      {accounts.map((account) => (
-        <div className="portfolio-account" key={account.id}>
-          <div className="portfolio-account-head">
-            <strong>{account.role === 'trader' ? 'Treyder' : 'Follower'}</strong>
-            <span className={`mt5-status ${STATUS_CLASS[account.status]}`}>{STATUS_LABEL[account.status]}</span>
-          </div>
-          <div className="portfolio-account-meta">
-            <small>{account.loginMasked} · {account.server}</small>
-            <small>{accountBalance(account)}</small>
-          </div>
-          <div className="portfolio-account-actions">
-            <button className="cmd-btn" type="button" disabled={accountBusy} onClick={() => void toggleRole(account)}>
-              {account.role === 'trader' ? 'Follower qilish' : 'Treyder qilish'}
-            </button>
-            {confirmDelete === account.id ? (
-              <>
-                <span>O‘chirilsinmi?</span>
-                <button className="cmd-btn cmd-save" type="button" disabled={accountBusy} onClick={() => void removeAccount(account.id)}>Ha, o‘chirish</button>
-                <button className="cmd-btn" type="button" onClick={() => setConfirmDelete(null)}>Yo‘q</button>
-              </>
-            ) : (
-              <button className="cmd-btn" type="button" onClick={() => setConfirmDelete(account.id)}>O‘chirish</button>
-            )}
-          </div>
-          {account.statusMessage && <small className="portfolio-account-status">{account.statusMessage}</small>}
-          {(account.positions?.length ?? 0) > 0 && (
-            <div className="portfolio-positions">
-              <div className="portfolio-positions-head">
-                <span>Ochiq pozitsiyalar ({account.positions!.length})</span>
-                {account.profit != null && (
-                  <strong className={account.profit >= 0 ? 'up' : 'down'}>
-                    {account.profit >= 0 ? '+' : ''}{money(Number(account.profit) || 0, 2)} {account.currency || ''}
-                  </strong>
+      {accounts.map((account) => {
+        const isTrader = account.role === 'trader'
+        const eq = normalizeBalance(account.equity ?? account.balance, account.currency)
+        const bal = normalizeBalance(account.balance, account.currency)
+        const open = normalizeBalance(account.profit ?? 0, account.currency) || 0
+        const positions = account.positions ?? []
+        const confirming = confirmCmd?.accountId === account.id ? confirmCmd : null
+        return (
+          <section className="panel acct" key={account.id}>
+            <div className="acct-head">
+              <span className="ico"><Icon name={isTrader ? 'trophy' : 'copy'} size={17} /></span>
+              <div className="acct-id">
+                <strong>{account.loginMasked}</strong>
+                <small>{account.server}</small>
+              </div>
+              <span className={`badge ${account.paused ? '' : account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>
+                {account.paused ? 'Pauza' : STATUS_LABEL[account.status]}
+              </span>
+            </div>
+
+            <div className="stats-strip" style={{ margin: '12px 0' }}>
+              <div><small>Balans</small><strong>{usd(bal)}</strong></div>
+              <div><small>Equity</small><strong>{usd(eq)}</strong></div>
+              <div><small>Ochiq P&amp;L</small><strong className={open >= 0 ? 'up' : 'down'}>{signed(open)}</strong></div>
+            </div>
+            {account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
+
+            <div className="acct-row">
+              <span className="acct-row-label">Hisob roli</span>
+              <div className="seg seg-sm" role="radiogroup" aria-label="Hisob roli">
+                <button type="button" role="radio" aria-checked={!isTrader} className={!isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (isTrader) void toggleRole(account) }}>Follower</button>
+                <button type="button" role="radio" aria-checked={isTrader} className={isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (!isTrader) void toggleRole(account) }}>Treyder</button>
+              </div>
+            </div>
+            <p className="cfx-hint" style={{ marginTop: 6 }}>
+              {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Follower: bitimlar shu hisobda nusxalanadi.'}
+            </p>
+
+            {positions.length > 0 && (
+              <div className="acct-pos">
+                <div className="acct-pos-head">
+                  <span>Ochiq pozitsiyalar ({positions.length})</span>
+                  <strong className={open >= 0 ? 'up' : 'down'}>{signed(open)}</strong>
+                </div>
+                {positions.map((pos) => {
+                  const buy = pos.type === 0
+                  const isCopy = pos.magic === 770077 || String(pos.comment || '').startsWith('LF:')
+                  const rowKey = `${account.id}:${pos.ticket}`
+                  const pnl = normalizeBalance(Number(pos.profit) || 0, account.currency) || 0
+                  return (
+                    <Fragment key={pos.ticket}>
+                      <button type="button" className="cfx-trade" onClick={() => setExpandedKey((prev) => (prev === rowKey ? null : rowKey))}>
+                        <span className={`pos-side ${buy ? 'buy' : 'sell'}`}>{buy ? 'BUY' : 'SELL'}</span>
+                        <div>
+                          <strong>{pos.symbol}{isCopy && <em className="pos-copy" style={{ marginLeft: 6 }}>nusxa</em>}</strong>
+                          <small>{pos.volume} lot · {pos.price_open} → {pos.price_current}</small>
+                        </div>
+                        <strong className={pnl >= 0 ? 'up' : 'down'}>{signed(pnl)}</strong>
+                      </button>
+                      {expandedKey === rowKey && <LiveChart accountId={account.id} ticket={pos.ticket} />}
+                    </Fragment>
+                  )
+                })}
+
+                {confirming ? (
+                  <div className="acct-confirm">
+                    <p>
+                      {confirming.type === 'close_all'
+                        ? (isTrader ? 'Barcha ochiq bitimlar yopilsinmi?' : 'Nusxa qilingan barcha bitimlar yopilsinmi?')
+                        : 'Stop-loss ochilgan narxga ko‘tarilsinmi? (XAVFSIZ)'}
+                    </p>
+                    <div className="acct-btns">
+                      <button className="btn-small danger" type="button" disabled={cmdBusy} onClick={() => void runCommand(account, confirming.type)}>
+                        {confirming.type === 'close_all' ? 'Ha, yopish' : 'Ha, bajarish'}
+                      </button>
+                      <button className="btn-small outline neutral" type="button" onClick={() => setConfirmCmd(null)}>Bekor qilish</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="acct-btns">
+                    <button className="btn-small danger soft" type="button" onClick={() => setConfirmCmd({ accountId: account.id, type: 'close_all' })}>
+                      <Icon name="close" size={14} /> {isTrader ? 'Hammasini yopish (SAVE)' : 'Nusxalarni yopish (SAVE)'}
+                    </button>
+                    {isTrader && (
+                      <button className="btn-small outline neutral" type="button" onClick={() => setConfirmCmd({ accountId: account.id, type: 'breakeven' })}>
+                        <Icon name="shield" size={14} /> Xavfsiz (SL kirishga)
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-              {account.positions!.map((pos) => {
-                const isBuy = pos.type === 0
-                const isCopy = pos.magic === 770077 || String(pos.comment || '').startsWith('LF:')
-                const originEmoji = account.role === 'trader' || isCopy ? '🤖' : '🙋'
-                const rowKey = `${account.id}:${pos.ticket}`
-                return (
-                  <Fragment key={pos.ticket}>
-                    <button
-                      type="button"
-                      className="pos-row pos-row-btn"
-                      onClick={() => setExpandedKey((prev) => (prev === rowKey ? null : rowKey))}
-                    >
-                      <span className={`pos-side ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? 'BUY' : 'SELL'}</span>
-                      <span className="pos-symbol">
-                        <span aria-hidden="true">{originEmoji}</span> {pos.symbol}
-                        {isCopy && <em className="pos-copy">nusxa</em>}
-                      </span>
-                      <span className="pos-vol">{pos.volume} lot</span>
-                      <span className="pos-price">{pos.price_open}</span>
-                      <strong className={pos.profit >= 0 ? 'up' : 'down'}>
-                        {pos.profit >= 0 ? '+' : ''}{money(Number(pos.profit) || 0, 2)}
-                      </strong>
-                      <span className="pos-open" aria-hidden="true">{expandedKey === rowKey ? '‹' : '›'}</span>
-                    </button>
-                    {expandedKey === rowKey && <LiveChart accountId={account.id} ticket={pos.ticket} />}
-                  </Fragment>
-                )
-              })}
-            </div>
-          )}
-          {(account.positions?.length ?? 0) > 0 && (
-            <div className="portfolio-actions">
-              {confirmCmd?.accountId === account.id ? (
+            )}
+            {cmdFeedback[account.id] && <p className="acct-msg">{cmdFeedback[account.id]}</p>}
+
+            {!isTrader && (
+              <CopySettings
+                key={account.id}
+                account={account}
+                traderBalance={traderAccount?.balance ?? null}
+                traderCurrency={traderAccount?.currency ?? null}
+                traderAccounts={accounts.filter((a) => a.role === 'trader')}
+                onSaved={() => setReloadKey((value) => value + 1)}
+              />
+            )}
+
+            <div className="acct-foot">
+              {confirmDelete === account.id ? (
                 <>
-                  <span className="portfolio-actions-label">
-                    {confirmCmd.type === 'close_all'
-                      ? (account.role === 'copier' ? 'Nusxa qilingan barcha bitimlar yopilsinmi?' : 'Barcha ochiq bitimlar yopilsinmi?')
-                      : 'SL ochilgan narx tepasiga ko‘tarilsinmi? (XAVFSIZ)'}
-                  </span>
-                  <button
-                    className="cmd-btn cmd-danger"
-                    type="button"
-                    disabled={cmdBusy}
-                    onClick={() => void runCommand(account, confirmCmd.type)}
-                  >
-                    {confirmCmd.type === 'close_all' ? 'Ha, yopish' : 'Ha, XAVFSIZ'}
-                  </button>
-                  <button className="cmd-btn" type="button" onClick={() => setConfirmCmd(null)}>Yo‘q</button>
+                  <span>Hisob o‘chirilsinmi?</span>
+                  <button className="btn-small danger" type="button" disabled={accountBusy} onClick={() => void removeAccount(account.id)}>Ha, o‘chirish</button>
+                  <button className="btn-small outline neutral" type="button" onClick={() => setConfirmDelete(null)}>Yo‘q</button>
                 </>
               ) : (
-                <>
-                  <button
-                    className="cmd-btn cmd-save"
-                    type="button"
-                    onClick={() => setConfirmCmd({ accountId: account.id, type: 'close_all' })}
-                  >
-                    💾 SAVE{account.role === 'copier' ? ' — nusxalarni yopish' : ' — yopish'}
-                  </button>
-                  {account.role === 'trader' && (
-                    <button
-                      className="cmd-btn cmd-safe"
-                      type="button"
-                      onClick={() => setConfirmCmd({ accountId: account.id, type: 'breakeven' })}
-                    >
-                      🛡️ XAVFSIZ
-                    </button>
-                  )}
-                </>
+                <button className="link-btn danger-link" type="button" onClick={() => setConfirmDelete(account.id)}>Hisobni o‘chirish</button>
               )}
             </div>
-          )}
-          {cmdFeedback[account.id] && <small className="portfolio-cmd-feedback">{cmdFeedback[account.id]}</small>}
-          {account.role === 'copier' && (
-            <CopySettings
-              key={account.id}
-              account={account}
-              traderBalance={traderAccount?.balance ?? null}
-              traderCurrency={traderAccount?.currency ?? null}
-              traderAccounts={accounts.filter((a) => a.role === 'trader')}
-              onSaved={() => setReloadKey((value) => value + 1)}
-            />
-          )}
-        </div>
-      ))}
-
+          </section>
+        )
+      })}
 
       {accounts.length > 0 && !traderAccount && (
         <p className="mt5-error">Treyder hisobi belgilanmagan — nusxa ochish uchun bitta hisobni Treyder qiling.</p>

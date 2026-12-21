@@ -118,94 +118,97 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const effTraderBalance = traderBalance ?? primaryTrader?.balance ?? null
   const effTraderCurrency = traderCurrency ?? primaryTrader?.currency ?? null
   return (
-    <div className="copy-settings">
-      <div className="copy-settings-head">
-        <strong>Nusxa hajmi va risk</strong>
-        <span className="copy-settings-balance">Balans: {formatMoney(account.balance, account.currency)}</span>
-      </div>
-
-      <label className="copy-pause-row">
-        <input type="checkbox" checked={paused} disabled={pauseBusy} onChange={() => void togglePause()} />
-        <span>⏸ Pauza — nusxalash to'xtatilgan</span>
+    <div className="cs2">
+      <label className="sw-row">
+        <span>
+          <strong>Nusxalash {paused ? 'to‘xtatilgan' : 'yoqilgan'}</strong>
+          <small>{paused ? 'Yangi bitimlar ochilmaydi, mavjud nusxalar o‘zgarmaydi.' : 'Treyder bitimlari shu hisobda avtomatik takrorlanadi.'}</small>
+        </span>
+        <input type="checkbox" className="sw" checked={!paused} disabled={pauseBusy} onChange={() => void togglePause()} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
       </label>
       {paused && (
-        <small className="copy-settings-hint">
-          Pauza paytida yangi bitimlar ochilmaydi va mavjud nusxalar o‘zgarmaydi. SAVE tugmasi ishlayveradi.
-          Pauzadan keyin yetishmayotgan nusxalar hozirgi narxda ochiladi.
-        </small>
-      )}
-
-      <div className="copy-settings-grid">
-        <label>Hajm rejimi
-          <select value={mode} onChange={(e) => setMode(e.target.value as LotMode)}>
-            {(Object.keys(MODE_LABEL) as LotMode[]).map((key) => (
-              <option key={key} value={key}>{MODE_LABEL[key]}</option>
-            ))}
-          </select>
-        </label>
-
-        {mode !== 'proportional' && (
-          <label>{mode === 'fixed' ? 'Lot (har bitim)' : 'Treyder lotidan, %'}
-            <input
-              type="number"
-              inputMode="decimal"
-              min={mode === 'fixed' ? 0.01 : 1}
-              max={mode === 'fixed' ? 1000 : 500}
-              step={mode === 'fixed' ? 0.01 : 1}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
-        )}
-
-        <label>Maksimal lot
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0.01}
-            max={1000}
-            step={0.01}
-            value={maxLot}
-            onChange={(e) => setMaxLot(e.target.value)}
-          />
-        </label>
-      </div>
-
-      <p className="copy-settings-hint">{hintFor(mode, Number(value), account.balance, effTraderBalance, account.currency, effTraderCurrency)}</p>
-
-      {mode === 'proportional' && account.balance != null && effTraderBalance != null && effTraderBalance > 0 && (
-        <p className="copy-settings-risk">
-          Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100).toFixed(1)}%</strong>
-          {' '}— treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100) / 100)} lot tushadi.
+        <p className="cfx-hint" style={{ marginTop: 0 }}>
+          Pauza paytida SAVE tugmasi ishlayveradi. Pauzadan keyin yetishmayotgan nusxalar hozirgi narxda ochiladi.
         </p>
       )}
 
-      {mergedTraders.length > 0 && (
-        <div className="copy-follow">
-          <span className="copy-follow-title">Qaysi treyderlarni kuzatish</span>
-          {mergedTraders.map((t) => (
-            <label key={t.id} className="copy-follow-row">
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(t.id)}
-                onChange={() => setSelectedIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
-              />
-              <span>{t.label}</span>
-              <small>{formatMoney(t.balance, t.currency)}</small>
+      <details className="cs2-details">
+        <summary>
+          <span>Nusxa hajmi va risk</span>
+          <small>{MODE_LABEL[mode]}{mode !== 'proportional' ? ` · ${value}${mode === 'percent' ? '%' : ' lot'}` : ''}</small>
+        </summary>
+
+        <div className="cs2-body">
+          <label className="cfx-field">
+            <span>Hajm rejimi</span>
+            <select value={mode} onChange={(e) => setMode(e.target.value as LotMode)}>
+              {(Object.keys(MODE_LABEL) as LotMode[]).map((key) => (
+                <option key={key} value={key}>{MODE_LABEL[key]}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="cfx-grid" style={{ marginTop: 0 }}>
+            {mode !== 'proportional' && (
+              <label className="cfx-field">
+                <span>{mode === 'fixed' ? 'Lot (har bitim)' : 'Treyder lotidan, %'}</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={mode === 'fixed' ? 0.01 : 1}
+                  max={mode === 'fixed' ? 1000 : 500}
+                  step={mode === 'fixed' ? 0.01 : 1}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+              </label>
+            )}
+            <label className="cfx-field">
+              <span>Maksimal lot</span>
+              <input type="number" inputMode="decimal" min={0.01} max={1000} step={0.01} value={maxLot} onChange={(e) => setMaxLot(e.target.value)} />
             </label>
-          ))}
-          <small className="copy-settings-hint">
-            {selectedIds.length === 0 ? 'Hech biri belgilanmagan — barcha treyderlar kuzatiladi.' : `${selectedIds.length} ta treyder tanlandi.`}
-          </small>
+          </div>
+
+          <p className="cfx-hint" style={{ marginTop: 0 }}>{hintFor(mode, Number(value), account.balance, effTraderBalance, account.currency, effTraderCurrency)}</p>
+
+          {mode === 'proportional' && account.balance != null && effTraderBalance != null && effTraderBalance > 0 && (
+            <div className="note info" style={{ margin: '10px 0' }}>
+              <span>⚖️</span>
+              <span>
+                Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100).toFixed(1)}%</strong>.
+                Treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100) / 100)} lot tushadi.
+              </span>
+            </div>
+          )}
+
+          {mergedTraders.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <div className="cfx-label">Qaysi treyderlarni kuzatish</div>
+              {mergedTraders.map((t) => (
+                <label key={t.id} className="cs2-follow">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(t.id)}
+                    onChange={() => setSelectedIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
+                  />
+                  <span>{t.label}</span>
+                  <small>{formatMoney(t.balance, t.currency)}</small>
+                </label>
+              ))}
+              <p className="cfx-hint">
+                {selectedIds.length === 0 ? 'Hech biri belgilanmagan: barcha treyderlar kuzatiladi.' : `${selectedIds.length} ta treyder tanlandi.`}
+              </p>
+            </div>
+          )}
+
+          {error && <p className="mt5-error">{error}</p>}
+          {saved && <p className="mt5-ok">{saved}</p>}
+
+          <button className="btn-primary block" type="button" disabled={busy} onClick={save} style={{ marginTop: 12 }}>
+            {busy ? 'Saqlanmoqda…' : 'Sozlamani saqlash'}
+          </button>
         </div>
-      )}
-
-      {error && <p className="mt5-error">{error}</p>}
-      {saved && <p className="mt5-ok">{saved}</p>}
-
-      <button className="btn-outline" type="button" disabled={busy} onClick={save}>
-        {busy ? 'Saqlanmoqda...' : 'Hajm sozlamasini saqlash'}
-      </button>
+      </details>
     </div>
   )
 }
