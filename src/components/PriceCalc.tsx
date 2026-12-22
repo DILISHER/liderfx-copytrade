@@ -57,18 +57,6 @@ export function PriceCalc({ balance, cent, riskPct, riskUsd, planName }: {
   return (
     <>
       <div className="rg-title">Narx bo‘yicha hisoblash</div>
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() => {
-          const price = symbol === 'XAUUSD' && e > 0 ? e : 3000
-          setSymbol('XAUUSD'); setCross(''); setEntry(String(price))
-          setStop(String(Math.round((price - 2 * dir) * 100) / 100))
-          setTarget(String(Math.round((price + 10 * dir) * 100) / 100))
-        }}
-      >
-        Oltin 2 / 10 ni to‘ldirish
-      </button>
       <div className="seg seg-sm">
         <button type="button" className={side === 'buy' ? 'active' : ''} onClick={() => setSide('buy')}>Sotib olish (BUY)</button>
         <button type="button" className={side === 'sell' ? 'active' : ''} onClick={() => setSide('sell')}>Sotish (SELL)</button>
@@ -96,7 +84,7 @@ export function PriceCalc({ balance, cent, riskPct, riskUsd, planName }: {
           <label className="cfx-field"><span>{crossPair} narxi</span><input inputMode="decimal" value={cross} onChange={(ev) => setCross(ev.target.value)} /></label>
         )}
       </div>
-      <p className="cfx-hint">Lot bo‘sh qolsa, “{planName}” usuli riskidan ({riskUsd != null ? `$${fmt(riskUsd)}` : `${riskPct}%`}) va Stop Loss dan hisoblanadi.</p>
+      <p className="cfx-hint">Lot bo‘sh qolsa, “{planName}” usuli riskidan ({riskUsd ? `$${riskUsd}` : `${riskPct}%`}) va Stop Loss dan hisoblanadi.</p>
 
       {stopWrong && <p className="mt5-error">{side === 'buy' ? 'BUY da Stop Loss hozirgi narxdan past' : 'SELL da Stop Loss hozirgi narxdan yuqori'} bo‘lishi kerak.</p>}
       {!lotInput.trim() && autoLot < 0.01 && <p className="mt5-error">Eng kichik lot (0.01) ham bu usul riskidan katta. Stop Loss ni yaqinlashtiring yoki bu bitimni ochmang.</p>}

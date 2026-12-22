@@ -15,6 +15,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Tuzatildi: qo'llanma va risk panellari hisob kartasidan Portfelga ko'chirildi (hisob o'chsa ham qoladi).
 - Sinov jadvalida har usulning bitim riski ($ va %) ko'rsatiladi; 2$/10$ kam chiqishi xato emas (1000$ da 0.2% risk).
 - 4-usul qayta ishlandi: "Oltin 2 / 10" — narx masofasi (entry 3000, SL 2998, TP 3010), pul lotga qarab; lot jadvali va kalkulyatorda bir bosishda to'ldirish.
+- Oltin kalkulyatori olib tashlandi; 4-usul "2 / 10" endi boshqalar kabi foizli: 1% risk, 1:5.
 - Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
 
 ---
