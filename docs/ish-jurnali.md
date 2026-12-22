@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — `main` ga chiqarildi (ruxsat bilan) + Postgres xatosi tuzatildi
+- `trade_trackers` vaqt/ticket ustunlari INTEGER edi: Supabase'da bitim yozilmagan (0 qator). Server ishga tushganda BIGINT ga o'tkazadi.
+- Postgres 16 da eski `main` sxemasidan yangilash sinaldi: chat, lenta, foiz, ro'yxat o'tdi.
+- Lentada ism tugmasi qo'shilmadi (foydalanuvchi qarori). `vps/agent.mjs` o'zgarishi (pauzada yopish) PC'da yangilanishi kerak.
+
 ## 2026-12-22 — Push + statik sayt deploy (ruxsat bilan)
 - `copyfx-dizayn-2` push qilindi; Render statik sayt `c404a34` da live, haqiqiy narx lentasi tekshirildi.
 - `main` (backend) deploy QILINMAGAN: chat, foydali lenta, ro'yxatdan o'tishni serverga saqlash shundan keyin ishlaydi (alohida ruxsat kerak).

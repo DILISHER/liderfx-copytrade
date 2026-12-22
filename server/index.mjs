@@ -329,6 +329,16 @@ async function ensureTrackerCloseColumns() {
 }
 await ensureTrackerCloseColumns()
 
+// Millisekundli vaqt va katta MT5 ticketlari INTEGER (32 bit) ga sig'maydi: Postgres'da yozuv
+// xato berib, bitim tarixi saqlanmay qolardi.
+if (pgPool) {
+  for (const column of ['ticket', 'opened_at', 'closed_notified_at', 'open_message_id']) {
+    const { rows } = await pgPool.query(
+      `SELECT data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'trade_trackers' AND column_name = $1`, [column])
+    if (rows[0]?.data_type === 'integer') await pgPool.query(`ALTER TABLE trade_trackers ALTER COLUMN ${column} TYPE BIGINT`)
+  }
+}
+
 await ensureAccountColumns()
 
 async function ensureUserColumns() {
