@@ -10,7 +10,8 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Netlify jamoasi "operational credits" rejimida: production deploy to'xtatilgan. Shu sabab frontend Render'ga (hisob: sherxan) joylandi.
 - Yangi statik sayt `liderfx-copytrade` (Render, bepul), manzil: https://liderfx-copytrade.onrender.com. Branch `copyfx-dizayn-2` (commit `fdc2e20`), `npm install && npm run build`, publish `dist`, autoDeploy o'chiq. Env: `VITE_API_BASE` = backend manzili.
 - Backend `liderfx-copytrade-backend` Render'da allaqachon bor (`main` branchdan, eski kod).
-- Qilinmadi: backend `CORS_ORIGIN` ga yangi manzil qo'shish; BotFather'da Mini App manzilini almashtirish; `main`ga merge.
+- Backend `CORS_ORIGIN` ga yangi manzil qo'shildi (Netlify va localhost ham qoldi), backend qayta deploy qilindi, /api/health ok.
+- Qilinmadi: BotFather'da Mini App manzilini almashtirish; `main`ga merge.
 
 ---
 
