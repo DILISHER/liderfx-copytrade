@@ -8,7 +8,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-22 — Bo'sh marja, ikonkalar, mavzu tugmasi, agent zip
 - Bo'sh marja kapital kartasi ichida; Statistika/Broker hisobi/Xavfsizlik markazi ikonkalari; mavzu tugmasi (oy/quyosh) tepa o'ngda.
 - Render backend: ADMIN_TELEGRAM_ID o'rnatildi (prop tasdiqlovchi — egasi).
-- Agent zip'ga vps/history.py qo'shildi (usiz worker ishga tushmasdi). Push QILINMAGAN; pushdan keyin PC'da LiderFX-ornatish.bat qayta bosiladi.
+- Agent zip'ga vps/history.py qo'shildi (usiz worker ishga tushmasdi). Push, main va deploy qilindi (40b798b, live). Keyingi qadam: PC'da LiderFX-ornatish.bat qayta bosiladi, agent tekshiriladi.
 
 ## 2026-12-22 — Deploy (eb32239); ko'zcha, 21 kun
 - eb32239 push + main + Render deploy (frontend va backend live).
