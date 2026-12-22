@@ -12,6 +12,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Hisob',
     items: [
       { id: 'results', icon: 'history', label: 'Pozitsiyalar va tarix' },
+      { id: 'wins', icon: 'trophy', label: 'Foydali bitimlar' },
     ],
   },
   {

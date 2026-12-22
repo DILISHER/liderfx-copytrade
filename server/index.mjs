@@ -11,6 +11,7 @@ import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountI
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
+import { listWins } from './winsFeed.mjs'
 import { traderTicketFromComment } from '../vps/copy.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -2279,6 +2280,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, trades })
     }
 
+    if (url.pathname === '/api/wins' && req.method === 'GET') {
+      if (!userId) return send(res, 401, { ok: false, error: 'Session kerak' })
+      return send(res, 200, { ok: true, wins: await listWins(chatDb) })
+    }
     if (url.pathname === '/api/trade-chat/counts' && req.method === 'GET') {
       if (!userId) return send(res, 401, { ok: false, error: 'Session kerak' })
       return send(res, 200, { ok: true, counts: await countMessages(chatDb, userId) })

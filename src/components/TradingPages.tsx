@@ -222,7 +222,7 @@ export function JournalPage() {
     <div className="screen">
       <section className="panel">
         <h3 className="cfx-h">Savdo jurnali<InfoTip term="journal" /></h3>
-        <p className="cfx-sub">Bitimni bosing: treyder va uning followerlari shu bitim bo‘yicha yozishadi.</p>
+        <p className="cfx-sub">Ochiq bitimda treyder bilan yozishasiz. Yopilgan bitimga faqat o‘zingizga ko‘rinadigan izoh yozasiz.</p>
         <div className="pf-stats">
           <div><small>Ochiq</small><b>{opened.length}</b></div>
           <div><small>Yopilgan</small><b>{closed.length}</b></div>

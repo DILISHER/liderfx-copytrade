@@ -4,7 +4,7 @@ import { CHAT_MAX, chatRequest, type ChatMessage } from '../utils/tradeChat'
 const time = (ms: number) => new Date(ms).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 // Chat ochilmasa (bitim bog'lanmagan yoki server eski) fallback — shaxsiy izoh ko'rsatiladi.
-export function TradeChat({ tradeKey, privateNote, fallback }: { tradeKey: string; privateNote?: ReactNode; fallback: ReactNode }) {
+export function TradeChat({ tradeKey, trader, privateNote, fallback }: { tradeKey: string; trader: boolean; privateNote?: ReactNode; fallback: ReactNode }) {
   const [accountId, ticket] = tradeKey.split(':')
   const path = `/${encodeURIComponent(accountId)}/${ticket}`
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
@@ -21,7 +21,10 @@ export function TradeChat({ tradeKey, privateNote, fallback }: { tradeKey: strin
 
   useEffect(() => {
     load().catch(() => setFailed(true))
-    const id = window.setInterval(() => { if (!document.hidden) load().catch(() => {}) }, 5000)
+    // Bitim yopilsa server 404 qaytaradi: chatni yopib, shaxsiy izohga o'tamiz.
+    const id = window.setInterval(() => {
+      if (!document.hidden) load().catch((e) => { if (e instanceof Error && e.message.includes('chat yo‘q')) { setMessages(null); setFailed(true) } })
+    }, 5000)
     return () => window.clearInterval(id)
   }, [load])
 
@@ -52,7 +55,7 @@ export function TradeChat({ tradeKey, privateNote, fallback }: { tradeKey: strin
 
   return (
     <div className="chat">
-      <span className="cfx-label">Bitim chati · treyder va followerlar ko‘radi</span>
+      <span className="cfx-label">{trader ? 'Followerlar bilan chat · javobingizni hammasi ko‘radi' : 'Treyder bilan chat · boshqa followerlar ko‘rmaydi'}</span>
       {privateNote}
       <div className="chat-list" ref={list}>
         {messages.length === 0 && <p className="chat-empty">Hali xabar yo‘q. Birinchi bo‘lib yozing.</p>}

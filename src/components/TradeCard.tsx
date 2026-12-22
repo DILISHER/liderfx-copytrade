@@ -52,7 +52,7 @@ export function TradeCard({ t, note, chats, onSave }: { t: TradeView; note?: Tra
     <>
           <label className="tcard-note">
             <span className="cfx-label" style={{ marginBottom: 6 }}>
-              Mening izohim{who ? ` (${who.toLowerCase()} sifatida)` : ''}
+              Mening izohim (faqat o‘zingizga ko‘rinadi)
               <InfoTip term="journal" />
             </span>
             <textarea
@@ -110,9 +110,10 @@ export function TradeCard({ t, note, chats, onSave }: { t: TradeView; note?: Tra
             {t.isCopy && <div><small>Turi</small><b>Nusxa bitim</b></div>}
           </div>
 
-          {t.isCopy || t.role === 'trader' ? (
+          {t.open && (t.isCopy || t.role === 'trader') ? (
             <TradeChat
               tradeKey={t.key}
+              trader={t.role === 'trader'}
               privateNote={note && (
                 <p className="chat-private">Eski shaxsiy izoh (faqat siz): {note.text} <button type="button" onClick={() => { onSave(t.key, ''); setDraft('') }}>O‘chirish</button></p>
               )}

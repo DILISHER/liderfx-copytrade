@@ -8,6 +8,7 @@ import { Marketplace } from './components/Marketplace'
 import { Portfolio } from './components/Portfolio'
 import { Dashboard } from './components/Dashboard'
 import { AnalyticsPage, CalendarPage, ComingSoonPage, JournalPage, MarketPage, ResultsPage } from './components/TradingPages'
+import { WinsFeed } from './components/WinsFeed'
 import { Leaderboard } from './components/Leaderboard'
 import { Notifications } from './components/Notifications'
 import { Profile } from './components/Profile'
@@ -54,6 +55,7 @@ const TITLES: Partial<Record<Tab, string>> = {
   support: 'Yordam',
   risk: 'Risk menejment',
   guide: 'Qo‘llanma',
+  wins: 'Foydali bitimlar',
 }
 
 const DEFAULT_SETTINGS: NotificationSettings = { trades: true, copy: true, risk: true, digest: false }
@@ -406,6 +408,7 @@ export default function App() {
             {tab === 'journal' && <JournalPage />}
             {tab === 'risk' && <RiskPage />}
             {tab === 'guide' && <GuidePage />}
+            {tab === 'wins' && <WinsFeed />}
             {tab === 'analytics' && <AnalyticsPage />}
             {tab === 'calendar' && <CalendarPage />}
             {tab === 'markets' && <MarketPage />}

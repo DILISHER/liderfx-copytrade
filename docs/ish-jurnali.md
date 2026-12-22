@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Chat qoidalari o'zgardi + "Foydali bitimlar" lentasi
+- Chat faqat ochiq bitimda; follower faqat o'z va treyder xabarini ko'radi; 15 xabar/daqiqa; yopilgach faqat shaxsiy izoh.
+- `server/winsFeed.mjs`, `GET /api/wins`, `WinsFeed.tsx` (Menyu): foydali/TP yopilgan treyder bitimlari, barcha foydalanuvchiga; $ va lot ko'rsatilmaydi.
+- Tekshirildi: build, 53/53 test, 390px namuna. Postgres/Telegram sinalmagan. Push qilinmadi (backend `main` deploy kerak).
+
 ## 2026-12-22 — Jurnal izohi → bitim chati (treyder + followerlar)
 - `server/tradeChat.mjs` (+test), `trade_comments` jadvali, `trade_trackers.source_ticket`; `TradeChat.tsx` (TradeCard ichida, 5 s yangilanadi). Eski shaxsiy izohlar ochilmaydi, faqat egasiga ko'rinadi.
 - CORS'ga PATCH, DELETE qo'shildi (onrender saytidan sozlamalar/o'chirish so'rovlari o'tmasdi).

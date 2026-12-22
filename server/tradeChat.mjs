@@ -1,10 +1,11 @@
-// Bitim chati: treyder bitimi bo'yicha treyder va uning followerlari yozishadi.
+// Bitim chati: faqat bitim ochiq turganda. Treyder hammani ko'radi; follower faqat o'z va treyder
+// xabarlarini ko'radi (followerlar bir-birini ko'rmaydi). Yopilgach chat yopiladi.
 // Ip kaliti: (treyder hisobi, treyder ticketi). Follower o'z nusxa bitimi orqali shu ipga tushadi.
 // db: { all(sql, params), run(sql, params) } — '?' belgili SQL.
 import { randomUUID } from 'node:crypto'
 
 export const CHAT_MAX = 500
-const PER_MINUTE = 10
+const PER_MINUTE = 15
 
 export const CHAT_SCHEMA = `
   CREATE TABLE IF NOT EXISTS trade_comments (
@@ -23,36 +24,48 @@ const follows = (row, traderAccountId) => {
   return !Array.isArray(list) || list.length === 0 || list.map(String).includes(String(traderAccountId))
 }
 
+async function isOpen(db, accountId, ticket) {
+  const [row] = await db.all('SELECT positions FROM mt5_positions WHERE account_id = ?', [accountId])
+  let list = []
+  try { list = JSON.parse(row?.positions || '[]') } catch {}
+  if (!Array.isArray(list) || !list.some((p) => Number(p.ticket) === Number(ticket))) return false
+  const [trade] = await db.all('SELECT close_time FROM trade_trackers WHERE account_id = ? AND ticket = ?', [accountId, ticket])
+  return !trade?.close_time
+}
+
 // Foydalanuvchining (hisob, ticket) bitimi qaysi ipga tegishli; ruxsat yo'q yoki bog'lanmagan bo'lsa null.
 export async function resolveThread(db, userId, accountId, ticket) {
+  if (!(await isOpen(db, accountId, ticket))) return null
   const [account] = await db.all('SELECT id, role, follow_trader_ids FROM mt5_accounts WHERE id = ? AND user_id = ?', [accountId, userId])
   if (!account) return null
   const [trade] = await db.all('SELECT is_copy, source_ticket FROM trade_trackers WHERE account_id = ? AND ticket = ?', [accountId, ticket])
   if (!trade) return null
-  if (account.role === 'trader' && !Number(trade.is_copy)) return { traderAccountId: accountId, ticket: Number(ticket), owner: true }
+  if (account.role === 'trader' && !Number(trade.is_copy)) return { traderAccountId: accountId, ticket: Number(ticket), owner: true, traderUserId: Number(userId) }
   const source = Number(trade.source_ticket)
   if (!source) return null
   const rows = await db.all(
     `SELECT t.account_id, a.user_id FROM trade_trackers t JOIN mt5_accounts a ON a.id = t.account_id
      WHERE t.ticket = ? AND a.role = 'trader'`, [source])
   const match = rows.find((r) => follows(account, r.account_id))
-  return match ? { traderAccountId: match.account_id, ticket: source, owner: Number(match.user_id) === Number(userId) } : null
+  if (!match || !(await isOpen(db, match.account_id, source))) return null
+  return { traderAccountId: match.account_id, ticket: source, owner: Number(match.user_id) === Number(userId), traderUserId: Number(match.user_id) }
 }
 
 export async function listMessages(db, userId, thread) {
+  const limit = thread.owner ? '' : 'AND c.user_id IN (?, ?)'
   const rows = await db.all(
-    `SELECT c.id, c.user_id, c.text, c.created_at, u.first_name, u.username, a.user_id AS trader_user_id
+    `SELECT c.id, c.user_id, c.text, c.created_at, u.first_name, u.username
      FROM trade_comments c
      LEFT JOIN users u ON u.id = c.user_id
-     LEFT JOIN mt5_accounts a ON a.id = c.trader_account_id
-     WHERE c.trader_account_id = ? AND c.ticket = ? ORDER BY c.created_at ASC LIMIT 200`,
-    [thread.traderAccountId, thread.ticket])
+     WHERE c.trader_account_id = ? AND c.ticket = ? ${limit} ORDER BY c.created_at DESC LIMIT 200`,
+    [thread.traderAccountId, thread.ticket, ...(thread.owner ? [] : [userId, thread.traderUserId])])
+  rows.reverse()
   return rows.map((r) => {
     const mine = Number(r.user_id) === Number(userId)
     return {
       id: r.id,
       name: r.first_name || r.username || 'Foydalanuvchi',
-      role: Number(r.user_id) === Number(r.trader_user_id) ? 'trader' : 'follower',
+      role: Number(r.user_id) === thread.traderUserId ? 'trader' : 'follower',
       mine,
       canDelete: mine || thread.owner,
       text: r.text,
@@ -78,19 +91,20 @@ export async function deleteMessage(db, userId, thread, id) {
   return true
 }
 
-// Foydalanuvchi bitimlaridagi xabarlar soni: { "hisob:ticket": n }.
+// Foydalanuvchiga ko'rinadigan xabarlar soni (faqat ochiq bitimlar): { "hisob:ticket": n }.
 export async function countMessages(db, userId) {
-  const rows = await db.all(
-    `SELECT t.account_id, t.ticket, a.follow_trader_ids, a.role, c.trader_account_id, COUNT(c.id) AS n
-     FROM trade_trackers t
-     JOIN mt5_accounts a ON a.id = t.account_id
-     JOIN trade_comments c ON c.ticket = CASE WHEN a.role = 'trader' AND COALESCE(t.is_copy, 0) = 0 THEN t.ticket ELSE t.source_ticket END
-     WHERE a.user_id = ?
-     GROUP BY t.account_id, t.ticket, a.follow_trader_ids, a.role, c.trader_account_id`, [userId])
+  const accounts = await db.all('SELECT id FROM mt5_accounts WHERE user_id = ?', [userId])
   const out = {}
-  for (const r of rows) {
-    const mineAsTrader = r.role === 'trader' && r.trader_account_id === r.account_id
-    if (mineAsTrader || (r.role !== 'trader' && follows(r, r.trader_account_id))) out[`${r.account_id}:${r.ticket}`] = Number(r.n)
+  for (const account of accounts) {
+    const [row] = await db.all('SELECT positions FROM mt5_positions WHERE account_id = ?', [account.id])
+    let list = []
+    try { list = JSON.parse(row?.positions || '[]') } catch {}
+    for (const p of Array.isArray(list) ? list : []) {
+      const thread = await resolveThread(db, userId, account.id, Number(p.ticket))
+      if (!thread) continue
+      const n = (await listMessages(db, userId, thread)).length
+      if (n) out[`${account.id}:${p.ticket}`] = n
+    }
   }
   return out
 }
