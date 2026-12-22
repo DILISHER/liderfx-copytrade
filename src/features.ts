@@ -2,5 +2,5 @@
 // Qonun-qoidalarga moslab ishlab chiqilgach, true qiling.
 export const BASKET_SQUAD = false
 
-// Ilova ichidagi bildirishnomalar ekrani va qo'ng'iroqcha yashirilgan (kod saqlanadi).
-export const NOTIFICATIONS = false
+// Ilova ichidagi bildirishnomalar: Asosiy ekranning tepa o'ng burchagidagi qo'ng'iroqcha.
+export const NOTIFICATIONS = true

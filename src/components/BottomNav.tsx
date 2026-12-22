@@ -1,11 +1,11 @@
 import { Icon } from './Icons'
 import type { Tab } from '../types'
 
-type NavItem = { id: Tab; icon: 'grid' | 'users' | 'portfolio' | 'user'; label: string }
+type NavItem = { id: Tab; icon: 'home' | 'users' | 'portfolio' | 'user'; label: string }
 
 // CopyFX: pastda 4 ta asosiy bo'lim. Qolganlari chap menyuda (☰).
 export const MAIN_TABS: NavItem[] = [
-  { id: 'dashboard', icon: 'grid', label: 'Asosiy' },
+  { id: 'dashboard', icon: 'home', label: 'Asosiy' },
   { id: 'market', icon: 'users', label: 'Treyderlar' },
   { id: 'portfolio', icon: 'portfolio', label: 'Portfel' },
   { id: 'profile', icon: 'user', label: 'Profil' },

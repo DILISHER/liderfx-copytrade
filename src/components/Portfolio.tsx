@@ -14,7 +14,7 @@ import { useCountUp } from '../hooks/useCountUp'
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
   pending: 'Kutilmoqda',
-  deployed: 'Ishlayapti',
+  deployed: 'Ishlayabdi',
   error: 'Xato',
   stopped: 'To‘xtagan',
 }
@@ -321,7 +321,7 @@ export function Portfolio() {
         <p className="mt5-error">Follower hisobi ulanmagan — nusxa qabul qiluvchi hisob kerak.</p>
       )}
       {copierAccounts.length > 0 && !bothLive && (
-        <p className="mt5-note">Ikkala hisob ham “Ishlayapti” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.</p>
+        <p className="mt5-note">Ikkala hisob ham “Ishlayabdi” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.</p>
       )}
 
       {!loading && (

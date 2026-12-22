@@ -1,10 +1,11 @@
 import { Icon } from './Icons'
 import { NOTIFICATIONS } from '../features'
 
-export function TopBar({ title, subtitle, unread, onMenu, onBell }: {
+export function TopBar({ title, subtitle, unread, showBell, onMenu, onBell }: {
   title: string
   subtitle?: string
   unread: number
+  showBell: boolean
   onMenu: () => void
   onBell: () => void
 }) {
@@ -17,7 +18,7 @@ export function TopBar({ title, subtitle, unread, onMenu, onBell }: {
         {title}
         {subtitle && <small>{subtitle}</small>}
       </div>
-      {NOTIFICATIONS && (
+      {NOTIFICATIONS && showBell && (
         <button type="button" className="icon-btn" onClick={onBell} aria-label={unread ? `${unread} ta o‘qilmagan bildirishnoma` : 'Bildirishnomalar'}>
           <Icon name="bell" size={19} />
           {unread > 0 && <i className="dot-badge" />}

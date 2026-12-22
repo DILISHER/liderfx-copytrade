@@ -12,7 +12,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Hisob',
     items: [
       { id: 'results', icon: 'history', label: 'Pozitsiyalar va tarix' },
-      { id: 'wins', icon: 'trophy', label: 'Foydali bitimlar' },
+      { id: 'wins', icon: 'star', label: 'Foydali bitimlar' },
     ],
   },
   {
@@ -20,7 +20,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       { id: 'journal', icon: 'copy', label: 'Jurnal' },
       { id: 'analytics', icon: 'chart', label: 'Statistika' },
-      { id: 'calendar', icon: 'grid', label: 'Kalendar' },
+      { id: 'calendar', icon: 'calendar', label: 'Kalendar' },
       { id: 'leaderboard', icon: 'trophy', label: 'Reyting' },
       { id: 'risk', icon: 'chart', label: 'Risk menejment' },
     ],
@@ -28,7 +28,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Ilova',
     items: [
-      { id: 'guide', icon: 'grid', label: 'Qo‘llanma' },
+      { id: 'guide', icon: 'book', label: 'Qo‘llanma' },
       { id: 'support', icon: 'support', label: 'Yordam' },
     ],
   },

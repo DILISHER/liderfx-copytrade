@@ -218,7 +218,7 @@ export default function App() {
     ].slice(0, 60))
   }
 
-  // Demo simulyatsiya: kopiyalarning PnL i va "savdo" xabarlari.
+  // Demo simulyatsiya: kopiyalarning PnL i.
   useEffect(() => {
     const pnlTimer = window.setInterval(() => {
       setCopies((prev) =>
@@ -230,19 +230,8 @@ export default function App() {
       )
     }, 4000)
 
-    const newsTimer = window.setInterval(() => {
-      if (copies.length === 0) return
-      const trader = TRADERS[Math.floor(Math.random() * TRADERS.length)]
-      const symbol = trader.positions[Math.floor(Math.random() * trader.positions.length)]?.symbol ?? 'EUR/USD'
-      notify('trades', 'trade', `${trader.name} yangi savdo ochdi`, `${symbol} · demo kopiyalaringizga ta'sir qilishi mumkin.`)
-      if (Math.random() > 0.8) {
-        notify('risk', 'risk', 'Xavf ogohlantirishi', `${trader.name} ning kunlik pasayishi ${trader.maxDrawdown}% ga yaqinlashdi.`)
-      }
-    }, 25000)
-
     return () => {
       window.clearInterval(pnlTimer)
-      window.clearInterval(newsTimer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [copies.length, settings])
@@ -370,6 +359,7 @@ export default function App() {
         <TopBar
           title={TITLES[tab] ?? 'CopyFX'}
           unread={unread}
+          showBell={tab === 'dashboard'}
           onMenu={() => { haptic('light'); setDrawerOpen(true) }}
           onBell={() => changeTab('notifications')}
         />

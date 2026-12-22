@@ -1,5 +1,24 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Asosiydan umumiy kapital olindi, Risk menejment paneli (preview, deploy qilinmagan)
+
+- Bot `/start` tugmasi: backend env `APP_PUBLIC_URL` = https://liderfx-copytrade.onrender.com (deploy `live`).
+- Asosiy: "Umumiy kapital" bloki olib tashlandi (`Dashboard.tsx`, `useCountUp` o'chirildi). Portfelda qoladi.
+- Portfel, follower hisobida "Nusxa hajmi va risk" tagida yangi `RiskGuide.tsx`: 3 yondashuv + lot kalkulyatori (kurs qo'lda kiritiladi).
+- Qo'shildi: $2 SL / $10 TP usuli (0.01 lot) va juftliklar pip qiymati jadvali.
+- Qayta ishlandi: 4 usul kartalari, 10 bitimlik sinov, narx bo'yicha kalkulyator (`PriceCalc.tsx`), nusxa rejimlari tushuntirishi va maslahatlar (`CopyHelp.tsx`). Pip jadvali olib tashlandi.
+- Tuzatildi: qo'llanma va risk panellari hisob kartasidan Portfelga ko'chirildi (hisob o'chsa ham qoladi).
+- Sinov jadvalida har usulning bitim riski ($ va %) ko'rsatiladi; 2$/10$ kam chiqishi xato emas (1000$ da 0.2% risk).
+- 4-usul qayta ishlandi: "Oltin 2 / 10" — narx masofasi (entry 3000, SL 2998, TP 3010), pul lotga qarab; lot jadvali va kalkulyatorda bir bosishda to'ldirish.
+- Oltin kalkulyatori olib tashlandi; 4-usul "2 / 10" endi boshqalar kabi foizli: 1% risk, 1:5.
+- 4 usul olib tashlandi: endi 1:1 … 1:10 nisbat tanlanadi, risk % qo'lda, jadvalda kerakli g'alaba foizi.
+- Foydalanuvchi so'rovi: avvalgi panel qaytarildi, faqat yuqoridagi 1:1…1:10 tugmalari olib tashlandi (nisbat jadval qatoridan tanlanadi).
+- Risk % maydoni o'rniga LotCalc.tsx (balans, leverage, lot → eng ko'p lot, garov, pip); sinov va avto lot risk 1% da qotirildi.
+- LotCalc'dan juftlik va narx olib tashlandi: 1 lot = $100 000 taxmini (oltinga yaramaydi, panelda yozilgan).
+- Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
+
+---
+
 ## 2026-12-22 — Frontend Render'ga joylandi (Netlify krediti tugagan)
 
 - Netlify jamoasi "operational credits" rejimida: production deploy to'xtatilgan. Shu sabab frontend Render'ga (hisob: sherxan) joylandi.

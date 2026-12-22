@@ -50,7 +50,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount }: Props) 
         </div>
         <div className="pf-stats">
           <div><small>MT5 hisoblar</small><b>{total ?? '…'}</b></div>
-          <div><small>Ishlayapti</small><b>{running ?? '…'}</b></div>
+          <div><small>Ishlayabdi</small><b>{running ?? '…'}</b></div>
           <div><small>Follower</small><b>{followers ?? '…'}</b></div>
         </div>
       </section>
