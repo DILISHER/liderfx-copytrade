@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listPublicTraders, normalizeBalance, setMt5AccountPaused, setMt5AccountSettings, type Mt5Account, type PublicTrader } from '../backend'
 import { RiskGuide } from './RiskGuide'
+import { CopyHelp } from './CopyHelp'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
 
@@ -210,6 +211,8 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
           </button>
         </div>
       </details>
+
+      <CopyHelp />
 
       <RiskGuide
         balance={account.balance == null ? null : normalizeBalance(account.balance, account.currency)}
