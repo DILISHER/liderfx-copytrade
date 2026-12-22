@@ -7,6 +7,7 @@ import { InfoTip } from './InfoTip'
 import { LiveChart } from './LiveChart'
 import { getBackendSession, getMt5Command, listMt5Accounts, normalizeBalance, sendMt5Command, setMt5AccountRole, unlinkMt5Account, waitForBackendSession, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
+import { useCountUp } from '../hooks/useCountUp'
 
 // Portfel = ulangan MT5 hisoblar: umumiy balans/equity (broker balansi) va har bir hisob boshqaruvi.
 // Pul ilovada emas, brokerda turadi: depozit va yechish faqat broker kabinetida.
@@ -19,6 +20,7 @@ const STATUS_LABEL: Record<Mt5Account['status'], string> = {
 }
 
 const usd = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : `$${money(v, 2)}`)
+const SHARE_COLORS = ['#3d7bff', '#2fbf86', '#f0a63a', '#a76bff', '#ef6b8a']
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
 
 export function Portfolio() {
@@ -132,28 +134,49 @@ export function Portfolio() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts])
 
+  const shownEquity = useCountUp(totals.equity)
+  const profitPct = totals.balance > 0 ? (totals.profit / totals.balance) * 100 : 0
+  // Kapital taqsimoti: har bir follower hisobining jami equity'dagi ulushi.
+  const shares = copierAccounts
+    .map((a) => ({ id: a.id, name: a.loginMasked, value: Math.max(0, normalizeBalance(a.equity ?? a.balance, a.currency) || 0) }))
+    .filter((x) => x.value > 0)
+  const shareColor = (i: number) => SHARE_COLORS[i % SHARE_COLORS.length]
+
   // Risk paneli hisobga bog‘liq emas: hisob o‘chirilsa ham joyida qoladi.
   const riskAccount = copierAccounts[0] ?? accounts[0]
 
   return (
-    <div className="screen">
-      <section className="panel">
-        <div className="label-sm">Jami equity<InfoTip term="equity" /></div>
-        <div className="big-num">{loading ? '…' : totals.has ? usd(totals.equity) : '—'}</div>
-        <div className={`label-sm ${totals.profit >= 0 ? 'up' : 'down'}`} style={{ marginTop: 4 }}>
-          Ochiq P&amp;L<InfoTip term="openpl" />: {loading ? '…' : signed(totals.profit)}
+    <div className="screen pf2">
+      <section className="pf-hero">
+        <div className="pf-hero-label">Jami equity<InfoTip term="equity" /></div>
+        <div className="pf-hero-num">{loading ? '…' : totals.has ? usd(shownEquity) : '—'}</div>
+        <div className={`pf-chip ${totals.profit >= 0 ? 'up' : 'down'}`}>
+          Ochiq P&amp;L<InfoTip term="openpl" />
+          <b>{loading ? '…' : `${signed(totals.profit)} · ${totals.profit >= 0 ? '+' : '−'}${Math.abs(profitPct).toFixed(2)}%`}</b>
         </div>
-        <div className="pf-stats">
+        {shares.length > 1 && (
+          <div className="pf-share">
+            <div className="pf-bar" aria-hidden="true">
+              {shares.map((x, i) => <i key={x.id} style={{ flexGrow: x.value, background: shareColor(i) }} />)}
+            </div>
+            <ul>
+              {shares.map((x, i) => (
+                <li key={x.id}><i style={{ background: shareColor(i) }} /><span>{x.name}</span><b>{Math.round((x.value / shares.reduce((t, y) => t + y.value, 0)) * 100)}%</b></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="pf-row">
           <div><small>Balans</small><b>{loading ? '…' : totals.has ? usd(totals.balance) : '—'}</b></div>
           <div><small>Bo‘sh marja<InfoTip term="freemargin" /></small><b>{loading ? '…' : totals.has ? usd(totals.free) : '—'}</b></div>
           <div><small>Hisoblar</small><b>{loading ? '…' : accounts.length}</b></div>
         </div>
       </section>
 
-      <div className="note info">
-        <span>ℹ️</span>
+      <p className="pf-safe">
+        <Icon name="shield" size={16} />
         <span>Pul ilovada saqlanmaydi, u brokerdagi hisobingizda turadi. Depozit va yechishni broker kabinetida qiling. CopyFX pul yechish huquqini hech qachon so‘ramaydi.</span>
-      </div>
+      </p>
 
       {loading && <div className="dash-skeleton" style={{ height: 120 }} />}
 
@@ -176,7 +199,7 @@ export function Portfolio() {
         const positions = account.positions ?? []
         const confirming = confirmCmd?.accountId === account.id ? confirmCmd : null
         return (
-          <section className="panel acct" key={account.id}>
+          <section className={`panel acct ${isTrader ? 'is-trader' : 'is-copier'}`} key={account.id}>
             <div className="acct-head">
               <span className="ico"><Icon name={isTrader ? 'trophy' : 'copy'} size={17} /></span>
               <div className="acct-id">
@@ -188,10 +211,13 @@ export function Portfolio() {
               </span>
             </div>
 
-            <div className="stats-strip" style={{ margin: '12px 0' }}>
-              <div><small>Balans</small><strong>{usd(bal)}</strong></div>
-              <div><small>Equity</small><strong>{usd(eq)}</strong></div>
-              <div><small>Ochiq P&amp;L</small><strong className={open >= 0 ? 'up' : 'down'}>{signed(open)}</strong></div>
+            <div className="acct-money">
+              <div>
+                <small>Equity</small>
+                <b>{usd(eq)}</b>
+                <span>Balans {usd(bal)}</span>
+              </div>
+              <div className={`pf-chip ${open >= 0 ? 'up' : 'down'}`}>Ochiq P&amp;L<b>{signed(open)}</b></div>
             </div>
             {account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
 

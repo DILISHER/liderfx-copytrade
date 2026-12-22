@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Portfel dizayni yangilandi
+- `Portfolio.tsx` + `.pf2` stillari: gradient equity kartasi, follower hisoblar taqsimoti, rol rangli hisob kartalari. Funksiyalar o'zgarmadi.
+- Tekshirildi: build, 390px. Push qilinmadi.
+
 ## 2026-12-22 — Lentada nusxalaganlar paneli
 - Har bitim tagida nusxalagan followerlar: ism + foiz (balansga nisbatan, `open_balance`; zarar ham) yoki "ochiq"; profilga o'tish yo'q. G'alaba foizi qo'shilmadi (profilda bor).
 - Ochiq savol: ism va foizlar hammaga ko'rinadi — follower roziligi/yashirish tugmasi tavsiya qilindi.

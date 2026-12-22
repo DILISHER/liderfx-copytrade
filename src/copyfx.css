@@ -568,3 +568,38 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .win-copiers > small { flex-basis: 100%; font-size: 11px; color: var(--muted); }
 .win-copiers span { padding: 4px 9px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
 .win-copiers em { font-style: normal; color: var(--muted); }
+
+/* Portfel */
+.pf2 .pf-hero { position: relative; overflow: hidden; padding: 18px 16px 14px; margin-bottom: 10px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 62%), var(--surface); }
+.pf-hero-label { font-size: 12px; color: var(--muted); }
+.pf-hero-num { font-size: 36px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11px; color: var(--muted); background: var(--surface-2); }
+.pf-chip b { font-size: 12px; }
+.pf-chip.up b { color: var(--up); }
+.pf-chip.down b { color: var(--down); }
+.pf-share { margin-top: 16px; }
+.pf-bar { display: flex; gap: 3px; height: 8px; }
+.pf-bar i { border-radius: 4px; min-width: 6px; flex-basis: 0; }
+.pf-share ul { list-style: none; padding: 0; margin: 9px 0 0; display: grid; gap: 5px; }
+.pf-share li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.pf-share li i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.pf-share li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pf-row { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pf-row > div + div { border-left: 1px solid var(--border); padding-left: 10px; }
+.pf-row small { display: block; font-size: 11px; color: var(--muted); }
+.pf-row b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.pf-safe { display: flex; gap: 9px; margin: 0 4px 16px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.pf-safe svg { flex: 0 0 auto; color: var(--up); margin-top: 1px; }
+.pf2 .acct { --role: var(--accent); border-radius: 18px; padding: 14px; box-shadow: inset 0 3px 0 var(--role); animation: itemIn .35s ease both; }
+.pf2 .acct.is-trader { --role: #f0a63a; }
+.pf2 .acct .acct-head .ico { color: var(--role); background: color-mix(in srgb, var(--role) 14%, transparent); }
+.pf2 .acct .badge.ok::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.acct-money { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin: 14px 0; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.acct-money small { display: block; font-size: 11px; color: var(--muted); }
+.acct-money > div:first-child > b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.acct-money span { font-size: 12px; color: var(--muted); }
+.acct-money .pf-chip { background: var(--surface); }
+.pf2 .acct .cfx-hint { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .pf2 .acct { animation: none; } }
+.acct-money .pf-chip { white-space: nowrap; }
