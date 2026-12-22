@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Jurnal izohi → bitim chati (treyder + followerlar)
+- `server/tradeChat.mjs` (+test), `trade_comments` jadvali, `trade_trackers.source_ticket`; `TradeChat.tsx` (TradeCard ichida, 5 s yangilanadi). Eski shaxsiy izohlar ochilmaydi, faqat egasiga ko'rinadi.
+- CORS'ga PATCH, DELETE qo'shildi (onrender saytidan sozlamalar/o'chirish so'rovlari o'tmasdi).
+- Tekshirildi: build, 52/52 test, haqiqiy server + sqlite bilan yozish/o'qish/ruxsat. Postgres'da sinalmagan. Eski yopilgan nusxa bitimlarda chat bo'lmaydi.
+- Push qilinmadi. Chat ishlashi uchun backend (`main`) deploy kerak.
+
 ## 2026-12-22 — Treyder profili: yo'nalish, ijtimoiy tarmoqlar, DNA moslik
 - Ism tagida `yo'nalish · N nusxalovchi`; `TraderSocials.tsx` (bosilsa ochiladi); `DnaMatch.tsx` + `utils/dna.ts` (6 o'q, follower 6 savolga javob beradi, faqat localStorage).
 - Haqiqiy treyderlarda `socials`, `avgHoldHours`, `slPct` hali yo'q: "qo'shilmagan" / "tarix yetarli emas" chiqadi. Keyingi qadam: username'larni olish, ko'rsatkichlarni server tarixidan hisoblash.
@@ -84,15 +90,5 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Pozitsiyalar va tarix, Jurnal, Statistika qayta yozildi (`TradingPages.tsx`, yangi `TradeCard.tsx`, `utils/tradeNotes.ts`). Jurnalda har ochiq/yopiq bitimga izoh (treyder va follower hisobi alohida); izoh qurilmada, `ct_trade_notes_v1` kaliti serverda ruxsat etildi (`server/index.mjs`, qayta ishga tushirish kerak).
 - Broker ulash ekranidan "Kompyuter agenti (token)" bo'limi olib tashlandi (backend token API'lari o'zgarmadi).
 - Tekshirildi: `npm run build`, `npm run test:backend` (41 ta), soxta API bilan skrinshotlar. Tekshirilmadi: haqiqiy backend, Telegram ichida ochish.
-
----
-
-## 2026-12-21 — Broker ulash soddalashtirildi, menyu tozalandi (`copyfx-dizayn-2`)
-
-- "Broker ulash" (`Mt5AccountLink`): Demo/Real/Prop tanlovi va real-pul tasdig'i olib tashlandi (`accountType` serverga default `demo` bo'lib ketadi). Qolgani: rol, login, server, parol.
-- Registratsiyadagi `BrokerSection`: faqat "Hisobga nom bering", login, server (valyuta, leverage, usul, balans, equity, izoh, tur/platforma olib tashlandi).
-- Menyu: Portfel va Bozorlar bandlari olib tashlandi; o'rniga "Hisob holati" suzuvchi paneli (follower hisoblar equity/balans/ochiq P&L, bosilsa Portfel). Sozlamalar/Xavfsizlik va Ro'yxatdan o'tish faqat Profilda.
-- Profil: "Real" ko'rsatkichi o'rniga "Follower"; Portfel kartasida hisob turi yozuvi olib tashlandi.
-- Tekshirildi: build; soxta API bilan skrinshotlar. Tekshirilmadi: haqiqiy backend.
 
 ---

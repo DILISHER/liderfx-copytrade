@@ -3,6 +3,7 @@ import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { NOTE_MAX, type TradeNote } from '../utils/tradeNotes'
 import { money } from '../utils/format'
+import { TradeChat } from './TradeChat'
 
 // Bitta bitim kartasi (ochiq yoki yopiq). Bosilsa tafsilot va izoh maydoni ochiladi.
 // Tarix va Jurnalda bir xil ishlatiladi.
@@ -32,7 +33,7 @@ const px = (v: number) => String(Number(Number(v).toFixed(5)))
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v), 2)}`
 const dt = (ms?: number | null) => (ms ? new Date(ms).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
 
-export function TradeCard({ t, note, onSave }: { t: TradeView; note?: TradeNote; onSave: (key: string, text: string) => void }) {
+export function TradeCard({ t, note, chats, onSave }: { t: TradeView; note?: TradeNote; chats?: number; onSave: (key: string, text: string) => void }) {
   const [openCard, setOpenCard] = useState(false)
   const [draft, setDraft] = useState(note?.text ?? '')
   const [justSaved, setJustSaved] = useState(false)
@@ -47,39 +48,8 @@ export function TradeCard({ t, note, onSave }: { t: TradeView; note?: TradeNote;
     window.setTimeout(() => setJustSaved(false), 1800)
   }
 
-  return (
-    <div className={`tcard ${openCard ? 'on' : ''}`}>
-      <button type="button" className="tcard-main" onClick={() => setOpenCard((v) => !v)} aria-expanded={openCard}>
-        <span className={`pos-side ${t.buy ? 'buy' : 'sell'}`}>{t.buy ? 'BUY' : 'SELL'}</span>
-        <div className="tcard-id">
-          <strong>
-            {t.symbol}
-            {who && <em className={`tcard-role ${t.role}`}>{who}</em>}
-            {t.open && <em className="tcard-live">ochiq</em>}
-          </strong>
-          <small>{t.volume} lot · {px(t.entry)}{t.exit != null ? ` → ${px(t.exit)}` : ''}</small>
-        </div>
-        <div className="tcard-pnl">
-          <strong className={t.profit >= 0 ? 'up' : 'down'}>{signed(t.profit)}</strong>
-          {note ? <Icon name="note" size={14} /> : <small>{t.open ? 'joriy' : t.cause}</small>}
-        </div>
-      </button>
-
-      {note && !openCard && <p className="tcard-note-preview">“{note.text}”</p>}
-
-      {openCard && (
-        <div className="tcard-body">
-          <div className="tcard-grid">
-            <div><small>Hisob</small><b>{t.account}</b></div>
-            <div><small>Ticket</small><b>#{t.ticket}</b></div>
-            <div><small>Ochilgan</small><b>{dt(t.openedAt)}</b></div>
-            <div><small>{t.open ? 'Holat' : 'Yopilgan'}</small><b>{t.open ? 'Ochiq' : dt(t.closedAt)}</b></div>
-            <div><small>Stop-loss</small><b>{t.sl ? px(t.sl) : '—'}</b></div>
-            <div><small>Take-profit</small><b>{t.tp ? px(t.tp) : '—'}</b></div>
-            {!t.open && <div><small>Yopilish sababi</small><b>{t.cause}</b></div>}
-            {t.isCopy && <div><small>Turi</small><b>Nusxa bitim</b></div>}
-          </div>
-
+  const noteBox = (
+    <>
           <label className="tcard-note">
             <span className="cfx-label" style={{ marginBottom: 6 }}>
               Mening izohim{who ? ` (${who.toLowerCase()} sifatida)` : ''}
@@ -104,6 +74,51 @@ export function TradeCard({ t, note, onSave }: { t: TradeView; note?: TradeNote;
               </button>
             </div>
           </div>
+    </>
+  )
+
+  return (
+    <div className={`tcard ${openCard ? 'on' : ''}`}>
+      <button type="button" className="tcard-main" onClick={() => setOpenCard((v) => !v)} aria-expanded={openCard}>
+        <span className={`pos-side ${t.buy ? 'buy' : 'sell'}`}>{t.buy ? 'BUY' : 'SELL'}</span>
+        <div className="tcard-id">
+          <strong>
+            {t.symbol}
+            {who && <em className={`tcard-role ${t.role}`}>{who}</em>}
+            {t.open && <em className="tcard-live">ochiq</em>}
+          </strong>
+          <small>{t.volume} lot · {px(t.entry)}{t.exit != null ? ` → ${px(t.exit)}` : ''}</small>
+        </div>
+        <div className="tcard-pnl">
+          <strong className={t.profit >= 0 ? 'up' : 'down'}>{signed(t.profit)}</strong>
+          {chats ? <span className="tcard-chats">💬 {chats}</span> : note ? <Icon name="note" size={14} /> : <small>{t.open ? 'joriy' : t.cause}</small>}
+        </div>
+      </button>
+
+      {note && !openCard && <p className="tcard-note-preview">“{note.text}”</p>}
+
+      {openCard && (
+        <div className="tcard-body">
+          <div className="tcard-grid">
+            <div><small>Hisob</small><b>{t.account}</b></div>
+            <div><small>Ticket</small><b>#{t.ticket}</b></div>
+            <div><small>Ochilgan</small><b>{dt(t.openedAt)}</b></div>
+            <div><small>{t.open ? 'Holat' : 'Yopilgan'}</small><b>{t.open ? 'Ochiq' : dt(t.closedAt)}</b></div>
+            <div><small>Stop-loss</small><b>{t.sl ? px(t.sl) : '—'}</b></div>
+            <div><small>Take-profit</small><b>{t.tp ? px(t.tp) : '—'}</b></div>
+            {!t.open && <div><small>Yopilish sababi</small><b>{t.cause}</b></div>}
+            {t.isCopy && <div><small>Turi</small><b>Nusxa bitim</b></div>}
+          </div>
+
+          {t.isCopy || t.role === 'trader' ? (
+            <TradeChat
+              tradeKey={t.key}
+              privateNote={note && (
+                <p className="chat-private">Eski shaxsiy izoh (faqat siz): {note.text} <button type="button" onClick={() => { onSave(t.key, ''); setDraft('') }}>O‘chirish</button></p>
+              )}
+              fallback={noteBox}
+            />
+          ) : noteBox}
         </div>
       )}
     </div>

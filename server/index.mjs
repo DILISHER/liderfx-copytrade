@@ -10,6 +10,8 @@ import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights } from './mt5-accounts.mjs'
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
+import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
+import { traderTicketFromComment } from '../vps/copy.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -234,10 +236,14 @@ if (usePostgres) {
     ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
   })
   await pgPool.query(postgresSchema)
+  await pgPool.query(CHAT_SCHEMA)
+  // Supabase'ning ochiq REST API'si orqali o'qilmasin (server jadval egasi sifatida ishlaydi).
+  await pgPool.query('ALTER TABLE trade_comments ENABLE ROW LEVEL SECURITY')
 } else {
   mkdirSync(dirname(DB_PATH), { recursive: true })
   db = new DatabaseSync(DB_PATH)
   db.exec(sqliteSchema)
+  db.exec(CHAT_SCHEMA)
 }
 
 // Eski bazaga yangi ustunlarni qo'shamiz (migratsiya).
@@ -306,6 +312,7 @@ async function ensureTrackerCloseColumns() {
     ['close_price', 'REAL'],
     ['close_time', 'INTEGER'],
     ['close_reason', 'TEXT'],
+    ['source_ticket', 'BIGINT'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -1050,7 +1057,7 @@ function cors(req, res) {
     res.setHeader('Vary', 'Origin')
   }
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
 }
 
 async function sendTelegramMessage(userId, text) {
@@ -1105,6 +1112,26 @@ function priceDigitsOf(entry) {
   if (v < 100) return 4
   if (v < 1000) return 3
   return 2
+}
+
+const chatDb = {
+  async all(sql, params = []) {
+    if (!pgPool) return db.prepare(sql).all(...params)
+    let n = 0
+    return (await pgPool.query(sql.replace(/\?/g, () => `$${++n}`), params)).rows
+  },
+  async run(sql, params = []) {
+    if (!pgPool) { db.prepare(sql).run(...params); return }
+    await chatDb.all(sql, params)
+  },
+}
+
+// Nusxa bitim qaysi treyder ticketidan olinganini eslab qolamiz (chat ipi uchun).
+async function saveSourceTicket(tr) {
+  if (!tr.sourceTicket) return
+  try {
+    await chatDb.run('UPDATE trade_trackers SET source_ticket = ? WHERE account_id = ? AND ticket = ?', [tr.sourceTicket, tr.accountId, tr.ticket])
+  } catch (e) { console.error('[sourceTicket]', e.message) }
 }
 
 async function persistTracker(tr) {
@@ -1248,13 +1275,17 @@ function trackOpen(account, pos) {
     isCopy: isCopyPosition(pos),
     contract: Number(pos.contract) || 0,
     openedAt, lastPrice: Number(pos.price_current) || 0, lastProfit: Number(pos.profit) || 0,
+    sourceTicket: traderTicketFromComment(pos.comment),
   })
-  void persistTracker(tradeTrackers.get(key))
+  const tr = tradeTrackers.get(key)
+  void persistTracker(tr).then(() => saveSourceTicket(tr))
 }
 
 function trackUpdate(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
   if (!tr) return { crossed: false, slChanged: false, tpChanged: false }
+  // Server qayta ishga tushgan yoki oldin ochilgan nusxa: manba ticketini jonli izohdan to'ldiramiz.
+  if (!tr.sourceTicket && (tr.sourceTicket = traderTicketFromComment(pos.comment))) void saveSourceTicket(tr)
   const wasProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
@@ -2246,6 +2277,27 @@ const server = http.createServer(async (req, res) => {
         profit: Number(row.last_profit) || 0,
       }))
       return send(res, 200, { ok: true, trades })
+    }
+
+    if (url.pathname === '/api/trade-chat/counts' && req.method === 'GET') {
+      if (!userId) return send(res, 401, { ok: false, error: 'Session kerak' })
+      return send(res, 200, { ok: true, counts: await countMessages(chatDb, userId) })
+    }
+    const chatMatch = url.pathname.match(/^\/api\/trade-chat\/([A-Za-z0-9-]+)\/(\d+)(?:\/([A-Za-z0-9-]+))?$/)
+    if (chatMatch) {
+      if (!userId) return send(res, 401, { ok: false, error: 'Session kerak' })
+      const thread = await resolveThread(chatDb, userId, chatMatch[1], Number(chatMatch[2]))
+      if (!thread) return send(res, 404, { ok: false, error: 'Bu bitim uchun chat yo‘q' })
+      if (req.method === 'GET' && !chatMatch[3]) return send(res, 200, { ok: true, messages: await listMessages(chatDb, userId, thread) })
+      if (req.method === 'POST' && !chatMatch[3]) {
+        const body = await readJson(req)
+        const result = await addMessage(chatDb, userId, thread, body.text)
+        return result.ok ? send(res, 201, { ok: true }) : send(res, result.code, { ok: false, error: result.error })
+      }
+      if (req.method === 'DELETE' && chatMatch[3]) {
+        const removed = await deleteMessage(chatDb, userId, thread, chatMatch[3])
+        return removed ? send(res, 200, { ok: true }) : send(res, 403, { ok: false, error: 'O‘chirib bo‘lmaydi' })
+      }
     }
 
     // Telefon/bot buyruqlari: SAVE (ochiq bitimlarni yopish), XAVFSIZ (faqat treyder: SLni foydaga).

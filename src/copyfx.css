@@ -547,3 +547,18 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .dna-quiz legend { font-size: 12px; margin-bottom: 5px; }
 .dna-quiz fieldset button { padding: 8px 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
 .dna-quiz fieldset button.active { border-color: var(--accent); color: var(--text); }
+
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.chat-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.chat-msg { align-self: flex-start; max-width: 85%; padding: 8px 10px; border-radius: 12px 12px 12px 4px; background: var(--surface-2); }
+.chat-msg.mine { align-self: flex-end; border-radius: 12px 12px 4px 12px; border: 1px solid var(--accent); }
+.chat-msg small { display: flex; gap: 6px; align-items: center; font-size: 10px; color: var(--muted); }
+.chat-msg em { font-style: normal; font-weight: 700; color: var(--accent); }
+.chat-msg p { margin: 3px 0 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 10px; padding: 3px 0 0; cursor: pointer; }
+.chat-empty { margin: 0; font-size: 12px; color: var(--muted); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
+.chat-private { margin: 0; font-size: 12px; color: var(--muted); }
+.chat-private button { border: 0; background: none; color: var(--down); font: inherit; cursor: pointer; }
+.tcard-chats { font-size: 11px; color: var(--muted); }

@@ -2,7 +2,7 @@
 // (same-origin) ketadi — Mini App backend ichidan tarqatilganda shu rejim ishlaydi.
 // initDataUnsafe ishonchsiz; server initData ni HMAC bilan tekshiradi.
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+export const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
 let currentSession = ''
 export function getBackendSession(): string { return currentSession }

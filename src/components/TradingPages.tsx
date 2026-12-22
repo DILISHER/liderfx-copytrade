@@ -5,6 +5,7 @@ import { InfoTip } from './InfoTip'
 import { Sparkline } from './Sparkline'
 import { TradeCard, type TradeView } from './TradeCard'
 import { noteKey, useTradeNotes } from '../utils/tradeNotes'
+import { useChatCounts } from '../utils/tradeChat'
 
 function fmtNum(value: number | null | undefined) {
   if (value == null || !Number.isFinite(Number(value))) return '—'
@@ -116,6 +117,7 @@ export function ResultsPage() {
   const { trades, loading, error } = useHistory()
   const accounts = useAccounts()
   const { notes, save } = useTradeNotes()
+  const chats = useChatCounts()
   const [tab, setTab] = useState<'open' | 'closed'>('closed')
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all')
   const [query, setQuery] = useState('')
@@ -179,7 +181,7 @@ export function ResultsPage() {
         </div>
       ) : (
         <>
-          {list.slice(0, limit).map((r) => <TradeCard key={r.view.key} t={r.view} note={notes[r.view.key]} onSave={save} />)}
+          {list.slice(0, limit).map((r) => <TradeCard key={r.view.key} t={r.view} note={notes[r.view.key]} chats={chats[r.view.key]} onSave={save} />)}
           {list.length > limit && <button type="button" className="btn-outline block" onClick={() => setLimit((v) => v + 30)}>Yana ko‘rsatish ({list.length - limit})</button>}
         </>
       )}
@@ -192,6 +194,7 @@ export function JournalPage() {
   const { trades, loading, error } = useHistory()
   const accounts = useAccounts()
   const { notes, save } = useTradeNotes()
+  const chats = useChatCounts()
   const [onlyNoted, setOnlyNoted] = useState(false)
   const [days, setDays] = useState(7)
 
@@ -203,7 +206,7 @@ export function JournalPage() {
     const map = new Map<string, { pnl: number; items: Rec[] }>()
     for (const r of closed) {
       if (!r.time) continue
-      if (onlyNoted && !notes[r.view.key]) continue
+      if (onlyNoted && !notes[r.view.key] && !chats[r.view.key]) continue
       const k = dayKey(r.time)
       const cur = map.get(k) || { pnl: 0, items: [] }
       cur.pnl += r.pnl
@@ -211,15 +214,15 @@ export function JournalPage() {
       map.set(k, cur)
     }
     return [...map.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))
-  }, [closed, notes, onlyNoted])
-  const openShown = onlyNoted ? opened.filter((r) => notes[r.view.key]) : opened
+  }, [closed, notes, chats, onlyNoted])
+  const openShown = onlyNoted ? opened.filter((r) => notes[r.view.key] || chats[r.view.key]) : opened
 
   if (loading) return <PageLoading />
   return (
     <div className="screen">
       <section className="panel">
         <h3 className="cfx-h">Savdo jurnali<InfoTip term="journal" /></h3>
-        <p className="cfx-sub">Har bir bitimni bosib, o‘z izohingizni yozing. Treyder hisobi ham, follower hisobi ham alohida izoh oladi.</p>
+        <p className="cfx-sub">Bitimni bosing: treyder va uning followerlari shu bitim bo‘yicha yozishadi.</p>
         <div className="pf-stats">
           <div><small>Ochiq</small><b>{opened.length}</b></div>
           <div><small>Yopilgan</small><b>{closed.length}</b></div>
@@ -237,7 +240,7 @@ export function JournalPage() {
       {openShown.length > 0 && (
         <>
           <div className="section-head"><h3>Hozir ochiq ({openShown.length})</h3></div>
-          {openShown.map((r) => <TradeCard key={r.view.key} t={r.view} note={notes[r.view.key]} onSave={save} />)}
+          {openShown.map((r) => <TradeCard key={r.view.key} t={r.view} note={notes[r.view.key]} chats={chats[r.view.key]} onSave={save} />)}
         </>
       )}
 
@@ -252,7 +255,7 @@ export function JournalPage() {
             <h3>{dayLabel(day)}</h3>
             <span className={`pill ${g.pnl >= 0 ? 'up' : 'down'}`}>{signedUsd(g.pnl)} · {g.items.length} bitim</span>
           </div>
-          {g.items.map((r) => <TradeCard key={r.view.key} t={r.view} note={notes[r.view.key]} onSave={save} />)}
+          {g.items.map((r) => <TradeCard key={r.view.key} t={r.view} note={notes[r.view.key]} chats={chats[r.view.key]} onSave={save} />)}
         </section>
       ))}
       {groups.length > days && <button type="button" className="btn-outline block" onClick={() => setDays((v) => v + 7)}>Oldingi kunlar ({groups.length - days})</button>}
