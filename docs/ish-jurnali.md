@@ -5,6 +5,15 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Frontend Render'ga joylandi (Netlify krediti tugagan)
+
+- Netlify jamoasi "operational credits" rejimida: production deploy to'xtatilgan. Shu sabab frontend Render'ga (hisob: sherxan) joylandi.
+- Yangi statik sayt `liderfx-copytrade` (Render, bepul), manzil: https://liderfx-copytrade.onrender.com. Branch `copyfx-dizayn-2` (commit `fdc2e20`), `npm install && npm run build`, publish `dist`, autoDeploy o'chiq. Env: `VITE_API_BASE` = backend manzili.
+- Backend `liderfx-copytrade-backend` Render'da allaqachon bor (`main` branchdan, eski kod).
+- Qilinmadi: backend `CORS_ORIGIN` ga yangi manzil qo'shish; BotFather'da Mini App manzilini almashtirish; `main`ga merge.
+
+---
+
 ## 2026-12-21 — Portfel/Jurnal/Statistika dizayni, token olib tashlandi (`copyfx-dizayn-2`)
 
 - Portfel: hisob kartasi (balans/equity/P&L, rol tugmasi, ochiq pozitsiyalar, SAVE tasdig'i, pauza switch, yig'iladigan "Nusxa hajmi va risk").
