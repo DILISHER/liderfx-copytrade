@@ -432,3 +432,9 @@ body { font-variant-numeric: tabular-nums; }
 .sym-bar i.l { background: var(--down); }
 .big-num.up { color: var(--up); }
 .big-num.down { color: var(--down); }
+
+/* Risk menejment paneli */
+.rg { margin-top: 8px; }
+.rg-list { margin: 0 0 10px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
+.rg .cfx-grid { margin-top: 8px; }
+.rg .seg { margin-bottom: 8px; }

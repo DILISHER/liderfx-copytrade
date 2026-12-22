@@ -3,7 +3,6 @@ import { getBackendSession, getMt5History, listMt5Accounts, listPublicTraders, n
 import { money } from '../utils/format'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
-import { useCountUp } from '../hooks/useCountUp'
 import { Sparkline } from './Sparkline'
 import { TraderRow } from './TraderCard'
 import { LiveChart } from './LiveChart'
@@ -126,10 +125,8 @@ export function Dashboard({
     })
   }, [accounts, directory, history])
 
-  const equityPct = totals.balance && totals.balance - closed.net > 0 ? (closed.net / (totals.balance - closed.net)) * 100 : null
   const topTraders = useMemo(() => [...traders].sort((a, b) => b.roi30d - a.roi30d).slice(0, 3), [traders])
   const loading = status === 'loading'
-  const equityShown = useCountUp(totals.equity)
 
   return (
     <div className="screen">
@@ -147,25 +144,6 @@ export function Dashboard({
           <Icon name="arrow" size={16} />
         </button>
       </section>
-
-      <div className="home-equity">
-        <div className="label-sm">Umumiy kapital<InfoTip term="equity" /></div>
-        <div className="big-num">{loading ? '…' : usd(equityShown)}</div>
-        {closed.count > 0 && (
-          <span className={`pill ${closed.net >= 0 ? 'up' : 'down'}`}>
-            {signedUsd(closed.net)}{equityPct != null ? ` · ${equityPct >= 0 ? '+' : ''}${equityPct.toFixed(1)}%` : ''}
-            <span className="label-sm" style={{ fontWeight: 500 }}>&nbsp;{closed.count} bitim</span>
-          </span>
-        )}
-        {closed.curve.length > 2 && (
-          <div style={{ marginTop: 10 }}>
-            <Sparkline values={closed.curve} positive={closed.net >= 0} id="home-equity" height={96} />
-          </div>
-        )}
-        {!loading && totals.equity == null && status !== 'no-session' && (
-          <p className="label-sm" style={{ marginTop: 6 }}>Hali hisob yo‘q. MT5 hisobni ulang.</p>
-        )}
-      </div>
 
       {error && <p className="mt5-error">{error}</p>}
 

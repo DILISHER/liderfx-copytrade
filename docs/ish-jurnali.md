@@ -5,6 +5,15 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Asosiydan umumiy kapital olindi, Risk menejment paneli (preview, deploy qilinmagan)
+
+- Bot `/start` tugmasi: backend env `APP_PUBLIC_URL` = https://liderfx-copytrade.onrender.com (deploy `live`).
+- Asosiy: "Umumiy kapital" bloki olib tashlandi (`Dashboard.tsx`, `useCountUp` o'chirildi). Portfelda qoladi.
+- Portfel, follower hisobida "Nusxa hajmi va risk" tagida yangi `RiskGuide.tsx`: 3 yondashuv + lot kalkulyatori (kurs qo'lda kiritiladi).
+- Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
+
+---
+
 ## 2026-12-22 — Frontend Render'ga joylandi (Netlify krediti tugagan)
 
 - Netlify jamoasi "operational credits" rejimida: production deploy to'xtatilgan. Shu sabab frontend Render'ga (hisob: sherxan) joylandi.
