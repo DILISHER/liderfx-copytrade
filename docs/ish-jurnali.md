@@ -94,9 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Keyingi: branchni main bilan birlashtirish (foydalanuvchi tasdig'i bilan), Portfel/Profil/Hamyonga izohlar qo'shish.
 
 ---
-
-## 2026-12-21 — Token tejash chegarasi
-
-- `CLAUDE.md`: sessiya boshida jurnalning faqat tepasi (2–3 yozuv) o'qiladi; 100 qatordan oshsa eski yozuvlar `docs/ish-jurnali-arxiv.md` ga ko'chiriladi.
-
----

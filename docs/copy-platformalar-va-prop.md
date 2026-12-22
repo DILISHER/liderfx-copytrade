@@ -39,7 +39,7 @@ Funded hisob odatda simulyatsiya: firma sizga foydaning ulushini to'laydi.
 | FundedNext (CFD) | tarifga qarab 5 ish kuni yoki 21 kun | 80–95% | bank, kripto, Rise |
 | The5ers | 14 kun, eng kam $150 | 50–100% | bank, kripto, Rise |
 
-**O'zbekiston:** bir nechta sharhga ko'ra **FTMO O'zbekiston rezidentlarini qabul qilmaydi**. FundedNext CFD bo'yicha manbalar bir-biriga zid. FundingPips faqat Eron, Vetnam va BAA ni nomlaydi (boshqa davlat kafolatlangani emas). The5ers tekshirilmadi.
+**O'zbekiston:** bir nechta sharhga ko'ra **FTMO O'zbekiston rezidentlarini qabul qilmaydi**. FundedNext CFD uchun ko'p manbalar cheklov yo'q deydi, lekin bittasi zid. FundingPips faqat Eron, Vetnam va BAA ni nomlaydi (boshqa davlat kafolatlangani emas). The5ers tekshirilmadi.
 
 ## 4. Eng muhim xulosa: prop hisobda birovdan nusxalash mumkin emas
 - FTMO: faqat o'z hisoblaringiz orasida.
