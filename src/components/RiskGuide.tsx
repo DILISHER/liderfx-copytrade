@@ -93,7 +93,7 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
               <tbody>
                 {results.map(({ p, r }) => (
                   <tr key={p.id} className={p.id === planId ? 'active' : ''} onClick={() => setPlanId(p.id)}>
-                    <td>{p.name}</td>
+                    <td>{p.name}<small>riski ${fmt(p.riskUsd ?? (startValue * p.riskPct!) / 100)} ({fmt(p.riskUsd ? (p.riskUsd / startValue) * 100 : p.riskPct!)}%)</small></td>
                     <td>${fmt(r.bal)}</td>
                     <td className={r.net >= 0 ? 'up' : 'down'}>{signed(r.net)}</td>
                     <td>{fmt(r.dd)}%</td>
@@ -101,6 +101,9 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
                 ))}
               </tbody>
             </table>
+            <p className="cfx-hint">
+              Usullarni “riski” bo‘yicha solishtiring: kim ko‘proq pul tikkan bo‘lsa, yutganda ko‘proq oladi, yutqazganda ko‘proq yo‘qotadi. 2$ / 10$ da summa o‘zgarmaydi, shuning uchun ${fmt(startValue)} balansda bu {fmt((2 / startValue) * 100)}% risk; $100 balansda 2% bo‘ladi.
+            </p>
             <details className="rg-steps">
               <summary>{plan.name}: bitimma-bitim ko‘rish</summary>
               <table className="rg-table">

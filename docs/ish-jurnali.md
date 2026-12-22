@@ -13,6 +13,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Qo'shildi: $2 SL / $10 TP usuli (0.01 lot) va juftliklar pip qiymati jadvali.
 - Qayta ishlandi: 4 usul kartalari, 10 bitimlik sinov, narx bo'yicha kalkulyator (`PriceCalc.tsx`), nusxa rejimlari tushuntirishi va maslahatlar (`CopyHelp.tsx`). Pip jadvali olib tashlandi.
 - Tuzatildi: qo'llanma va risk panellari hisob kartasidan Portfelga ko'chirildi (hisob o'chsa ham qoladi).
+- Sinov jadvalida har usulning bitim riski ($ va %) ko'rsatiladi; 2$/10$ kam chiqishi xato emas (1000$ da 0.2% risk).
 - Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
 
 ---

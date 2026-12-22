@@ -468,3 +468,4 @@ body { font-variant-numeric: tabular-nums; }
 .rg-table tr.active td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .rg-table .up { color: var(--up); }
 .rg-table .down { color: var(--down); }
+.rg-table td small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
