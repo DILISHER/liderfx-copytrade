@@ -1,27 +1,23 @@
 import { useState } from 'react'
 import { PriceCalc } from './PriceCalc'
 
-// "Risk menejment" paneli: 4 usul kartasi, 10 bitimlik sinov va narx bo'yicha kalkulyator.
+// "Risk menejment" paneli: 1:1 … 1:10 nisbatlar, 10 bitimlik sinov va narx bo'yicha kalkulyator.
 
-type Plan = { id: string; name: string; tag: string; rr: number; riskPct?: number; riskUsd?: number; day: string; text: string; tone: string }
+const RATIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
-const PLANS: Plan[] = [
-  { id: 'safe', name: 'Ehtiyotkor', tag: '0.5%', riskPct: 0.5, rr: 2, day: '2%', tone: 'green', text: 'Balans sekin o‘sadi, pasayish ham kichik. Yangi boshlaganlar uchun.' },
-  { id: 'mid', name: 'Muvozanatli', tag: '1%', riskPct: 1, rr: 2, day: '3%', tone: 'blue', text: 'O‘sish va xavf o‘rtasidagi o‘rta yo‘l.' },
-  { id: 'fast', name: 'Faol', tag: '2%', riskPct: 2, rr: 3, day: '6%', tone: 'orange', text: 'Foyda tezroq bo‘lishi mumkin, yo‘qotish ham tez yig‘iladi. Tajribalilar uchun.' },
-  { id: 'fix', name: '2 / 10', tag: '1%', riskPct: 1, rr: 5, day: '3%', tone: 'violet', text: 'Stop yaqin, TP 5 barobar uzoq. Masalan oltinda entry 3000, stop 2998, TP 3010. 6 tadan 1 tasi (≈17%) foydali bo‘lsa zararsiz; spred bilan ko‘proq kerak.' },
-]
+// Zararsiz bo‘lish uchun kerakli foydali bitimlar ulushi (spredsiz).
+const breakeven = (rr: number) => 100 / (1 + rr)
 
 const fmt = (v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 2 })
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${fmt(Math.abs(v))}`
 
-function simulate(plan: Plan, start: number, wins: boolean[]) {
+function simulate(riskPct: number, rr: number, start: number, wins: boolean[]) {
   let bal = start
   let peak = start
   let dd = 0
   const steps = wins.map((win) => {
-    const risk = plan.riskUsd ?? (bal * plan.riskPct!) / 100
-    const pnl = win ? risk * plan.rr : -Math.min(risk, bal)
+    const risk = (bal * riskPct) / 100
+    const pnl = win ? risk * rr : -risk
     bal += pnl
     peak = Math.max(peak, bal)
     if (peak > 0) dd = Math.max(dd, ((peak - bal) / peak) * 100)
@@ -31,15 +27,17 @@ function simulate(plan: Plan, start: number, wins: boolean[]) {
 }
 
 export function RiskGuide({ balance, cent }: { balance: number | null; cent: boolean }) {
-  const [planId, setPlanId] = useState('mid')
+  const [rr, setRr] = useState(2)
+  const [risk, setRisk] = useState('1')
   const [start, setStart] = useState('1000')
   const [wins, setWins] = useState<boolean[]>([true, false, false, true, false, false, true, false, true, false])
 
-  const plan = PLANS.find((p) => p.id === planId)!
+  const riskValue = Number(risk.replace(',', '.'))
+  const riskPct = riskValue > 0 && riskValue <= 100 ? riskValue : 0
   const startValue = Number(start.replace(',', '.'))
-  const ok = startValue > 0
-  const results = PLANS.map((p) => ({ p, r: simulate(p, ok ? startValue : 0, wins) }))
-  const current = results.find((x) => x.p.id === planId)!.r
+  const ok = startValue > 0 && riskPct > 0
+  const results = RATIOS.map((n) => ({ n, r: simulate(riskPct, n, ok ? startValue : 0, wins) }))
+  const current = results.find((x) => x.n === rr)!.r
   const winCount = wins.filter(Boolean).length
   const setCount = (n: number) => setWins(Array.from({ length: 10 }, (_, i) => Math.floor(((i + 1) * n) / 10) > Math.floor((i * n) / 10)))
 
@@ -47,25 +45,18 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
     <details className="cs2-details rg">
       <summary>
         <span>Risk menejment</span>
-        <small>4 usul, 10 bitimlik sinov va narx kalkulyatori</small>
+        <small>1:1 dan 1:10 gacha, 10 bitimlik sinov va narx kalkulyatori</small>
       </summary>
       <div className="cs2-body">
-        <div className="rg-plans">
-          {PLANS.map((p) => (
-            <button key={p.id} type="button" className={`rg-plan ${p.tone}${p.id === planId ? ' active' : ''}`} onClick={() => setPlanId(p.id)}>
-              <span>{p.name}</span>
-              <b>{p.tag}</b>
-              <small>risk : foyda 1 : {p.rr}</small>
-            </button>
+        <div className="cfx-label">Risk : foyda nisbati</div>
+        <div className="rg-ratios">
+          {RATIOS.map((n) => (
+            <button key={n} type="button" className={n === rr ? 'active' : ''} onClick={() => setRr(n)}>1:{n}</button>
           ))}
         </div>
-        <div className={`rg-about ${plan.tone}`}>
-          <p>{plan.text}</p>
-          <div>
-            <span>Bitim riski <b>{plan.tag}</b></span>
-            <span>Foyda maqsadi <b>{plan.riskUsd ? `$${plan.riskUsd * plan.rr}` : `${plan.riskPct! * plan.rr}%`}</b></span>
-            <span>Kunlik limit <b>{plan.day}</b></span>
-          </div>
+        <label className="cfx-field"><span>Har bitimdagi risk, % (balansdan)</span><input inputMode="decimal" value={risk} onChange={(e) => setRisk(e.target.value)} /></label>
+        <div className="rg-about">
+          <p>1 : {rr} — {fmt(riskPct)}% xavfga qo‘yib, {fmt(riskPct * rr)}% foyda maqsad qilinadi. Zararsiz bo‘lish uchun kamida <b>{fmt(breakeven(rr))}%</b> bitim foydali bo‘lishi kerak (spred bilan ko‘proq). TP qancha uzoq bo‘lsa, unga narx shuncha kam yetadi.</p>
         </div>
 
         <div className="rg-title">10 bitimlik sinov</div>
@@ -89,23 +80,21 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
         {ok ? (
           <>
             <table className="rg-table">
-              <thead><tr><th>Usul</th><th>Yakuniy</th><th>Natija</th><th>Eng katta pasayish</th></tr></thead>
+              <thead><tr><th>Nisbat</th><th>Kerakli g‘alaba</th><th>Yakuniy</th><th>Natija</th></tr></thead>
               <tbody>
-                {results.map(({ p, r }) => (
-                  <tr key={p.id} className={p.id === planId ? 'active' : ''} onClick={() => setPlanId(p.id)}>
-                    <td>{p.name}<small>riski ${fmt(p.riskUsd ?? (startValue * p.riskPct!) / 100)} ({fmt(p.riskUsd ? (p.riskUsd / startValue) * 100 : p.riskPct!)}%)</small></td>
+                {results.map(({ n, r }) => (
+                  <tr key={n} className={n === rr ? 'active' : ''} onClick={() => setRr(n)}>
+                    <td>1 : {n}</td>
+                    <td>{fmt(breakeven(n))}%</td>
                     <td>${fmt(r.bal)}</td>
                     <td className={r.net >= 0 ? 'up' : 'down'}>{signed(r.net)}</td>
-                    <td>{fmt(r.dd)}%</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="cfx-hint">
-              Usullarni “riski” bo‘yicha solishtiring: ko‘proq tikilgan usul yutganda ko‘proq oladi, yutqazganda ko‘proq yo‘qotadi.
-            </p>
+            <p className="cfx-hint">Tanlangan 1 : {rr} da eng katta pasayish {fmt(current.dd)}%.</p>
             <details className="rg-steps">
-              <summary>{plan.name}: bitimma-bitim ko‘rish</summary>
+              <summary>1 : {rr} bitimma-bitim ko‘rish</summary>
               <table className="rg-table">
                 <tbody>
                   {current.steps.map((s, i) => (
@@ -115,12 +104,12 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
               </table>
             </details>
             <p className="cfx-hint">
-              Bu faraziy sinov, prognoz emas. Unda hamma usulga bir xil natija berilgan, aslida TP qancha uzoq bo‘lsa, unga shuncha kam yetiladi. Spred va komissiya hisobga olinmagan.
+              Bu faraziy sinov, prognoz emas. Unda hamma nisbatga bir xil natija berilgan, aslida TP qancha uzoq bo‘lsa, unga shuncha kam yetiladi. Spred va komissiya hisobga olinmagan.
             </p>
           </>
-        ) : <p className="cfx-hint">Balansni kiriting.</p>}
+        ) : <p className="cfx-hint">Balans va riskni kiriting.</p>}
 
-        <PriceCalc balance={balance} cent={cent} riskPct={plan.riskPct} riskUsd={plan.riskUsd} planName={plan.name} />
+        <PriceCalc balance={balance} cent={cent} riskPct={riskPct} />
       </div>
     </details>
   )
