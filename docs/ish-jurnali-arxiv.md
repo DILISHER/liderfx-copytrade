@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Asosiydan MT5 qatori olindi, basket/squad yashirildi (push qilinmagan)
+- `Dashboard.tsx`: MT5 qatori yo'q; broker ulash Profil orqali.
+- Basket/squad: `src/features.ts` da `BASKET_SQUAD=false`, kod saqlangan. Qonun-qoidaga moslab keyin yoqiladi.
+- Build o'tdi; Asosiy va Treyderlar skrinshotda tekshirildi.
+
 ## 2026-12-22 — pauza qoidasi, platforma/prop tadqiqoti (push qilinmagan)
 - Pauzada treyder yopsa follower nusxasi ham yopiladi (37/37, 48/48). Kichik lot o'zgarishsiz.
 - `docs/copy-platformalar-va-prop.md`: squad qo'shimchalari, prop qoidalari, O'zbekiston.

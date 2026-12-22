@@ -114,10 +114,10 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
       </section>
 
       <section className="set-group">
-        {row('plus', 'Broker ulash', onLinkAccount)}
+        {row('wallet', 'Broker hisobi', onLinkAccount)}
+        {row('wallet', 'To‘lov usullari', () => onNavigate('payments'))}
         {row('check', 'Ro‘yxatdan o‘tish', () => onNavigate('register'))}
         {isTrader && row('chart', 'Mening treyder sahifam', () => onNavigate('mypage'))}
-        {isTrader && row('trophy', 'Prop natijalarini tasdiqlash', () => onNavigate('proofs'))}
         {row('users', 'Kuzatilayotgan treyderlar', () => onNavigate('following'))}
         {row('copy', 'Referal havola', () => {
           void navigator.clipboard.writeText(`https://t.me/LiderFX_bot?startapp=ref_${(user as { id?: number } | null | undefined)?.id ?? 'demo'}`)

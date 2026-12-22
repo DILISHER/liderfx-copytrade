@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getBackendSession, listPropProofs, sendPropProof, waitForBackendSession, type PropProof } from '../backend'
 import { Icon } from './Icons'
-import { TraderTip } from './TraderTip'
 
 const STATUS = { pending: 'Tekshirilmoqda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }
 
@@ -63,10 +62,9 @@ export function PropProofs() {
   )
 
   return (
-    <div className="screen">
+    <>
       <section className="panel prop-form">
         <h3 className="st-title"><Icon name="trophy" size={16} /> Prop natijasini tasdiqlash</h3>
-        <TraderTip />
         <label className="cfx-field"><span>Prop kompaniya</span><input value={firm} onChange={(e) => setFirm(e.target.value)} placeholder="FTMO" /></label>
         <div className="segmented">
           {([['phase1', '1-bosqich'], ['phase2', '2-bosqich'], ['funded', 'Funded']] as const).map(([id, label]) => (
@@ -96,6 +94,6 @@ export function PropProofs() {
           ))}
         </section>
       )}
-    </div>
+    </>
   )
 }

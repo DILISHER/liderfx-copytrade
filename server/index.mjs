@@ -2377,8 +2377,6 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/prop-proofs' && req.method === 'POST') {
       if (!ADMIN_TELEGRAM_ID) return send(res, 503, { ok: false, error: 'Tekshiruvchi hali sozlanmagan' })
-      const isTrader = (await dbQuery("SELECT 1 AS x FROM mt5_accounts WHERE user_id = ? AND role = 'trader' LIMIT 1", [userId])).length
-      if (!isTrader) return send(res, 403, { ok: false, error: 'Avval treyder hisobini ulang' })
       const pending = await dbQuery("SELECT COUNT(*) AS n FROM prop_proofs WHERE user_id = ? AND status = 'pending'", [userId])
       if (Number(pending[0].n) >= 5) return send(res, 429, { ok: false, error: 'Tekshirilayotgan arizalar ko‘p. Javobni kuting.' })
       const checked = validateProof(await readJson(req, 15_000_000))

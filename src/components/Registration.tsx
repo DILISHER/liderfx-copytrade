@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
 import { TraderTip } from './TraderTip'
+import { PropProofs } from './PropProofs'
 import { backendGetState, backendPutState, getBackendSession, waitForBackendSession } from '../backend'
 import type { TraderRole } from '../types'
 
@@ -168,6 +169,8 @@ export function Registration() {
           {optional('YouTube', ext.youtube, (v) => setExt({ youtube: v }), '@youtube')}
         </section>
       )}
+
+      {form.role === 'trader' && <PropProofs />}
 
       <section className="panel">
         <button type="button" className={`btn-primary block st-save ${saved ? 'saved' : ''}`} disabled={status === 'saving'} onClick={save}>
