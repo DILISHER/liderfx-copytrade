@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getBackendSession, getTraderProfile, listPublicTraders, waitForBackendSession, type PublicTrader, type TraderProfile } from '../backend'
 import { Icon } from './Icons'
+import { Subscribe } from './Subscribe'
 import { openSocial, SOCIAL_NETWORKS } from './TraderSocials'
 
 const STYLE = { scalper: 'Skalper', day: 'Day treyder', swing: 'Swing treyder' }
@@ -31,7 +32,7 @@ export function RealTraders({ mine = false }: { mine?: boolean }) {
     return () => { cancelled = true }
   }, [mine])
 
-  if (profile) return <TraderPage p={profile} onBack={() => setProfile(null)} />
+  if (profile) return <TraderPage p={profile} onBack={() => setProfile(null)} onChanged={() => open(profile.id)} />
   if (mine && list?.length === 0) return <section className="panel"><p className="st-text">Treyder hisobi ulanmagan. Profil → Broker ulash → Treyder.</p></section>
   if (!list?.length) return null
   return (
@@ -46,7 +47,7 @@ export function RealTraders({ mine = false }: { mine?: boolean }) {
   )
 }
 
-function TraderPage({ p, onBack }: { p: TraderProfile; onBack: () => void }) {
+function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack: () => void; onChanged: () => void }) {
   const s = p.stats
   const socials = (['telegram', 'instagram', 'youtube'] as const).filter((n) => p.socials[n])
   const cell = (label: string, value: string) => <div className="stat-cell" key={label}><small>{label}</small><strong>{value}</strong></div>
@@ -65,6 +66,8 @@ function TraderPage({ p, onBack }: { p: TraderProfile; onBack: () => void }) {
           </div>
         )}
       </div>
+
+      <Subscribe key={p.id} p={p} onChanged={onChanged} />
 
       {!s ? <div className="panel"><p className="st-text">Broker tarixi hali tahlil qilinmagan.</p></div> : (
         <>
@@ -98,7 +101,6 @@ function TraderPage({ p, onBack }: { p: TraderProfile; onBack: () => void }) {
           ))}
         </div>
       )}
-      <p className="cfx-hint">Bu treyderni nusxalash: Portfel → hisobingiz → treyderni tanlang.</p>
     </section>
   )
 }

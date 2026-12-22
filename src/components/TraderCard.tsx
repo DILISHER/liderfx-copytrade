@@ -42,7 +42,7 @@ export function TraderCard({ trader: t, copied, onOpen }: Props) {
             {t.name}
             {t.verified && <span className="verified"><Icon name="check" size={11} /></span>}
           </div>
-          <div className="tc-handle">{t.traderLevel ?? t.handle} · {compact(t.followers)} obunachi</div>
+          <div className="tc-handle">{t.traderLevel ? `${t.traderLevel} · ` : ''}{compact(t.followers)} obunachi</div>
         </div>
         <div className="cfx-roi">
           <strong className={positive ? 'up' : 'down'}>{pct(t.roi30d)}</strong>
@@ -60,7 +60,7 @@ export function TraderCard({ trader: t, copied, onOpen }: Props) {
       </div>
 
       <button type="button" className={copied ? 'btn-outline block' : 'btn-primary block'} onClick={() => onOpen(t)}>
-        {copied ? 'Nusxalanmoqda · boshqarish' : 'Nusxalash'}
+        {copied ? 'Nusxalanmoqda · boshqarish' : 'Profilni ochish'}
       </button>
     </div>
   )
@@ -74,7 +74,7 @@ export function TraderRow({ trader: t, onOpen }: { trader: Trader; onOpen: (t: T
       <Avatar t={t} size={38} />
       <div className="tc-id">
         <div className="tc-name">{t.name}</div>
-        <div className="tc-handle">{t.specialties[0] ?? t.handle}</div>
+        <div className="tc-handle">{t.specialties[0] ?? ''}</div>
       </div>
       <div className="cfx-row-spark"><Sparkline values={t.equity} positive={positive} id={`row-${t.id}`} height={28} fill={false} /></div>
       <strong className={positive ? 'up' : 'down'} style={{ minWidth: 52, textAlign: 'right' }}>{pct(t.roi30d)}</strong>

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
 import { DnaMatch } from './DnaMatch'
-import { TraderSocials } from './TraderSocials'
 import { MarketDataPanel } from './MarketDataPanel'
 import { InfoTip, type Term } from './InfoTip'
 import { compact, money, pct } from '../utils/format'
@@ -19,7 +18,7 @@ interface Props {
   onStop: (copy: Copy) => void
 }
 
-export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
+export function TraderDetail({ trader, copy, onBack, onStop }: Props) {
   const exchange = EXCHANGES.find((e) => e.id === trader.exchange)!
   const tr = useT()
   const positive = trader.roi30d >= 0
@@ -46,7 +45,7 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
             {trader.name}
             {trader.verified && <span className="verified"><Icon name="check" size={11} /></span>}
           </div>
-          <div className="tc-handle">{trader.handle}</div>
+          <div className="tc-handle"><Icon name="lock" size={11} /> username yopiq</div>
           <div className="tc-sub">{trader.specialties[0] ? `${trader.specialties[0]} · ` : ''}{trader.copiers.toLocaleString('en-US')} nusxalovchi</div>
         </div>
         <span className="exchange-pill" style={{ color: exchange.color, borderColor: `${exchange.color}55` }}>
@@ -71,7 +70,7 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
         <div><small>Maks. pasayish<InfoTip term="drawdown" /></small><strong className="down">-{trader.maxDrawdown}%</strong></div>
       </div>
 
-      <TraderSocials socials={trader.socials} />
+      <p className="st-text"><Icon name="lock" size={13} /> Bu namuna profil. Username, ijtimoiy tarmoqlar va nusxalash obunasiz ochilmaydi; obuna ulangan treyderlar sahifasida.</p>
 
       <div className="seg" role="tablist" aria-label="Bo‘limlar">
         {([['overview', 'Umumiy'], ['dna', 'DNA'], ['trades', 'Bitimlar']] as const).map(([id, label]) => (
@@ -194,8 +193,8 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
             <Icon name="stop" size={17} /> Kopiyalashni to'xtatish
           </button>
         ) : (
-          <button className="btn-primary" onClick={() => onCopy(trader)}>
-            <Icon name="copy" size={17} /> Kopiyalashni boshlash
+          <button className="btn-primary" disabled>
+            <Icon name="lock" size={17} /> Kopiyalashni boshlash
           </button>
         )}
       </div>

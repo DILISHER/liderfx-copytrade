@@ -1219,6 +1219,9 @@ function copyTick() {
       lot,
       blockedTickets,
     })
+    // Obunasi yo'q pullik treyderdan yangi bitim ochilmaydi (ochiq nusxalar boshqarilaveradi).
+    const locked = new Set(copier.account.lockedTraderIds || [])
+    if (locked.size) actions = actions.filter((action) => action.type !== 'open' || !locked.has(ownerOf.get(Number(action.traderTicket))))
     // Pauza: yangi bitim ochilmaydi va o'zgartirilmaydi, lekin treyder yopsa nusxa ham yopiladi.
     if (copier.account.paused) actions = actions.filter((action) => action.type === 'close')
     const closeTickets = []

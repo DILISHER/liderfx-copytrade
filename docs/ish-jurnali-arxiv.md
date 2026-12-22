@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — pauza qoidasi, platforma/prop tadqiqoti (push qilinmagan)
+- Pauzada treyder yopsa follower nusxasi ham yopiladi (37/37, 48/48). Kichik lot o'zgarishsiz.
+- `docs/copy-platformalar-va-prop.md`: squad qo'shimchalari, prop qoidalari, O'zbekiston.
+- Taklif (qaror kutilmoqda): prop hisobni birovdan nusxalashga bloklash; cent contract size noma'lum.
+
 ## 2026-12-22 — menyu, qo'llanma, basket, demo sinov (push qilinmagan)
 - Menyuga Risk menejment va Qo'llanma; Basket ulushi (followWeights: server, agent, CopySettings).
 - Agent xatolari tuzatildi: ikki treyder aylanasi, sekin brokerda dublikat, tayyor bo'lmagan treyder.

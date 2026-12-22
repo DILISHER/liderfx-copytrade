@@ -12,7 +12,7 @@ async function listCopiers(db, traderAccountId, ticket) {
      LEFT JOIN users u ON u.id = a.user_id
      WHERE t.source_ticket = ? AND a.role = 'copier'`, [ticket])
   return rows.filter((r) => follows(r, traderAccountId)).map((r) => ({
-    name: r.first_name || r.username || 'Foydalanuvchi',
+    name: r.first_name || 'Foydalanuvchi',
     open: !r.close_time,
     percent: r.close_time && Number(r.open_balance) > 0 ? ((Number(r.last_profit) || 0) / Number(r.open_balance)) * 100 : null,
   })).sort((a, b) => (b.percent ?? -Infinity) - (a.percent ?? -Infinity))
@@ -36,7 +36,7 @@ export async function listWins(db, limit = 100) {
       || (tp > 0 && exit > 0 && (buy ? exit >= tp * 0.998 : exit <= tp * 1.002))
     return {
       id: `${r.account_id}:${r.ticket}`,
-      trader: r.first_name || r.username || 'Treyder',
+      trader: r.first_name || 'Treyder',
       demo: r.account_type !== 'live',
       symbol: r.symbol || '',
       buy,

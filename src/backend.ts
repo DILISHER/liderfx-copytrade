@@ -78,9 +78,11 @@ export interface TraderProfile {
   id: string; name: string; server: string; tradeMode: 'demo' | 'live' | null; tradingSince: string | null
   socials: { telegram?: string; instagram?: string; youtube?: string }
   score?: number
+  price?: number; locked?: boolean; own?: boolean; paidUntil?: number | null
   stats: TraderStats | null; statsUpdatedAt: string | null
   proofs: { firm: string; phase: string; accountSize: number | null; payout: number | null }[]
 }
+export const setTraderPrice = (id: string, price: number) => call(`/api/traders/${id}/price`, 'PUT', { price })
 export interface PropProof { id: string; firm: string; phase: string; payout: number | null; status: 'pending' | 'approved' | 'rejected' }
 export const getTraderProfile = async (id: string): Promise<TraderProfile> => (await call(`/api/traders/${id}/profile`)).profile
 export const listPropProofs = async (): Promise<PropProof[]> => (await call('/api/prop-proofs')).proofs ?? []

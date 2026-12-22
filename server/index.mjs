@@ -12,6 +12,7 @@ import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, b
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
 import { listWins } from './winsFeed.mjs'
+import { SUB_SCHEMAS, createSubscriptions } from './subscriptions.mjs'
 import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
 import { PROP_SCHEMA, PHASES, validateProof, parseReviewCallback } from './propProof.mjs'
 import { DEVICE_SCHEMA, createDeviceStore, createPinCodes, deviceLabel } from './security.mjs'
@@ -310,6 +311,20 @@ async function dbQuery(sql, params = []) {
   return (await pgPool.query(sql.replace(/\?/g, () => `$${++n}`), params)).rows
 }
 
+for (const schema of SUB_SCHEMAS) {
+  if (pgPool) await pgPool.query(schema)
+  else db.exec(schema)
+}
+if (pgPool) {
+  await pgPool.query('ALTER TABLE trader_prices ENABLE ROW LEVEL SECURITY')
+  await pgPool.query('ALTER TABLE sub_payments ENABLE ROW LEVEL SECURITY')
+}
+const subs = createSubscriptions(dbQuery)
+
+async function traderAccount(accountId) {
+  return (await dbQuery("SELECT id, user_id FROM mt5_accounts WHERE id = ? AND role = 'trader'", [accountId]))[0] ?? null
+}
+
 // Hujjatlarni tasdiqlovchi Telegram foydalanuvchisi.
 const ADMIN_TELEGRAM_ID = Number(process.env.ADMIN_TELEGRAM_ID || 0)
 
@@ -335,7 +350,7 @@ async function reviewProof(query, review) {
 }
 
 // Treyderning ochiq sahifasi: faqat foizlar va tasdiqlangan hujjatlar.
-async function traderProfile(accountId) {
+async function traderProfile(accountId, viewerId) {
   const account = (await dbQuery("SELECT id, user_id, server, account_type, trade_mode FROM mt5_accounts WHERE id = ? AND role = 'trader'", [accountId]))[0]
   if (!account) return null
   const userId = Number(account.user_id)
@@ -345,13 +360,20 @@ async function traderProfile(accountId) {
   const stats = (await dbQuery('SELECT stats, updated_at FROM trader_stats WHERE account_id = ?', [accountId]))[0]
   const proofs = await dbQuery("SELECT firm, phase, account_size, payout FROM prop_proofs WHERE user_id = ? AND status = 'approved' ORDER BY reviewed_at DESC", [userId])
   const registered = reg.role === 'trader'
+  const unlocked = await subs.hasAccess(viewerId, accountId, userId)
+  const own = Number(viewerId) === userId
   return {
     id: account.id,
-    name: [reg.firstName, reg.lastName].filter(Boolean).join(' ') || user?.first_name || user?.username || 'Treyder',
+    name: [reg.firstName, reg.lastName].filter(Boolean).join(' ') || user?.first_name || 'Treyder',
     server: account.server,
     tradeMode: account.trade_mode ?? null,
     tradingSince: registered ? reg.tradingSince || null : null,
-    socials: registered ? reg.externalAccounts ?? {} : {},
+    // Obuna to'lanmaguncha username va havolalar serverdan umuman chiqmaydi.
+    socials: registered && unlocked ? reg.externalAccounts ?? {} : {},
+    price: await subs.price(accountId),
+    locked: !unlocked,
+    own,
+    paidUntil: own ? null : (await subs.paidUntil(viewerId, accountId)) || null,
     stats: stats ? JSON.parse(stats.stats) : null,
     score: ratingScore(stats ? JSON.parse(stats.stats) : null, proofs),
     statsUpdatedAt: stats?.updated_at ?? null,
@@ -2107,6 +2129,11 @@ const server = http.createServer(async (req, res) => {
       const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
       const accounts = await listAccountsForAgent(auth.userId)
+      // Obunasi yo'q pullik treyderlardan yangi bitim ko'chirilmaydi.
+      for (const account of accounts.filter((a) => a.role === 'copier')) {
+        const owner = (await dbQuery('SELECT user_id FROM mt5_accounts WHERE id = ?', [account.id]))[0]
+        account.lockedTraderIds = owner ? await subs.lockedFor(Number(owner.user_id)) : []
+      }
       return send(res, 200, { ok: true, accounts, relay: process.env.MT5_RELAY_URL ?? null })
     }
 
@@ -2331,8 +2358,17 @@ const server = http.createServer(async (req, res) => {
     // Barcha treyderlar ro'yxati (follower kuzatishni tanlashi uchun): parolsiz, login niqoblangan.
     const profileMatch = url.pathname.match(/^\/api\/traders\/([A-Za-z0-9-]+)\/profile$/)
     if (req.method === 'GET' && profileMatch) {
-      const profile = await traderProfile(profileMatch[1])
+      const profile = await traderProfile(profileMatch[1], userId)
       return profile ? send(res, 200, { ok: true, profile }) : send(res, 404, { ok: false, error: 'Treyder topilmadi' })
+    }
+
+    const priceMatch = url.pathname.match(/^\/api\/traders\/([A-Za-z0-9-]+)\/price$/)
+    if (req.method === 'PUT' && priceMatch) {
+      const account = await traderAccount(priceMatch[1])
+      if (!account || Number(account.user_id) !== Number(userId)) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
+      const body = await readJson(req)
+      if (!(await subs.setPrice(account.id, body.price))) return send(res, 400, { ok: false, error: 'Narx 0 dan 10000 gacha butun son bo‘lsin' })
+      return send(res, 200, { ok: true })
     }
 
     if (url.pathname === '/api/prop-proofs' && req.method === 'GET') {
@@ -2384,7 +2420,7 @@ const server = http.createServer(async (req, res) => {
         balance: row.balance == null ? null : Number(row.balance),
         currency: row.currency ?? null,
         status: row.status,
-        ownerName: row.first_name || row.username || null,
+        ownerName: row.first_name || null,
         own: Number(row.user_id) === Number(userId),
       }))
       // Umumiy ro'yxatga faqat "Treyder" sifatida ro'yxatdan o'tganlar chiqadi.
@@ -2394,7 +2430,7 @@ const server = http.createServer(async (req, res) => {
         traders[i].listed = reg?.role === 'trader'
         if (!traders[i].listed) continue
         traders[i].ownerName = [reg.firstName, reg.lastName].filter(Boolean).join(' ') || traders[i].ownerName
-        traders[i].score = (await traderProfile(rows[i].id))?.score ?? 0
+        traders[i].score = (await traderProfile(rows[i].id, userId))?.score ?? 0
       }
       return send(res, 200, { ok: true, traders })
     }
@@ -2588,6 +2624,8 @@ const server = http.createServer(async (req, res) => {
         for (const tid of checkedFollow.value) {
           const trow = await getAccountById(tid)
           if (!trow || trow.role !== 'trader') return send(res, 400, { ok: false, error: 'Treyder hisob topilmadi' })
+          const owner = await traderAccount(tid)
+          if (!(await subs.hasAccess(userId, tid, owner?.user_id))) return send(res, 402, { ok: false, error: 'Avval bu treyderga obuna bo‘ling' })
         }
         const exists = await getAccountSettings(userId, mt5AccountMatch[1])
         if (!exists) return send(res, 404, { ok: false, error: 'Account topilmadi' })
