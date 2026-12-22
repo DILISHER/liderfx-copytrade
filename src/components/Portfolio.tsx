@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { CopyHelp } from './CopyHelp'
 import { CopySettings } from './CopySettings'
+import { RiskGuide } from './RiskGuide'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { LiveChart } from './LiveChart'
@@ -129,6 +131,9 @@ export function Portfolio() {
     return { has, balance, equity, profit, free }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts])
+
+  // Risk paneli hisobga bog‘liq emas: hisob o‘chirilsa ham joyida qoladi.
+  const riskAccount = copierAccounts[0] ?? accounts[0]
 
   return (
     <div className="screen">
@@ -291,6 +296,17 @@ export function Portfolio() {
       )}
       {copierAccounts.length > 0 && !bothLive && (
         <p className="mt5-note">Ikkala hisob ham “Ishlayapti” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.</p>
+      )}
+
+      {!loading && (
+        <>
+          <div className="section-head"><h3>Qo‘llanma va kalkulyator</h3></div>
+          <CopyHelp />
+          <RiskGuide
+            balance={riskAccount?.balance == null ? null : normalizeBalance(riskAccount.balance, riskAccount.currency)}
+            cent={riskAccount ? normalizeBalance(1, riskAccount.currency) < 1 : false}
+          />
+        </>
       )}
 
       <p className="label-sm" style={{ textAlign: 'center', lineHeight: 1.5, marginTop: 16 }}>
