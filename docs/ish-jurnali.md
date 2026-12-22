@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Asosiy: kapital kartasi, grafik, lenta, animatsiyalar (push qilinmagan)
+- `CapitalCard.tsx` (1/7/24/30 kun, 6 oy, 1 yil), `QuoteTicker.tsx`, `useCountUp.ts`; CSS animatsiyalar.
+- Lenta: ochiq pozitsiya narxi MT5 dan; juftliklar `/api/market` (kunlik kurs), oltin joriy.
+- Grafik yopilgan bitimlardan (maks. 500), kiritish/yechish hisobga olinmaydi. Preview'da sanalar namunaviy yoyilgan.
+
 ## 2026-12-22 — ro'yxat serverga, 3 harf, KYC/2FA olindi (push qilinmagan)
 - `server/registration.mjs` + test; `ct_registration_v1` kaliti (`server/index.mjs`). Ishlashi uchun `main` (backend) deploy kerak.
 - Supabase bazasi ishlayapti (4 user). Server rad etsa, ilova "faqat qurilmada saqlandi" deydi.

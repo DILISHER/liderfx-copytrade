@@ -3,6 +3,8 @@ import { getBackendSession, getMt5History, listMt5Accounts, listPublicTraders, n
 import { money } from '../utils/format'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
+import { CapitalCard } from './CapitalCard'
+import { QuoteTicker } from './QuoteTicker'
 import { Sparkline } from './Sparkline'
 import { TraderRow } from './TraderCard'
 import { LiveChart } from './LiveChart'
@@ -51,7 +53,7 @@ export function Dashboard({
       try {
         const [acc, hist] = await Promise.all([
           listMt5Accounts(),
-          getMt5History(undefined, 200).catch(() => [] as Mt5ClosedTrade[]),
+          getMt5History(undefined, 500).catch(() => [] as Mt5ClosedTrade[]),
         ])
         if (cancelled) return
         setAccounts(acc.accounts)
@@ -123,12 +125,30 @@ export function Dashboard({
     })
   }, [accounts, directory, history])
 
+  const closedPoints = useMemo(() => {
+    const byAcc = new Map(accounts.map((a) => [a.id, a.currency]))
+    return history
+      .filter((t) => t.accountId && byAcc.has(t.accountId))
+      .map((t) => {
+        const raw = Number(t.closeTime ?? 0)
+        return { time: raw < 1e12 ? raw * 1000 : raw, profit: normalizeBalance(num(t.profit), byAcc.get(t.accountId!) ?? null) || 0 }
+      })
+  }, [accounts, history])
+
+  const liveQuotes = useMemo(
+    () => totals.positions.map(({ pos }) => ({ symbol: pos.symbol, price: num(pos.price_current) })).filter((q) => q.price > 0),
+    [totals],
+  )
+
   const topTraders = useMemo(() => [...traders].sort((a, b) => b.roi30d - a.roi30d).slice(0, 3), [traders])
   const loading = status === 'loading'
 
   return (
     <div className="screen">
       {error && <p className="mt5-error">{error}</p>}
+
+      <QuoteTicker live={liveQuotes} />
+      <CapitalCard equity={totals.balance == null ? null : totals.equity} balance={totals.balance} trades={closedPoints} loading={loading} />
 
       <div className="stats3">
         <div><small>Ochiq P&amp;L<InfoTip term="openpl" /></small><b className={totals.open >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(totals.open)}</b></div>
