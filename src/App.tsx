@@ -19,6 +19,8 @@ import { DrawerMenu } from './components/DrawerMenu'
 import { Mt5AccountLink } from './components/Mt5AccountLink'
 import { Settings } from './components/Settings'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { RiskPage } from './components/RiskPage'
+import { GuidePage } from './components/GuidePage'
 import { Registration } from './components/Registration'
 import { isLanguageId, LanguageContext, type LanguageId } from './i18n'
 import { backendGetState, backendPutState, loginWithTelegram } from './backend'
@@ -48,6 +50,8 @@ const TITLES: Partial<Record<Tab, string>> = {
   menu: 'Sozlamalar',
   register: 'Ro‘yxatdan o‘tish',
   support: 'Yordam',
+  risk: 'Risk menejment',
+  guide: 'Qo‘llanma',
 }
 
 const DEFAULT_SETTINGS: NotificationSettings = { trades: true, copy: true, risk: true, digest: false }
@@ -399,6 +403,8 @@ export default function App() {
             {tab === 'connect' && <div className="screen"><Mt5AccountLink onDone={() => changeTab('portfolio')} /></div>}
             {tab === 'results' && <ResultsPage />}
             {tab === 'journal' && <JournalPage />}
+            {tab === 'risk' && <RiskPage />}
+            {tab === 'guide' && <GuidePage />}
             {tab === 'analytics' && <AnalyticsPage />}
             {tab === 'calendar' && <CalendarPage />}
             {tab === 'markets' && <MarketPage />}

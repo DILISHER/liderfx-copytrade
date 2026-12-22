@@ -13,7 +13,7 @@ interface Props {
 export function Squads({ squads, traders, joins, onJoin, onLeave }: Props) {
   return (
     <div className="card-list">
-      <div className="info-line"><Icon name="users" size={15} /> Do'stlar bilan birlashib, kichik kapital bilan kopiyalang</div>
+      <div className="info-line"><Icon name="users" size={15} /> Namuna: hali haqiqiy hisobga ulanmagan, pul yig‘ilmaydi</div>
       {squads.map((s) => {
         const trader = traders.find((t) => t.id === s.traderId)!
         const mine = joins.find((j) => j.squadId === s.id)

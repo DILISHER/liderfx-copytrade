@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — menyu, qo'llanma, basket, demo sinov (push qilinmagan)
+- Menyuga Risk menejment va Qo'llanma; Basket ulushi (followWeights: server, agent, CopySettings).
+- Agent xatolari tuzatildi: ikki treyder aylanasi, sekin brokerda dublikat, tayyor bo'lmagan treyder.
+- Demo: `scripts/sim/run.mjs` 37/37; hisobot `docs/demo-sinov.md`, qoidalar `docs/basket-squad.md`. `test:backend` 48/48.
+- Sinalmagan: haqiqiy MT5/broker, Telegram, Postgres. Agent o'zgarishi PCga yetishi uchun yangilash kerak.
+- Kutilmoqda: ruxsat (push/deploy); pauza, kichik balans, cent lot, squad bo'yicha qaror.
+
 ## 2026-12-22 — Asosiydan umumiy kapital olindi, Risk menejment paneli (preview, deploy qilinmagan)
 
 - Bot `/start` tugmasi: backend env `APP_PUBLIC_URL` = https://liderfx-copytrade.onrender.com (deploy `live`).

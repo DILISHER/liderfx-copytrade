@@ -62,6 +62,51 @@ export function translateStop(traderLevel, traderOpen, followerOpen) {
   return Number((fo + (level - to) * ratio).toFixed(8))
 }
 
+// planFollower: bitta follower uchun BARCHA kuzatilayotgan treyderlar bo'yicha amallar.
+// Har treyder alohida solishtirilsa, A treyder tekshiruvida B dan nusxalangan bitim
+// "ortiqcha" ko'rinib yopilardi (ochib-yopish aylanasi). Shu sabab yopish qarori umumiy.
+//  traders  - [{ id, ready, positions, balance }] follower kuzatadigan treyderlar (tayyor emaslari ham)
+//  ownerOf  - Map(treyder ticket -> treyder id), chaqiruvlar orasida saqlanadi
+//  weights  - basket ulushi { treyderId: foiz }; bo'sh bo'lsa hammasi to'liq (100%)
+export function planFollower(traders, followerPositions, ctx = {}) {
+  const ownerOf = ctx.ownerOf || new Map()
+  const ready = traders.filter((t) => t.ready)
+  const open = new Set()
+  for (const trader of ready) {
+    for (const position of trader.positions || []) {
+      if (Number(position.magic) === COPY_MAGIC) continue
+      open.add(Number(position.ticket))
+      ownerOf.set(Number(position.ticket), trader.id)
+    }
+  }
+  const allReady = ready.length === traders.length
+  // Egasi noma'lum yoki egasi vaqtincha javob bermayotgan nusxaga tegilmaydi.
+  const canClose = (ticket) => {
+    if (open.has(ticket)) return false
+    const owner = traders.find((t) => t.id === ownerOf.get(ticket))
+    return owner ? Boolean(owner.ready) : allReady
+  }
+  const actions = []
+  for (const trader of ready) {
+    const weight = Number(ctx.weights?.[trader.id])
+    const share = weight > 0 && weight <= 100 ? weight / 100 : 1
+    for (const action of planActions(trader.positions, followerPositions, {
+      traderBalance: trader.balance,
+      followerBalance: ctx.followerBalance * share,
+      lot: ctx.lot,
+      blockedTickets: ctx.blockedTickets,
+    })) {
+      if (action.type !== 'close') actions.push(action)
+    }
+  }
+  for (const position of followerPositions || []) {
+    const ticket = traderTicketFromComment(position.comment)
+    if (!ticket || !canClose(ticket)) continue
+    actions.push({ type: 'close', traderTicket: ticket, followerTicket: Number(position.ticket), symbol: position.symbol, volume: Number(position.volume) })
+  }
+  return actions
+}
+
 // planActions: sof funksiya.
 // traderPositions  - treyder terminalidagi ochiq pozitsiyalar
 // followerPositions - follower terminalidagi ochiq pozitsiyalar

@@ -11,7 +11,7 @@ interface Props {
 export function Baskets({ baskets, traders, onCopy }: Props) {
   return (
     <div className="card-list">
-      <div className="info-line"><Icon name="layers" size={15} /> Bitta basket — bir nechta treyder, avtomatik taqsimot</div>
+      <div className="info-line"><Icon name="layers" size={15} /> Namuna: haqiqiy hisobga ulanmagan. Haqiqiy basket — Portfel → sozlamada ulush bering</div>
       {baskets.map((b) => {
         const members = b.members.map((m) => ({ ...m, trader: traders.find((t) => t.id === m.traderId)! }))
         const roi = members.reduce((s, m) => s + (m.trader.roi30d * m.weight) / 100, 0)

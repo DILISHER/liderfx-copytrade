@@ -21,11 +21,13 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { id: 'analytics', icon: 'chart', label: 'Statistika' },
       { id: 'calendar', icon: 'grid', label: 'Kalendar' },
       { id: 'leaderboard', icon: 'trophy', label: 'Reyting' },
+      { id: 'risk', icon: 'chart', label: 'Risk menejment' },
     ],
   },
   {
     title: 'Ilova',
     items: [
+      { id: 'guide', icon: 'grid', label: 'Qo‘llanma' },
       { id: 'support', icon: 'support', label: 'Yordam' },
     ],
   },

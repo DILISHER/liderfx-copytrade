@@ -29,7 +29,7 @@ function simulate(riskPct: number, rr: number, start: number, wins: boolean[]) {
   return { steps, bal, dd, net: bal - start }
 }
 
-export function RiskGuide({ balance, cent }: { balance: number | null; cent: boolean }) {
+export function RiskGuide({ balance, cent, open }: { balance: number | null; cent: boolean; open?: boolean }) {
   const [rr, setRr] = useState(2)
   const [start, setStart] = useState('1000')
   const [wins, setWins] = useState<boolean[]>([true, false, false, true, false, false, true, false, true, false])
@@ -42,7 +42,7 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
   const setCount = (n: number) => setWins(Array.from({ length: 10 }, (_, i) => Math.floor(((i + 1) * n) / 10) > Math.floor((i * n) / 10)))
 
   return (
-    <details className="cs2-details rg">
+    <details className="cs2-details rg" open={open}>
       <summary>
         <span>Risk menejment</span>
         <small>10 bitimlik sinov va narx kalkulyatori</small>

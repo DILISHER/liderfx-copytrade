@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
-import { planActions, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
+import { planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -56,6 +56,7 @@ try {
 function saveBlockedCopies() {
   try { fs.writeFileSync(BLOCKED_FILE, JSON.stringify(Object.fromEntries(blockedCopies)), 'utf8') } catch {}
 }
+const ownerOf = new Map() // treyder ticket -> treyder hisob id
 const ourCloseSent = new Map() // "copierAccountId:traderTicket" -> ts (biz yopgan nusxalar, treyder yopganda)
 const COPY_LOT = {
   step: Number(process.env.MT5_COPY_STEP || 0.01),
@@ -848,6 +849,7 @@ const pending = new Map() // "accountId:key" -> timestamp
 const failures = new Map() // key -> ketma-ket xatolar soni
 const failureAt = new Map() // key -> oxirgi xato vaqti
 const sent = new Map() // command id -> key
+const inflight = new Map() // buyruq kaliti -> yuborilgan vaqt (javob kelguncha)
 let lastCopyWarn = 0
 let lastTerminalRestart = 0
 let tradeFlagRestarts = 0
@@ -863,6 +865,7 @@ function restartAllTerminals(reason) {
   workers.clear()
   lastAttempt.clear()
   pending.clear()
+  inflight.clear()
 }
 
 function startWorker(account, terminalPath, portable) {
@@ -921,6 +924,7 @@ function startWorker(account, terminalPath, portable) {
           { balance: Number(message.account?.balance) || null, currency: message.account?.currency || null })
       } else if (message.type === 'positions') {
         state.positions = Array.isArray(message.positions) ? message.positions : []
+        state.streamed = true
         state.lastStreamAt = Date.now()
         if (message.candles && typeof message.candles === 'object') state.candles = message.candles
         if (Array.isArray(message.closed) && message.closed.length) {
@@ -952,6 +956,11 @@ function startWorker(account, terminalPath, portable) {
       } else if (message.type === 'result') {
         const key = sent.get(message.id)
         if (key) sent.delete(message.id)
+        if (key) {
+          inflight.delete(key)
+          // O'zgarish pozitsiyalar oqimida ko'ringuncha yana bir oz kutamiz.
+          pending.set(key, Date.now() + (key.includes(':open:') ? 1500 : 600))
+        }
         if (Array.isArray(message.results)) {
           for (const r of message.results) {
             if (!r.ok) log(`  ${account.login}: close_many xato ticket=${r.ticket} — ${r.error || r.comment || ''} (${r.retcode ?? ''})`)
@@ -994,6 +1003,7 @@ function startWorker(account, terminalPath, portable) {
   if (typeof streamWatch.unref === 'function') streamWatch.unref()
   child.on('exit', (code) => {
     log(`  ${account.login}: copy engine to‘xtadi (kod ${code})`)
+    for (const key of [...inflight.keys()]) if (key.startsWith(`${account.id}:`)) inflight.delete(key)
     workers.delete(account.id)
   })
   return state
@@ -1004,6 +1014,7 @@ function sendCommand(accountId, command, key) {
   if (!state?.child?.stdin?.writable) return false
   command.id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
   if (key) sent.set(command.id, key)
+  if (key) inflight.set(key, Date.now())
   state.child.stdin.write(JSON.stringify(command) + '\n')
   return true
 }
@@ -1018,6 +1029,8 @@ function shouldSend(key) {
       return false
     }
   }
+  // Buyruq javobsiz turganda qayta yuborilmaydi: sekin brokerda dublikat ochilib, navbat to'lib ketardi.
+  if (Date.now() - (inflight.get(key) || 0) < 30000) return false
   const last = pending.get(key) || 0
   if (Date.now() - last < (key.includes(':modify:') ? 400 : key.includes(':open:') ? 500 : 3000)) return false
   pending.set(key, Date.now())
@@ -1126,7 +1139,9 @@ function copyTick() {
     }
     return
   }
-  const accounts = [...workers.values()].filter((state) => state.ready)
+  // streamed: birinchi pozitsiyalar kelmaguncha ro'yxat bo'sh ko'rinadi — unga qarab amal qilinmaydi.
+  const isReady = (state) => Boolean(state.ready && state.streamed)
+  const accounts = [...workers.values()].filter(isReady)
   const localTraders = accounts.filter((state) => state.account.role === 'trader')
   const remoteReady = [...remoteTraders.values()].filter((state) => state.ready)
   const traders = [...localTraders, ...remoteReady]
@@ -1140,90 +1155,102 @@ function copyTick() {
     return
   }
 
-  for (const trader of traders) {
-    for (const copier of copiers) {
-      if (!followsTrader(copier.account, trader.account.id)) continue
-      // Follower nusxani o'zi yopgani: bot uni qayta ochmaydi (treyder ochiq turgan bo'lsa ham).
-      const prevCopy = copier.prevCopyTickets || new Map()
-      const currentCopy = new Map()
-      for (const p of copier.positions) {
-        const tt = traderTicketFromComment(p.comment)
-        if (tt) currentCopy.set(tt, Number(p.ticket))
+  // Tayyor bo'lmagan treyderlar ham ro'yxatda: ularning nusxalari yopib yuborilmasligi kerak.
+  const allTraders = [
+    ...[...workers.values()].filter((state) => state.account.role === 'trader').map((state) => ({ state, ready: isReady(state) })),
+    ...[...remoteTraders.values()].map((state) => ({ state, ready: Boolean(state.ready) })),
+  ].map(({ state, ready }) => ({
+    id: state.account.id,
+    ready,
+    positions: state.positions,
+    balance: normalizeBalance(state.balance, state.currency),
+  }))
+
+  for (const copier of copiers) {
+    const followed = allTraders.filter((trader) => followsTrader(copier.account, trader.id))
+    if (!followed.some((trader) => trader.ready)) continue
+    const openAt = (tt) => followed.some((t) => t.ready && t.positions.some((p) => Number(p.ticket) === tt))
+    // Follower nusxani o'zi yopgani: bot uni qayta ochmaydi (treyder ochiq turgan bo'lsa ham).
+    const prevCopy = copier.prevCopyTickets || new Map()
+    const currentCopy = new Map()
+    for (const p of copier.positions) {
+      const tt = traderTicketFromComment(p.comment)
+      if (tt) currentCopy.set(tt, Number(p.ticket))
+    }
+    for (const tt of prevCopy.keys()) {
+      if (currentCopy.has(tt)) continue
+      const bkey = `${copier.account.id}:${tt}`
+      const sentAt = ourCloseSent.get(bkey) || 0
+      if (openAt(tt) && Date.now() - sentAt > 10000 && !blockedCopies.has(bkey)) {
+        blockedCopies.set(bkey, Date.now())
+        saveBlockedCopies()
+        log(`  [copy] follower ${copier.account.login} bitimni o'zi yopdi (treyder ${tt}) — qayta ochilmaydi`)
       }
-      for (const tt of prevCopy.keys()) {
-        if (currentCopy.has(tt)) continue
-        const bkey = `${copier.account.id}:${tt}`
-        const sentAt = ourCloseSent.get(bkey) || 0
-        const traderStillOpen = traders.some((t) => t.positions.some((p) => Number(p.ticket) === tt))
-        if (traderStillOpen && Date.now() - sentAt > 10000 && !blockedCopies.has(bkey)) {
-          blockedCopies.set(bkey, Date.now())
-          saveBlockedCopies()
-          log(`  [copy] follower ${copier.account.login} bitimni o'zi yopdi (treyder ${tt}) — qayta ochilmaydi`)
-        }
+    }
+    copier.prevCopyTickets = currentCopy
+    const allReady = followed.every((t) => t.ready)
+    for (const bkey of [...blockedCopies.keys()]) {
+      if (!bkey.startsWith(`${copier.account.id}:`)) continue
+      // Treyderlardan biri javob bermayotgan bo'lsa, blok olib tashlanmaydi.
+      if (allReady && !openAt(Number(bkey.split(':').pop()))) {
+        blockedCopies.delete(bkey)
+        saveBlockedCopies()
       }
-      copier.prevCopyTickets = currentCopy
-      for (const bkey of [...blockedCopies.keys()]) {
-        if (!bkey.startsWith(`${copier.account.id}:`)) continue
-        const tt = Number(bkey.split(':').pop())
-        if (!traders.some((t) => t.positions.some((p) => Number(p.ticket) === tt))) {
-          blockedCopies.delete(bkey)
-          saveBlockedCopies()
-        }
+    }
+    const blockedTickets = new Set(
+      [...blockedCopies.keys()].filter((k) => k.startsWith(`${copier.account.id}:`)).map((k) => Number(k.split(':').pop())),
+    )
+    if (copier.account.paused) continue
+    const lot = {
+      ...COPY_LOT,
+      max: Number(copier.account.maxLot) > 0 ? Number(copier.account.maxLot) : COPY_LOT.max,
+      mode: copier.account.lotMode || 'proportional',
+      value: Number(copier.account.lotValue) || 0,
+    }
+    const actions = planFollower(followed, copier.positions, {
+      followerBalance: normalizeBalance(copier.balance, copier.currency),
+      weights: copier.account.followWeights,
+      ownerOf,
+      lot,
+      blockedTickets,
+    })
+    const closeTickets = []
+    const closeTraderTickets = []
+    for (const action of actions) {
+      if (action.type === 'close') {
+        closeTickets.push(Number(action.followerTicket))
+        closeTraderTickets.push(Number(action.traderTicket))
+        log(`  [copy] close ${action.symbol} ${action.traderTicket} -> ${copier.account.login}`)
+        continue
       }
-      const blockedTickets = new Set(
-        [...blockedCopies.keys()].filter((k) => k.startsWith(`${copier.account.id}:`)).map((k) => Number(k.split(':').pop())),
-      )
-      if (copier.account.paused) continue
-      const lot = {
-        ...COPY_LOT,
-        max: Number(copier.account.maxLot) > 0 ? Number(copier.account.maxLot) : COPY_LOT.max,
-        mode: copier.account.lotMode || 'proportional',
-        value: Number(copier.account.lotValue) || 0,
+      const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
+      if (!shouldSend(key)) continue
+      const label = `${action.type} ${action.symbol} ${action.traderTicket}`
+      if (COPY_DRY) {
+        log(`  [copy dry] ${label} -> ${copier.account.login}`)
+        continue
       }
-      const actions = planActions(trader.positions, copier.positions, {
-        traderBalance: normalizeBalance(trader.balance, trader.currency),
-        followerBalance: normalizeBalance(copier.balance, copier.currency),
-        lot,
-        blockedTickets,
-      })
-      const closeTickets = []
-      const closeTraderTickets = []
-      for (const action of actions) {
-        if (action.type === 'close') {
-          closeTickets.push(Number(action.followerTicket))
-          closeTraderTickets.push(Number(action.traderTicket))
-          log(`  [copy] close ${action.symbol} ${action.traderTicket} -> ${copier.account.login}`)
-          continue
-        }
-        const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
-        if (!shouldSend(key)) continue
-        const label = `${action.type} ${action.symbol} ${action.traderTicket}`
-        if (COPY_DRY) {
-          log(`  [copy dry] ${label} -> ${copier.account.login}`)
-          continue
-        }
-        if (action.type === 'open') {
-          sendCommand(copier.account.id, {
-            cmd: 'open', symbol: action.symbol, side: action.side, volume: action.volume,
-            sl: action.sl, tp: action.tp, traderPrice: action.price, comment: action.comment,
-          }, key)
-          log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
-        } else if (action.type === 'modify') {
-          sendCommand(copier.account.id, { cmd: 'modify', ticket: action.followerTicket, sl: action.sl, tp: action.tp }, key)
-          log(`  [copy] modify SL/TP ${label} -> ${copier.account.login}`)
-        }
+      if (action.type === 'open') {
+        sendCommand(copier.account.id, {
+          cmd: 'open', symbol: action.symbol, side: action.side, volume: action.volume,
+          sl: action.sl, tp: action.tp, traderPrice: action.price, comment: action.comment,
+        }, key)
+        log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
+      } else if (action.type === 'modify') {
+        sendCommand(copier.account.id, { cmd: 'modify', ticket: action.followerTicket, sl: action.sl, tp: action.tp }, key)
+        log(`  [copy] modify SL/TP ${label} -> ${copier.account.login}`)
       }
-      // Yopishlar bitta buyruq bilan: worker hammasini ketma-ket, pauzasiz yopadi (bir vaqtda degani).
-      if (closeTickets.length) {
-        if (COPY_DRY) {
-          for (const t of closeTickets) log(`  [copy dry] close ${t} -> ${copier.account.login}`)
-        } else {
-          const batchKey = `${copier.account.id}:close_many:${closeTickets.join(',')}`
-          if (shouldSend(batchKey)) {
-            const sentOk = sendCommand(copier.account.id, { cmd: 'close_many', tickets: closeTickets }, batchKey)
-            if (sentOk) for (const tt of closeTraderTickets) ourCloseSent.set(`${copier.account.id}:${tt}`, Date.now())
-            log(`  [copy] close_many ${closeTickets.length} ta bitim -> ${copier.account.login}`)
-          }
+    }
+    // Yopishlar bitta buyruq bilan: worker hammasini ketma-ket, pauzasiz yopadi (bir vaqtda degani).
+    if (closeTickets.length) {
+      if (COPY_DRY) {
+        for (const t of closeTickets) log(`  [copy dry] close ${t} -> ${copier.account.login}`)
+      } else {
+        const batchKey = `${copier.account.id}:close_many:${closeTickets.join(',')}`
+        if (shouldSend(batchKey)) {
+          const sentOk = sendCommand(copier.account.id, { cmd: 'close_many', tickets: closeTickets }, batchKey)
+          if (sentOk) for (const tt of closeTraderTickets) ourCloseSent.set(`${copier.account.id}:${tt}`, Date.now())
+          log(`  [copy] close_many ${closeTickets.length} ta bitim -> ${copier.account.login}`)
         }
       }
     }

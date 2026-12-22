@@ -77,6 +77,22 @@ export function validateCopySettings(body = {}) {
   return { ok: true, value: { lotMode, lotValue, maxLot } }
 }
 
+// Basket ulushlari: { treyderId: foiz }. Har biri 1–100, jami 100 dan oshmaydi.
+export function validateFollowWeights(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: 'followWeights obyekt bo‘lishi kerak' }
+  const out = {}
+  let total = 0
+  for (const [id, raw] of Object.entries(value)) {
+    const weight = Number(raw)
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(id) || !Number.isFinite(weight) || weight < 1 || weight > 100) return { ok: false, error: 'followWeights: ulush 1 dan 100 gacha bo‘lishi kerak' }
+    out[id] = weight
+    total += weight
+  }
+  if (Object.keys(out).length > 20) return { ok: false, error: 'followWeights: ko‘pi bilan 20 ta' }
+  if (total > 100.0001) return { ok: false, error: 'Basket ulushlari jami 100% dan oshmasin' }
+  return { ok: true, value: out }
+}
+
 export function validateFollowList(value) {
   if (!Array.isArray(value)) return { ok: false, error: 'followTraderIds massiv bo‘lishi kerak' }
   const out = []

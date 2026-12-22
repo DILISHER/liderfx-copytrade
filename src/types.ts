@@ -136,4 +136,4 @@ export interface NotificationSettings {
   digest: boolean
 }
 
-export type Tab = 'connect' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support'
+export type Tab = 'connect' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support' | 'risk' | 'guide'

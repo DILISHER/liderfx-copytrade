@@ -38,6 +38,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const [value, setValue] = useState(String(account.lotValue || (account.lotMode === 'fixed' ? 0.01 : 100)))
   const [maxLot, setMaxLot] = useState(String(account.maxLot || 5))
   const [selectedIds, setSelectedIds] = useState<string[]>(account.followTraderIds ?? [])
+  const [weights, setWeights] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(account.followWeights ?? {}).map(([k, v]) => [k, String(v)])))
   const [paused, setPaused] = useState(Boolean(account.paused))
   const [pauseBusy, setPauseBusy] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -84,6 +85,17 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
       setError('Maksimal lot 0.01-1000 oralig‘ida bo‘lishi kerak')
       return
     }
+    // Basket ulushi faqat proporsional rejimda va belgilangan treyderlar uchun.
+    const followWeights: Record<string, number> = {}
+    if (mode === 'proportional') {
+      for (const id of selectedIds) {
+        if (!weights[id]?.trim()) continue
+        const w = Number(weights[id])
+        if (!Number.isFinite(w) || w < 1 || w > 100) { setError('Ulush 1 dan 100 gacha bo‘lishi kerak'); return }
+        followWeights[id] = w
+      }
+      if (Object.values(followWeights).reduce((sum, w) => sum + w, 0) > 100) { setError('Ulushlar jami 100% dan oshmasin'); return }
+    }
     setBusy(true)
     try {
       await setMt5AccountSettings(account.id, {
@@ -91,6 +103,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
         lotValue: mode === 'proportional' ? 0 : numericValue,
         maxLot: numericMax,
         followTraderIds: selectedIds,
+        followWeights,
       })
       setSaved('Saqlandi. Agent 15 soniya ichida qo‘llaydi.')
       onSaved()
@@ -195,6 +208,20 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
                   <small>{formatMoney(t.balance, t.currency)}</small>
                 </label>
               ))}
+              {mode === 'proportional' && selectedIds.length > 1 && (
+                <>
+                  <div className="cfx-label">Basket: har treyderga ulush, %</div>
+                  <div className="cfx-grid" style={{ marginTop: 0 }}>
+                    {mergedTraders.filter((t) => selectedIds.includes(t.id)).map((t) => (
+                      <label className="cfx-field" key={t.id}>
+                        <span>{t.label}</span>
+                        <input inputMode="decimal" placeholder="100" value={weights[t.id] ?? ''} onChange={(e) => setWeights((prev) => ({ ...prev, [t.id]: e.target.value }))} />
+                      </label>
+                    ))}
+                  </div>
+                  <p className="cfx-hint">Masalan 60 va 40. Bo‘sh qolsa, shu treyder to‘liq balans bo‘yicha nusxalanadi.</p>
+                </>
+              )}
               <p className="cfx-hint">
                 {selectedIds.length === 0 ? 'Hech biri belgilanmagan: barcha treyderlar kuzatiladi.' : `${selectedIds.length} ta treyder tanlandi.`}
               </p>
