@@ -438,3 +438,11 @@ body { font-variant-numeric: tabular-nums; }
 .rg-list { margin: 0 0 10px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
 .rg .cfx-grid { margin-top: 8px; }
 .rg .seg { margin-bottom: 8px; }
+.rg-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0 10px; }
+.rg-table th, .rg-table td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.rg-table th { color: var(--muted); font-weight: 600; font-size: 11px; }
+.rg-table th:first-child, .rg-table td:first-child { text-align: left; font-weight: 700; }
+.rg-table tr.active td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.rg-table .up { color: var(--up); }
+.rg-table .down { color: var(--down); }
+.rg .seg button { white-space: nowrap; }

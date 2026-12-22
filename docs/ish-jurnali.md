@@ -10,6 +10,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Bot `/start` tugmasi: backend env `APP_PUBLIC_URL` = https://liderfx-copytrade.onrender.com (deploy `live`).
 - Asosiy: "Umumiy kapital" bloki olib tashlandi (`Dashboard.tsx`, `useCountUp` o'chirildi). Portfelda qoladi.
 - Portfel, follower hisobida "Nusxa hajmi va risk" tagida yangi `RiskGuide.tsx`: 3 yondashuv + lot kalkulyatori (kurs qo'lda kiritiladi).
+- Qo'shildi: $2 SL / $10 TP usuli (0.01 lot) va juftliklar pip qiymati jadvali.
 - Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
 
 ---
