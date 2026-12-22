@@ -135,7 +135,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
       <label className="sw-row">
         <span>
           <strong>Nusxalash {paused ? 'to‘xtatilgan' : 'yoqilgan'}</strong>
-          <small>{paused ? 'Yangi bitimlar ochilmaydi, mavjud nusxalar o‘zgarmaydi.' : 'Treyder bitimlari shu hisobda avtomatik takrorlanadi.'}</small>
+          <small>{paused ? 'Yangi bitimlar ochilmaydi. Treyder yopsa, nusxa ham yopiladi.' : 'Treyder bitimlari shu hisobda avtomatik takrorlanadi.'}</small>
         </span>
         <input type="checkbox" className="sw" checked={!paused} disabled={pauseBusy} onChange={() => void togglePause()} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
       </label>

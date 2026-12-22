@@ -72,8 +72,11 @@ Tekshiruvlar: 37/37 (broker kechikishi 0, 300 va 900 ms da).
 2. Broker sekin javob bersa (0.9 s), agent buyruqni qayta yuborib **465 ta dublikat** ochdi; SL o'zgartirish navbati ham to'lib, oqim to'xtab qolardi.
 3. Agent qayta yonganda pozitsiyalar kelmasidan oldin amal qilishi mumkin edi; javob bermayotgan treyderning nusxasi yopilishi yoki qo'lda yopish bloki o'chib ketishi mumkin edi (kod ko'rib chiqishda topildi).
 
+## Qaror qilingan
+- Pauzada treyder yopsa, follower nusxasi ham yopiladi (amalga oshirildi).
+- Kichik balansda 0.01 lot o'tkazib yuborilmaydi (o'zgarishsiz).
+
 ## Ochiq qolgan savollar (qaror sizniki)
-- **Pauza**: treyder yopsa ham follower nusxasi ochiq qoladi. Yopilishi kerakmi?
 - **Kichik balans**: $50 da eng kichik lot 0.01 proporsiyadan 2 barobar katta risk. O'tkazib yuborilsinmi?
 - **Cent hisob**: proporsional lot USD ga aylantirib hisoblanadi, cent lot esa 100 marta kichik bo'lishi mumkin ($1000 cent hisob atigi $0.12 topdi). Brokeringizda 1 cent lot hajmini tekshirmasdan o'zgartirmadim.
 - **Standart kuzatish**: treyder belgilanmasa, HAMMA treyder to'liq hajmda nusxalanadi.

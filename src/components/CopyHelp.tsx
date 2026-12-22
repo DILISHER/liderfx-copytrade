@@ -27,7 +27,7 @@ export function CopyHelp() {
             <li><b>Maksimal lot</b>: hisoblangan lot bundan oshsa, shu qiymatgacha kesiladi.</li>
             <li><b>Eng kichik lot 0.01</b> (ba’zi juftlikda broker kattaroq talab qiladi). Balans juda kichik bo‘lsa, lot 0.01 ga ko‘tariladi va risk treydernikidan katta bo‘lib ketadi.</li>
             <li><b>Treyderlarni tanlash</b>: hech biri belgilanmasa, hamma treyder nusxalanadi.</li>
-            <li><b>Pauza</b>: yangi bitim ochilmaydi. Treyder yopsa ham, sizdagi nusxa yopilmaydi.</li>
+            <li><b>Pauza</b>: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.</li>
             <li>Treyderning Stop Loss va Take Profit’i ham ko‘chiriladi. Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi.</li>
           </ul>
         </div>

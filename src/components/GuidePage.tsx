@@ -17,7 +17,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
     'Hajm: proporsional (balansga qarab), fix lot yoki treyder lotining foizi. Maksimal lotni ham qo‘ying.',
     'Basket: ikki va undan ko‘p treyderni belgilab, har biriga ulush (%) bering. Jami 100% dan oshmaydi.',
     'Ulush bermasangiz, har treyder to‘liq balansingiz bo‘yicha nusxalanadi va risk ko‘payadi.',
-    'Pauza: yangi bitim ochilmaydi. Treyder yopsa ham, sizdagi nusxa ochiq qoladi, uni o‘zingiz yoping.',
+    'Pauza: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.',
     'Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi.',
   ] },
   { title: '4. Natijalarni ko‘rish', items: [

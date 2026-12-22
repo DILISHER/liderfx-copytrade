@@ -1200,20 +1200,21 @@ function copyTick() {
     const blockedTickets = new Set(
       [...blockedCopies.keys()].filter((k) => k.startsWith(`${copier.account.id}:`)).map((k) => Number(k.split(':').pop())),
     )
-    if (copier.account.paused) continue
     const lot = {
       ...COPY_LOT,
       max: Number(copier.account.maxLot) > 0 ? Number(copier.account.maxLot) : COPY_LOT.max,
       mode: copier.account.lotMode || 'proportional',
       value: Number(copier.account.lotValue) || 0,
     }
-    const actions = planFollower(followed, copier.positions, {
+    let actions = planFollower(followed, copier.positions, {
       followerBalance: normalizeBalance(copier.balance, copier.currency),
       weights: copier.account.followWeights,
       ownerOf,
       lot,
       blockedTickets,
     })
+    // Pauza: yangi bitim ochilmaydi va o'zgartirilmaydi, lekin treyder yopsa nusxa ham yopiladi.
+    if (copier.account.paused) actions = actions.filter((action) => action.type === 'close')
     const closeTickets = []
     const closeTraderTickets = []
     for (const action of actions) {

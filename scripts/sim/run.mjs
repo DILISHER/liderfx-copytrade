@@ -160,10 +160,10 @@ await sleep(WAIT)
 broker.setPrice('XAUUSD', 2985); broker.close(P.T1.login, g.ticket)
 await sleep(WAIT)
 const stuck = lots('F10', 'XAUUSD').length
-check('pauza qoidasi: nusxa o‘zgarmaydi, treyder yopsa ham ochiq qoladi', stuck === 1)
+check('pauzada ham treyder yopgan bitim followerda yopiladi', stuck === 0)
 await api(`/api/mt5/accounts/${P.F10.id}`, { method: 'PATCH', session: P.F10.session, body: { paused: false } })
 await sleep(WAIT)
-check('pauza olingach qolgan nusxa yopiladi', lots('F10', 'XAUUSD').length === 0)
+check('pauza olingach yopilgan bitim qayta ochilmaydi', lots('F10', 'XAUUSD').length === 0)
 // 10) Yana bir nechta bitim (statistika uchun)
 for (const [key, symbol, side, volume, move] of [['T1', 'EURUSD', 'sell', 0.8, -0.003], ['T2', 'XAUUSD', 'buy', 0.2, 8], ['T1', 'GBPUSD', 'buy', 0.6, -0.004], ['T2', 'EURUSD', 'buy', 0.3, 0.005]]) {
   const pos = tOpen(key, { symbol, side, volume })
