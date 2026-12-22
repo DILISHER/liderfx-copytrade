@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Agent yangilandi va tekshirildi
+- PC'da bat qayta bosildi: 3 demo hisob ulangan, treyder statistikasi (45 bitim) serverga keldi.
+- Treyder hisobi egasi hali "Treyder" sifatida ro'yxatdan o'tmagan, shuning uchun Treyderlar ro'yxatida yo'q.
+
 ## 2026-12-22 — Bo'sh marja, ikonkalar, mavzu tugmasi, agent zip
 - Bo'sh marja kapital kartasi ichida; Statistika/Broker hisobi/Xavfsizlik markazi ikonkalari; mavzu tugmasi (oy/quyosh) tepa o'ngda.
 - Render backend: ADMIN_TELEGRAM_ID o'rnatildi (prop tasdiqlovchi — egasi).
@@ -89,8 +93,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - `QuoteTicker.tsx` rasmdagidek: `EUR/USD 1.0699 ▲`; Dashboard'dagi eski `live` prop olib tashlandi.
 - Tekshirildi: build, 390px; 4 manba onrender.com originidan javob berdi. Namuna sahifasida narxlar soxta.
 - Tekshirilmadi: Telegram ichida. Push/deploy qilinmadi (ruxsat kutilmoqda).
-
-## 2026-12-22 — Asosiy: kapital kartasi, grafik, lenta, animatsiyalar (push qilinmagan)
-- `CapitalCard.tsx` (1/7/24/30 kun, 6 oy, 1 yil), `QuoteTicker.tsx`, `useCountUp.ts`; CSS animatsiyalar.
-- Lenta: ochiq pozitsiya narxi MT5 dan; juftliklar `/api/market` (kunlik kurs), oltin joriy.
-- Grafik yopilgan bitimlardan (maks. 500), kiritish/yechish hisobga olinmaydi. Preview'da sanalar namunaviy yoyilgan.
