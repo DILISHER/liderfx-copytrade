@@ -27,13 +27,14 @@ function Toggle({ on, label, disabled, onClick }: { on: boolean; label: string; 
 export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode, onDarkModeChange, language, notificationsOn, onNotificationsChange }: Props) {
   const [pinOn, setPinOn] = useState(hasPin)
   // Treyder bo'limlari faqat "Treyder" sifatida ro'yxatdan o'tganlarga ko'rinadi.
-  const [isTrader, setIsTrader] = useState(() => localStorage.getItem('ct_user_role_v1') === 'trader')
+  const [role, setRole] = useState(() => localStorage.getItem('ct_user_role_v1'))
+  const isTrader = role === 'trader'
   useEffect(() => {
     void (async () => {
       if (!getBackendSession()) await waitForBackendSession(8000)
       if (!getBackendSession()) return
       const reg = await backendGetState(getBackendSession(), 'ct_registration_v1').catch(() => null) as { role?: string } | null
-      if (reg?.role) setIsTrader(reg.role === 'trader')
+      if (reg?.role) setRole(reg.role)
     })()
   }, [])
   const [faceOn, setFaceOn] = useState(faceIdOn)
@@ -118,7 +119,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
         {row('wallet', 'To‘lov usullari', () => onNavigate('payments'))}
         {row('check', 'Ro‘yxatdan o‘tish', () => onNavigate('register'))}
         {isTrader && row('chart', 'Mening treyder sahifam', () => onNavigate('mypage'))}
-        {row('users', 'Kuzatilayotgan treyderlar', () => onNavigate('following'))}
+        {role === 'copy_trader' && row('users', 'Kuzatilayotgan treyderlar', () => onNavigate('following'))}
         {row('copy', 'Referal havola', () => {
           void navigator.clipboard.writeText(`https://t.me/LiderFX_bot?startapp=ref_${(user as { id?: number } | null | undefined)?.id ?? 'demo'}`)
             .then(() => setCopied(true)).catch(() => {})

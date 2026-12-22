@@ -1,13 +1,15 @@
 import { useState } from 'react'
+import { useHideBalance } from '../hooks/useHideBalance'
 import { useCountUp } from '../hooks/useCountUp'
 import { money } from '../utils/format'
+import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { Sparkline } from './Sparkline'
 
 const PERIODS = [
   { id: '1k', label: '1 kun', days: 1 },
   { id: '7k', label: '7 kun', days: 7 },
-  { id: '24k', label: '24 kun', days: 24 },
+  { id: '21k', label: '21 kun', days: 21 },
   { id: '30k', label: '30 kun', days: 30 },
   { id: '6o', label: '6 oy', days: 182 },
   { id: '1y', label: '1 yil', days: 365 },
@@ -25,6 +27,7 @@ export function CapitalCard({ equity, balance, trades, loading }: {
 }) {
   const [period, setPeriod] = useState('30k')
   const shown = useCountUp(equity ?? 0)
+  const [hidden, toggleHidden] = useHideBalance()
 
   const days = PERIODS.find((p) => p.id === period)!.days
   const since = Date.now() - days * 86400000
@@ -39,11 +42,13 @@ export function CapitalCard({ equity, balance, trades, loading }: {
 
   return (
     <section className="panel cap-card">
-      <div className="label-sm">Umumiy kapital<InfoTip term="equity" /></div>
-      <div className="cap-value">{loading ? '…' : equity == null ? '—' : `$${money(shown, 2)}`}</div>
+      <div className="label-sm">Umumiy kapital<InfoTip term="equity" />
+        <button type="button" className="eye-btn" aria-pressed={hidden} aria-label={hidden ? 'Balansni ko‘rsatish' : 'Balansni yashirish'} onClick={toggleHidden}><Icon name={hidden ? 'eyeOff' : 'eye'} size={17} /></button>
+      </div>
+      <div className="cap-value">{loading ? '…' : equity == null ? '—' : hidden ? '••••••' : `$${money(shown, 2)}`}</div>
       {equity != null && (
         <div className={`cap-change ${up ? 'up' : 'down'}`}>
-          {up ? '▲ +' : '▼ −'}${money(Math.abs(change), 2)}
+          {up ? '▲ +' : '▼ −'}{hidden ? '••••' : `$${money(Math.abs(change), 2)}`}
           {percent != null && ` (${up ? '+' : '−'}${Math.abs(percent).toFixed(2)}%)`}
           <small> · {PERIODS.find((p) => p.id === period)!.label}</small>
         </div>

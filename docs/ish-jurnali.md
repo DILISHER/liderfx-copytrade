@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Deploy (eb32239); ko'zcha, 21 kun
+- eb32239 push + main + Render deploy (frontend va backend live).
+- Keyin (push QILINMAGAN): balansni yashirish (Asosiy kapital + menyu Hisob holati), "24 kun"→"21 kun", "Kuzatilayotgan treyderlar" faqat ro'yxatdan o'tgan copy-traderga. Build va brauzerda tekshirildi.
+
 ## 2026-12-22 — Prop tasdiqlash ro'yxatdan o'tishda, "Broker hisobi"
 - Prop tasdiqlash endi Ro'yxatdan o'tish → "Treyder" ichida (alohida oyna va Profil qatori yo'q).
 - Profil: "Broker hisobi" va "To'lov usullari" (hozircha bo'sh oyna). To'lov usuli hali o'ylanmoqda. Push qilinmadi.
@@ -90,9 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - `server/registration.mjs` + test; `ct_registration_v1` kaliti (`server/index.mjs`). Ishlashi uchun `main` (backend) deploy kerak.
 - Supabase bazasi ishlayapti (4 user). Server rad etsa, ilova "faqat qurilmada saqlandi" deydi.
 - Keyin kerak: maxfiylik roziligi va ma'lumotni o'chirish; admin ro'yxatni ko'radigan joy yo'q.
-
-## 2026-12-22 — sozlamalar, ro'yxatdan o'tish, yordam (push qilinmagan)
-- `Settings.tsx`: faqat mavzu, til, xavfsizlik, taklif havolasi (panellar).
-- `Registration.tsx`: broker ulash va MT5/Prop/Broker maydonlari olindi; ism/familiya (≥4 harf), yosh (18–100), email tekshiruvi; saqlanganda yashil tugma.
-- Bildirishnomalar yashirildi (`NOTIFICATIONS=false`); yordam bot havolasi menyudagi Yordamda (`HelpPage.tsx`).
-- Ochiq: KYC/2FA tugmalari soxta (hech narsa tekshirmaydi) — qaror kutilmoqda.

@@ -1,3 +1,4 @@
+import { useHideBalance } from '../hooks/useHideBalance'
 import { useEffect, useState } from 'react'
 import { getBackendSession, listMt5Accounts, normalizeBalance, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
@@ -59,6 +60,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
   }, [open])
 
   const mode = useAccountMode(String(open))
+  const [hidden, toggleHidden] = useHideBalance()
 
   if (!open) return null
   const copiers = (accounts ?? []).filter((a) => a.role === 'copier')
@@ -67,7 +69,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
   const equity = sum((a) => a.equity ?? a.balance)
   const balance = sum((a) => a.balance)
   const profit = sum((a) => a.profit ?? 0)
-  const usd = (v: number) => `$${money(v, 2)}`
+  const usd = (v: number) => (hidden ? '••••' : `$${money(v, 2)}`)
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
@@ -80,6 +82,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
           </div>
           <ModeBadge mode={mode} />
         </div>
+        <div className="drawer-balance-wrap">
         <button type="button" className="drawer-balance" onClick={() => { onNavigate('portfolio'); onClose() }}>
           <span className="label-sm">Hisob holati</span>
           {accounts === null && getBackendSession()
@@ -97,6 +100,8 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
               )}
           <Icon name="arrow" size={14} />
         </button>
+        <button type="button" className="eye-btn" aria-pressed={hidden} aria-label={hidden ? 'Balansni ko‘rsatish' : 'Balansni yashirish'} onClick={toggleHidden}><Icon name={hidden ? 'eyeOff' : 'eye'} size={17} /></button>
+        </div>
         {GROUPS.map((g) => (
           <div key={g.title}>
             <div className="drawer-group">{g.title}</div>
