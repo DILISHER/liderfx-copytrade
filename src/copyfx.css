@@ -563,3 +563,8 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .chat-private button { border: 0; background: none; color: var(--down); font: inherit; cursor: pointer; }
 .tcard-chats { font-size: 11px; color: var(--muted); }
 .tcard.win .tcard-id small { display: block; }
+
+.win-copiers { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 12px 11px; border-top: 1px solid var(--border); max-height: 130px; overflow-y: auto; }
+.win-copiers > small { flex-basis: 100%; font-size: 11px; color: var(--muted); }
+.win-copiers span { padding: 4px 9px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.win-copiers em { font-style: normal; color: var(--muted); }

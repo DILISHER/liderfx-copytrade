@@ -1,5 +1,14 @@
 # Ish jurnali arxivi
 
+## 2026-12-21 — Portfel/Jurnal/Statistika dizayni, token olib tashlandi (`copyfx-dizayn-2`)
+
+- Portfel: hisob kartasi (balans/equity/P&L, rol tugmasi, ochiq pozitsiyalar, SAVE tasdig'i, pauza switch, yig'iladigan "Nusxa hajmi va risk").
+- Pozitsiyalar va tarix, Jurnal, Statistika qayta yozildi (`TradingPages.tsx`, yangi `TradeCard.tsx`, `utils/tradeNotes.ts`). Jurnalda har ochiq/yopiq bitimga izoh (treyder va follower hisobi alohida); izoh qurilmada, `ct_trade_notes_v1` kaliti serverda ruxsat etildi (`server/index.mjs`, qayta ishga tushirish kerak).
+- Broker ulash ekranidan "Kompyuter agenti (token)" bo'limi olib tashlandi (backend token API'lari o'zgarmadi).
+- Tekshirildi: `npm run build`, `npm run test:backend` (41 ta), soxta API bilan skrinshotlar. Tekshirilmadi: haqiqiy backend, Telegram ichida ochish.
+
+---
+
 ## 2026-12-21 — Broker ulash soddalashtirildi, menyu tozalandi (`copyfx-dizayn-2`)
 
 - "Broker ulash" (`Mt5AccountLink`): Demo/Real/Prop tanlovi va real-pul tasdig'i olib tashlandi (`accountType` serverga default `demo` bo'lib ketadi). Qolgani: rol, login, server, parol.

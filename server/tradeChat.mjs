@@ -18,7 +18,7 @@ export const CHAT_SCHEMA = `
   )
 `
 
-const follows = (row, traderAccountId) => {
+export const follows = (row, traderAccountId) => {
   let list = []
   try { list = JSON.parse(row.follow_trader_ids || '[]') } catch {}
   return !Array.isArray(list) || list.length === 0 || list.map(String).includes(String(traderAccountId))

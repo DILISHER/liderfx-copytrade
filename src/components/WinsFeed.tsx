@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { API_BASE, getBackendSession, waitForBackendSession } from '../backend'
+import { API_BASE, getBackendSession, normalizeBalance, waitForBackendSession } from '../backend'
+import { money } from '../utils/format'
 
 interface Win {
   id: string
@@ -12,6 +13,26 @@ interface Win {
   percent: number | null
   tpHit: boolean
   closedAt: number
+  copiers?: { name: string; profit: number | null; currency: string | null }[]
+}
+
+function Copiers({ list }: { list: NonNullable<Win['copiers']> }) {
+  return (
+    <div className="win-copiers">
+      <small>{list.length ? `${list.length} kishi nusxalagan` : 'Hech kim nusxalamagan'}</small>
+      {list.map((c, i) => {
+        const value = c.profit == null ? null : normalizeBalance(c.profit, c.currency)
+        return (
+          <span key={i}>
+            {c.name}{' '}
+            {value == null
+              ? <em>ochiq</em>
+              : <b className={value >= 0 ? 'up' : 'down'}>{value >= 0 ? '+' : '−'}${money(Math.abs(value), 2)}</b>}
+          </span>
+        )
+      })}
+    </div>
+  )
 }
 
 const px = (v: number) => String(Number(v.toFixed(5)))
@@ -62,6 +83,7 @@ export function WinsFeed() {
               <small>{w.tpHit ? 'TP ga tegdi' : 'Foydada yopildi'}</small>
             </div>
           </div>
+          <Copiers list={w.copiers ?? []} />
         </div>
       ))}
       {wins && wins.length > limit && <button type="button" className="btn-outline block" onClick={() => setLimit((v) => v + 20)}>Yana ko‘rsatish</button>}

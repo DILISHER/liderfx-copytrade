@@ -1,5 +1,21 @@
+import { follows } from './tradeChat.mjs'
+
 // Foydali yopilgan treyder bitimlari lentasi: hamma foydalanuvchiga ochiq.
-// Ataylab pul miqdori va lot qaytarilmaydi (treyder balansi oshkor bo'lmasin).
+// Treyderning pul miqdori va loti qaytarilmaydi. Nusxalaganlar ro'yxatida faqat ism va natija
+// (hisob raqami, id yo'q — profilga o'tib bo'lmaydi).
+async function listCopiers(db, traderAccountId, ticket) {
+  const rows = await db.all(
+    `SELECT t.last_profit, t.close_time, a.follow_trader_ids, a.currency, u.first_name, u.username
+     FROM trade_trackers t
+     JOIN mt5_accounts a ON a.id = t.account_id
+     LEFT JOIN users u ON u.id = a.user_id
+     WHERE t.source_ticket = ? AND a.role = 'copier'`, [ticket])
+  return rows.filter((r) => follows(r, traderAccountId)).map((r) => ({
+    name: r.first_name || r.username || 'Foydalanuvchi',
+    profit: r.close_time ? Number(r.last_profit) || 0 : null,
+    currency: r.currency ?? null,
+  })).sort((a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity))
+}
 export async function listWins(db, limit = 100) {
   const rows = await db.all(
     `SELECT t.account_id, t.ticket, t.symbol, t.type, t.entry, t.tp, t.close_price, t.close_time, t.close_reason,
@@ -9,7 +25,7 @@ export async function listWins(db, limit = 100) {
      LEFT JOIN users u ON u.id = a.user_id
      WHERE a.role = 'trader' AND COALESCE(t.is_copy, 0) = 0 AND t.close_time IS NOT NULL AND t.last_profit > 0
      ORDER BY t.close_time DESC LIMIT ?`, [limit])
-  return rows.map((r) => {
+  return Promise.all(rows.map(async (r) => {
     const buy = Number(r.type) === 0
     const entry = Number(r.entry) || 0
     const exit = Number(r.close_price) || 0
@@ -28,6 +44,7 @@ export async function listWins(db, limit = 100) {
       percent: entry > 0 && exit > 0 ? ((buy ? exit - entry : entry - exit) / entry) * 100 : null,
       tpHit,
       closedAt: Number(r.close_time) * 1000,
+      copiers: await listCopiers(db, r.account_id, Number(r.ticket)),
     }
-  })
+  }))
 }

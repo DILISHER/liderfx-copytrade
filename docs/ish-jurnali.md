@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Lentada nusxalaganlar paneli
+- Har bitim tagida nusxalagan followerlar: ism + $ natija (zarar ham) yoki "ochiq"; profilga o'tish yo'q. G'alaba foizi qo'shilmadi (profilda bor).
+- Ochiq savol: ism va summalar hammaga ko'rinadi — follower roziligi/yashirish tugmasi tavsiya qilindi.
+- Tekshirildi: build, 53/53, 390px. Push qilinmadi.
+
 ## 2026-12-22 — Chat qoidalari o'zgardi + "Foydali bitimlar" lentasi
 - Chat faqat ochiq bitimda; follower faqat o'z va treyder xabarini ko'radi; 15 xabar/daqiqa; yopilgach faqat shaxsiy izoh.
 - `server/winsFeed.mjs`, `GET /api/wins`, `WinsFeed.tsx` (Menyu): foydali/TP yopilgan treyder bitimlari, barcha foydalanuvchiga; $ va lot ko'rsatilmaydi.
@@ -86,14 +91,5 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Backend `liderfx-copytrade-backend` Render'da allaqachon bor (`main` branchdan, eski kod).
 - Backend `CORS_ORIGIN` ga yangi manzil qo'shildi (Netlify va localhost ham qoldi), backend qayta deploy qilindi, /api/health ok.
 - Qilinmadi: BotFather'da Mini App manzilini almashtirish; `main`ga merge.
-
----
-
-## 2026-12-21 — Portfel/Jurnal/Statistika dizayni, token olib tashlandi (`copyfx-dizayn-2`)
-
-- Portfel: hisob kartasi (balans/equity/P&L, rol tugmasi, ochiq pozitsiyalar, SAVE tasdig'i, pauza switch, yig'iladigan "Nusxa hajmi va risk").
-- Pozitsiyalar va tarix, Jurnal, Statistika qayta yozildi (`TradingPages.tsx`, yangi `TradeCard.tsx`, `utils/tradeNotes.ts`). Jurnalda har ochiq/yopiq bitimga izoh (treyder va follower hisobi alohida); izoh qurilmada, `ct_trade_notes_v1` kaliti serverda ruxsat etildi (`server/index.mjs`, qayta ishga tushirish kerak).
-- Broker ulash ekranidan "Kompyuter agenti (token)" bo'limi olib tashlandi (backend token API'lari o'zgarmadi).
-- Tekshirildi: `npm run build`, `npm run test:backend` (41 ta), soxta API bilan skrinshotlar. Tekshirilmadi: haqiqiy backend, Telegram ichida ochish.
 
 ---
