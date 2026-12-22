@@ -17,6 +17,8 @@ import { BottomNav } from './components/BottomNav'
 import { TopBar } from './components/TopBar'
 import { DrawerMenu } from './components/DrawerMenu'
 import { Mt5AccountLink } from './components/Mt5AccountLink'
+import { HelpPage } from './components/HelpPage'
+import { NOTIFICATIONS } from './features'
 import { Settings } from './components/Settings'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { RiskPage } from './components/RiskPage'
@@ -47,7 +49,7 @@ const TITLES: Partial<Record<Tab, string>> = {
   markets: 'Bozorlar',
   leaderboard: 'Reyting',
   notifications: 'Bildirishnomalar',
-  menu: 'Sozlamalar',
+  menu: 'Xavfsizlik, til va mavzu',
   register: 'Ro‘yxatdan o‘tish',
   support: 'Yordam',
   risk: 'Risk menejment',
@@ -413,7 +415,7 @@ export default function App() {
             {tab === 'groups' && <ComingSoonPage title="My Groups" text="Guruh kopiyalari" />}
             {tab === 'subscription' && <ComingSoonPage title="Subscription" text="Tarif va kuzatuv rejasi" />}
             {tab === 'billing' && <ComingSoonPage title="Billing" text="To‘lovlar tarixi" />}
-            {tab === 'support' && <ComingSoonPage title="Support" text="Yordam va aloqa" />}
+            {tab === 'support' && <HelpPage />}
             {tab === 'market' && (
               <Marketplace
                 traders={TRADERS}
@@ -431,7 +433,7 @@ export default function App() {
               <Portfolio />
             )}
             {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
-            {tab === 'notifications' && (
+            {NOTIFICATIONS && tab === 'notifications' && (
               <Notifications
                 notifications={notifications}
                 settings={settings}
@@ -454,22 +456,15 @@ export default function App() {
                 onLinkAccount={openMt5Link}
               />
             )}
-            {tab === 'register' && <Registration onDone={() => changeTab('menu')} />}
+            {tab === 'register' && <Registration />}
             {tab === 'menu' && (
               <Settings
                 user={user}
-                isTelegram={isTelegram}
                 darkMode={darkMode}
                 onDarkModeChange={setDarkMode}
                 language={language}
                 onLanguageChange={setLanguage}
-                notificationSettings={settings}
-                onOpenNotifications={() => changeTab('notifications')}
-                onOpenRegister={() => changeTab('register')}
-                onOpenPortfolio={() => changeTab('portfolio')}
-                onOpenProfile={() => changeTab('profile')}
                 onClearLocalData={() => { localStorage.clear(); window.location.reload() }}
-                onNavigate={changeTab}
               />
             )}
           </>

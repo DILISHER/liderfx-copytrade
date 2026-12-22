@@ -1,170 +1,82 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from './Icons'
-import type { NotificationSettings } from '../types'
 import { isLanguageId, LANGUAGE_OPTIONS, t, type LanguageId } from '../i18n'
 
-interface TgUser {
-  id: number
-  first_name: string
-  last_name?: string
-  username?: string
-  photo_url?: string
-}
-
 interface Props {
-  user?: TgUser | null
-  isTelegram: boolean
+  user?: { id: number } | null
   darkMode: boolean
   onDarkModeChange: (value: boolean) => void
   language: LanguageId
   onLanguageChange: (value: LanguageId) => void
-  notificationSettings: NotificationSettings
-  onOpenNotifications: () => void
-  onOpenRegister: () => void
-  onOpenPortfolio: () => void
-  onOpenProfile: () => void
   onClearLocalData: () => void
-  onNavigate: (t: import('../types').Tab) => void
 }
 
-interface BasicInformation {
-  firstName: string
-  lastName: string
-  username: string
-  email: string
-  photoUrl: string
-}
-
-interface ExternalAccounts {
-  telegram: string
-  instagram: string
-  youtube: string
-}
-
-const read = <T,>(key: string, fallback: T): T => {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) as T : fallback
-  } catch {
-    return fallback
-  }
-}
-
-export function Settings({
-  user, isTelegram, darkMode, onDarkModeChange, language, onLanguageChange,
-  notificationSettings, onOpenNotifications, onClearLocalData,
-}: Props) {
+// Faqat xavfsizlik, til va mavzu. Shaxsiy ma'lumot "Ro'yxatdan o'tish" ekranida.
+export function Settings({ user, darkMode, onDarkModeChange, language, onLanguageChange, onClearLocalData }: Props) {
   const tr = (key: Parameters<typeof t>[1]) => t(language, key)
-  const [basic, setBasic] = useState<BasicInformation>(() => read('ct_basic_info_v1', {
-    firstName: user?.first_name ?? '', lastName: user?.last_name ?? '', username: user?.username ?? '', email: '', photoUrl: user?.photo_url ?? '',
-  }))
-  const [external, setExternal] = useState<ExternalAccounts>(() => read('ct_external_accounts_v1', { telegram: '', instagram: '', youtube: '' }))
+  const [copied, setCopied] = useState(false)
   // Avvalgi versiyadagi soxta 2FA maxfiy kalitni brauzerda ochiq saqlardi — uni o'chiramiz.
   useEffect(() => { try { localStorage.removeItem('ct_2fa_v1') } catch { /* ignore */ } }, [])
 
-  const referralLink = useMemo(() => {
-    const id = user?.id ?? 'demo'
-    return `https://t.me/LiderFX_bot?startapp=ref_${id}`
-  }, [user?.id])
+  const referralLink = useMemo(() => `https://t.me/LiderFX_bot?startapp=ref_${user?.id ?? 'demo'}`, [user?.id])
 
-  const currentDevice = `${navigator.userAgent} · ${navigator.language}`
-
-  const saveBasic = (next: BasicInformation) => {
-    setBasic(next)
-    localStorage.setItem('ct_basic_info_v1', JSON.stringify(next))
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(referralLink); setCopied(true) } catch { /* clipboard yo'q */ }
   }
 
-  const saveExternal = (next: ExternalAccounts) => {
-    setExternal(next)
-    localStorage.setItem('ct_external_accounts_v1', JSON.stringify(next))
-  }
-
-  const copy = async (text: string) => {
-    try { await navigator.clipboard.writeText(text) } catch { /* clipboard yo'q */ }
-  }
-
-  const shareReferral = async () => {
+  const share = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: 'CopyTrade', url: referralLink }) ; return } catch { /* user canceled */ }
+      try { await navigator.share({ title: 'CopyTrade', url: referralLink }); return } catch { /* bekor qilindi */ }
     }
-    await copy(referralLink)
+    await copy()
   }
 
   return (
-    <div className="screen settings-screen">
-      <header className="page-head">
-        <div>
-          <h1>{tr('menu')}</h1>
-          <p>{tr('nastroyka')}</p>
+    <div className="screen">
+      <section className="panel">
+        <h3 className="st-title"><Icon name="flame" size={16} /> {tr('darkMode')}</h3>
+        <div className="segmented">
+          <button type="button" className={darkMode ? '' : 'active'} onClick={() => onDarkModeChange(false)}>Yorug‘</button>
+          <button type="button" className={darkMode ? 'active' : ''} onClick={() => onDarkModeChange(true)}>Qorong‘i</button>
         </div>
-      </header>
-
-
-
-
-      <section className="settings-card">
-        <h3>{tr('nastroyka')}</h3>
-        <label className="settings-row">
-          <span><Icon name="flame" size={17} /> {tr('darkMode')}</span>
-          <input type="checkbox" checked={darkMode} onChange={(e) => onDarkModeChange(e.target.checked)} />
-        </label>
-        <label className="settings-row">
-          <span>{tr('language')}</span>
-          <select value={language} onChange={(e) => onLanguageChange(isLanguageId(e.target.value) ? e.target.value : 'uz')}>
-            {LANGUAGE_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.native} · {o.label}</option>)}
-          </select>
-        </label>
       </section>
 
-      <section className="settings-card">
-        <h3>{tr('accountSecurity')}</h3>
-        <div className="settings-subtitle">{tr('basicInformation')}</div>
-        <div className="settings-grid">
-          <label>Ism<input value={basic.firstName} onChange={(e) => saveBasic({ ...basic, firstName: e.target.value })} /></label>
-          <label>Familiya<input value={basic.lastName} onChange={(e) => saveBasic({ ...basic, lastName: e.target.value })} /></label>
-          <label>Username<input value={basic.username} onChange={(e) => saveBasic({ ...basic, username: e.target.value })} /></label>
-          <label>Email<input value={basic.email} onChange={(e) => saveBasic({ ...basic, email: e.target.value })} /></label>
-          <label>Avatar URL<input value={basic.photoUrl} onChange={(e) => saveBasic({ ...basic, photoUrl: e.target.value })} /></label>
+      <section className="panel">
+        <h3 className="st-title"><Icon name="grid" size={16} /> {tr('language')}</h3>
+        <div className="st-list">
+          {LANGUAGE_OPTIONS.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className={`st-option ${language === o.id ? 'on' : ''}`}
+              aria-pressed={language === o.id}
+              onClick={() => { if (isLanguageId(o.id)) onLanguageChange(o.id) }}
+            >
+              <span>{o.native}</span>
+              {language === o.id && <Icon name="check" size={16} />}
+            </button>
+          ))}
         </div>
+      </section>
 
-        <div className="settings-subtitle">{tr('externalAccounts')}</div>
-        <div className="external-grid">
-          <label>Telegram<input value={external.telegram || (user?.username ? `@${user.username}` : '')} disabled={!isTelegram && !external.telegram} onChange={(e) => saveExternal({ ...external, telegram: e.target.value })} /></label>
-          <label>Instagram<input placeholder="@instagram" value={external.instagram} onChange={(e) => saveExternal({ ...external, instagram: e.target.value })} /></label>
-          <label>YouTube<input placeholder="@youtube" value={external.youtube} onChange={(e) => saveExternal({ ...external, youtube: e.target.value })} /></label>
-          <button className="btn-outline" type="button">{tr('connect')} Telegram / Instagram / YouTube</button>
-        </div>
-
-        <div className="settings-subtitle">{tr('googleAuthenticator')}</div>
-        <p className="settings-note">
-          Hozir ilovaga kirish Telegram akkauntingiz orqali tekshiriladi. Himoyani kuchaytirish uchun Telegram’da
-          “Ikki bosqichli tasdiqlash” ni yoqing (Sozlamalar → Maxfiylik). Ilova ichidagi Authenticator kodi
-          server tomonida tekshiruv bilan keyingi bosqichda qo‘shiladi.
+      <section className="panel">
+        <h3 className="st-title"><Icon name="shield" size={16} /> {tr('securityPrivacy')}</h3>
+        <p className="st-text">
+          Ilovaga kirish Telegram akkauntingiz orqali tekshiriladi. Himoyani kuchaytirish uchun Telegram’da
+          “Ikki bosqichli tasdiqlash” ni yoqing (Sozlamalar → Maxfiylik).
         </p>
-
-        <div className="settings-subtitle">{tr('loggedInDevice')}</div>
-        <div className="device-row"><Icon name="shield" size={17} /><span>{tr('currentDevice')}</span><small>{currentDevice}</small></div>
-
-        <div className="settings-subtitle">{tr('referralLink')}</div>
-        <div className="referral-row"><input readOnly value={referralLink} /><button className="btn-outline" onClick={() => copy(referralLink)}>{tr('copy')}</button><button className="btn-outline" onClick={shareReferral}>{tr('share')}</button></div>
-
-        <div className="settings-actions"><button className="btn-outline" onClick={onClearLocalData}>{tr('clearLocalData')}</button></div>
+        <div className="st-sub">{tr('loggedInDevice')}</div>
+        <div className="st-device"><strong>{tr('currentDevice')}</strong><small>{navigator.userAgent} · {navigator.language}</small></div>
+        <button type="button" className="btn-outline block" onClick={onClearLocalData}>{tr('clearLocalData')}</button>
       </section>
 
-
-      <section className="settings-card">
-        <h3>{tr('notifications')}</h3>
-        <div className="notification-summary">
-          {Object.entries(notificationSettings).map(([key, value]) => <span key={key} className={value ? 'on' : ''}>{key}</span>)}
+      <section className="panel">
+        <h3 className="st-title"><Icon name="users" size={16} /> {tr('referralLink')}</h3>
+        <div className="st-device"><small>{referralLink}</small></div>
+        <div className="st-row">
+          <button type="button" className="btn-outline" onClick={copy}>{copied ? 'Nusxa olindi' : tr('copy')}</button>
+          <button type="button" className="btn-outline" onClick={share}>{tr('share')}</button>
         </div>
-        <button className="btn-outline" onClick={onOpenNotifications}>{tr('notifications')}</button>
-      </section>
-
-      <section className="settings-card">
-        <h3>{tr('securityPrivacy')}</h3>
-        <p>Demo rejim. Real money yo'q. `initData` server tekshiriladi; `initDataUnsafe` ishonchsiz.</p>
-        <h3>{tr('support')}</h3><p>@LiderFX_bot</p>
-        <h3>{tr('about')}</h3><p>CopyTrade Mini App · demo/simulyatsiya.</p>
       </section>
     </div>
   )

@@ -463,3 +463,23 @@ body { font-variant-numeric: tabular-nums; }
 .rg-table .up { color: var(--up); }
 .rg-table .down { color: var(--down); }
 .rg-table td small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+
+/* Sozlamalar, ro'yxatdan o'tish, yordam */
+.panel h3.st-title { display: flex; align-items: center; gap: 8px; }
+.st-list { display: flex; flex-direction: column; gap: 6px; }
+.st-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; }
+.st-option.on { border-color: var(--accent); color: var(--accent); }
+.st-text { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 0 0 12px; }
+.st-sub { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.st-device { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); margin-bottom: 10px; }
+.st-device small { color: var(--muted); overflow-wrap: anywhere; }
+.st-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.st-row .btn-outline { justify-content: center; }
+.st-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.st-save.saved, .st-save.saved:hover, :root[data-theme='dark'] .st-save.saved { background: #16a36a; border-color: #16a36a; color: #fff; }
+.st-error { color: #ef4d5a; font-size: 12px; margin: 8px 0 0; text-align: center; }
+.cfx-field em { font-style: normal; font-size: 11.5px; }
+.cfx-field.bad em { color: #ef4d5a; }
+.cfx-field.bad input { border-color: #ef4d5a; }
+.cfx-field.good em, .cfx-field.good input { border-color: #16a36a; }
+.cfx-field.good em { color: #16a36a; }

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Icon } from './Icons'
-import { BrokerSection } from './BrokerSection'
 import { useT } from '../i18n'
 import type { TraderRole } from '../types'
 
@@ -11,89 +10,154 @@ interface RegistrationData {
   email: string
   photoUrl: string
   age: number | ''
+  tradingSince: string
   propCompanies: string
+  results: string
+  risk: string
+  signalType: string
+  fee: string
   externalAccounts: { telegram: string; instagram: string; youtube: string }
-  exchangeAccounts: string
   kycVerified: boolean
   twoFactorPlanned: boolean
 }
 
-export function Registration({ onDone }: { onDone: () => void }) {
+const EMPTY: RegistrationData = {
+  role: 'copy_trader', firstName: '', lastName: '', email: '', photoUrl: '', age: '',
+  tradingSince: '', propCompanies: '', results: '', risk: '', signalType: '', fee: '',
+  externalAccounts: { telegram: '', instagram: '', youtube: '' }, kycVerified: false, twoFactorPlanned: false,
+}
+
+const loadSaved = (): RegistrationData => {
+  try {
+    const raw = localStorage.getItem('ct_registration_v1')
+    return raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY
+  } catch {
+    return EMPTY
+  }
+}
+
+const nameError = (value: string, label: string) => {
+  const v = value.trim()
+  if (!v) return `${label} kiritilishi shart`
+  if (!/^[\p{L}\s'‘’ʻʼ`-]+$/u.test(v)) return `${label} faqat harflardan iborat bo‘lsin`
+  if ((v.match(/\p{L}/gu) ?? []).length < 4) return `${label} kamida 4 ta harf bo‘lsin`
+  return ''
+}
+
+const validate = (f: RegistrationData) => ({
+  firstName: nameError(f.firstName, 'Ism'),
+  lastName: nameError(f.lastName, 'Familiya'),
+  age: f.age === '' ? 'Yosh kiritilishi shart'
+    : !Number.isInteger(f.age) || f.age < 18 || f.age > 100 ? 'Yosh 18 dan 100 gacha bo‘lsin' : '',
+  email: !f.email.trim() ? 'Email kiritilishi shart'
+    : !/^[^\s@]+@[^\s@]+\.[\p{L}]{2,}$/u.test(f.email.trim()) ? 'Email noto‘g‘ri. Masalan: ism@gmail.com' : '',
+})
+
+export function Registration() {
   const tr = useT()
-  const [form, setForm] = useState<RegistrationData>({
-    role: 'copy_trader', firstName: '', lastName: '', email: '', photoUrl: '', age: '',
-    propCompanies: '', externalAccounts: { telegram: '', instagram: '', youtube: '' },
-    exchangeAccounts: '', kycVerified: false, twoFactorPlanned: false,
-  })
+  const [form, setForm] = useState<RegistrationData>(loadSaved)
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [saved, setSaved] = useState(false)
+  const errors = validate(form)
+
+  const update = (patch: Partial<RegistrationData>) => { setSaved(false); setForm((f) => ({ ...f, ...patch })) }
 
   const save = () => {
+    setTouched({ firstName: true, lastName: true, age: true, email: true })
+    if (Object.values(errors).some(Boolean)) return
     localStorage.setItem('ct_registration_v1', JSON.stringify(form))
     localStorage.setItem('ct_user_role_v1', form.role)
-    onDone()
+    setSaved(true)
   }
 
-  return (
-    <div className="screen settings-screen">
-      <header className="page-head"><div><h1>Royxatdan o'tish</h1><p>Avval rolingizni tanlang</p></div></header>
+  // Majburiy maydon: yozilganda darhol "to'g'ri" yoki xato sababi chiqadi.
+  const required = (key: keyof ReturnType<typeof validate>, label: string, props: { type?: string; inputMode?: 'numeric' | 'email' }) => {
+    const value = String(form[key])
+    const show = touched[key] || value !== ''
+    const error = errors[key]
+    return (
+      <label className={`cfx-field ${show ? (error ? 'bad' : 'good') : ''}`}>
+        <span>{label} *</span>
+        <input
+          {...props}
+          value={value}
+          aria-invalid={show && !!error}
+          onBlur={() => setTouched((x) => ({ ...x, [key]: true }))}
+          onChange={(e) => update({ [key]: key === 'age' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })}
+        />
+        {show && <em>{error || '✓ To‘g‘ri'}</em>}
+      </label>
+    )
+  }
 
-      <section className="settings-card">
-        <h3>Siz kimsiz?</h3>
+  const optional = (label: string, value: string, onChange: (v: string) => void, placeholder = '') => (
+    <label className="cfx-field">
+      <span>{label}</span>
+      <input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  )
+
+  const ext = form.externalAccounts
+  const setExt = (patch: Partial<typeof ext>) => update({ externalAccounts: { ...ext, ...patch } })
+
+  return (
+    <div className="screen">
+      <section className="panel">
+        <h3 className="st-title"><Icon name="users" size={16} /> Siz kimsiz?</h3>
         <div className="role-grid">
-          <button className={form.role === 'copy_trader' ? 'role-card active' : 'role-card'} onClick={() => setForm({ ...form, role: 'copy_trader' })}>
-            <Icon name="user" size={20} /><strong>Oddiy copy-trader</strong><small>Boshqa treyderlarni kopiyalaydi, o'z signali sotmaydi</small>
+          <button type="button" className={form.role === 'copy_trader' ? 'role-card active' : 'role-card'} onClick={() => update({ role: 'copy_trader' })}>
+            <Icon name="user" size={20} /><strong>Oddiy copy-trader</strong><small>Boshqa treyderlarni nusxalaydi</small>
           </button>
-          <button className={form.role === 'trader' ? 'role-card active' : 'role-card'} onClick={() => setForm({ ...form, role: 'trader' })}>
-            <Icon name="trophy" size={20} /><strong>Treyder</strong><small>O'z signalini sotadi va kopiyalanadi</small>
+          <button type="button" className={form.role === 'trader' ? 'role-card active' : 'role-card'} onClick={() => update({ role: 'trader' })}>
+            <Icon name="trophy" size={20} /><strong>Treyder</strong><small>O‘z signalini beradi va nusxalanadi</small>
           </button>
         </div>
-        <p className="settings-note">Rol keyin `Basic information`da belgilanadi. Treyder roli ko'rsatkichlar + account/KYC + risk bilan tekshiriladi; **real backend rol tekshiruvi keyin**.</p>
       </section>
 
-      <section className="settings-card">
-        <h3>{tr('basicInformation')}</h3>
-        <div className="settings-grid">
-          <label>Ism<input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} /></label>
-          <label>Familiya<input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} /></label>
-          <label>Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-          <label>Yosh<input type="number" min={1} value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value ? Number(e.target.value) : '' })} /></label>
-          <label>Avatar URL<input value={form.photoUrl} onChange={(e) => setForm({ ...form, photoUrl: e.target.value })} /></label>
-        </div>
+      <section className="panel">
+        <h3 className="st-title"><Icon name="user" size={16} /> {tr('basicInformation')}</h3>
+        {required('firstName', 'Ism', {})}
+        {required('lastName', 'Familiya', {})}
+        {required('age', 'Yosh', { inputMode: 'numeric' })}
+        {required('email', 'Email', { type: 'email', inputMode: 'email' })}
+        {optional('Avatar URL', form.photoUrl, (v) => update({ photoUrl: v }))}
       </section>
 
       {form.role === 'trader' && (
-        <section className="settings-card">
-          <h3>Treyder uchun alohida ro'yxatdan o'tish</h3>
-          <div className="settings-grid">
-            <label>Trading boshlangan yil<input type="number" placeholder="2023" /></label>
-            <label>Prop kompaniyalar<input value={form.propCompanies} onChange={(e) => setForm({ ...form, propCompanies: e.target.value })} placeholder="Kompaniya nomlari" /></label>
-            <label>Umumiy ko'rsatkichlar<input placeholder="ROI, winrate, drawdown" /></label>
-            <label>Risk<input placeholder="Past / O'rtacha / Yuqori" /></label>
-            <label>Signal turi<input placeholder="Scalping, swing, prop signal" /></label>
-            <label>Performance fee %<input type="number" min={0} /></label>
-          </div>
+        <section className="panel">
+          <h3 className="st-title"><Icon name="trophy" size={16} /> Treyder ma’lumotlari</h3>
+          {optional('Trading boshlangan yil', form.tradingSince, (v) => update({ tradingSince: v }), '2023')}
+          {optional('Prop kompaniyalar', form.propCompanies, (v) => update({ propCompanies: v }), 'Kompaniya nomlari')}
+          {optional('Umumiy ko‘rsatkichlar', form.results, (v) => update({ results: v }), 'ROI, winrate, drawdown')}
+          {optional('Risk', form.risk, (v) => update({ risk: v }), 'Past / O‘rtacha / Yuqori')}
+          {optional('Signal turi', form.signalType, (v) => update({ signalType: v }), 'Scalping, swing')}
+          {optional('Performance fee %', form.fee, (v) => update({ fee: v }))}
         </section>
       )}
 
-      <section className="settings-card">
-        <h3>{tr('externalAccounts')}</h3>
-        <div className="external-grid">
-          <label>Telegram<input value={form.externalAccounts.telegram} onChange={(e) => setForm({ ...form, externalAccounts: { ...form.externalAccounts, telegram: e.target.value } })} /></label>
-          <label>Instagram<input value={form.externalAccounts.instagram} onChange={(e) => setForm({ ...form, externalAccounts: { ...form.externalAccounts, instagram: e.target.value } })} /></label>
-          <label>YouTube<input value={form.externalAccounts.youtube} onChange={(e) => setForm({ ...form, externalAccounts: { ...form.externalAccounts, youtube: e.target.value } })} /></label>
-        </div>
-        <h3>{tr('accountSecurity')}</h3>
-        <div className="external-grid">
-          <label>MT5 hisoblari<input value={form.exchangeAccounts} onChange={(e) => setForm({ ...form, exchangeAccounts: e.target.value })} placeholder="MT5 login / server" /></label>
-          <label>Prop accountlar<input placeholder="Prop company accountlari" /></label>
-          <label>Broker accountlar<input placeholder="Forex broker" /></label>
-          <label>KYC<button type="button" className="btn-outline" onClick={() => setForm({ ...form, kycVerified: !form.kycVerified })}>{form.kycVerified ? 'KYC tayyor' : 'KYC ulash'}</button></label>
-          <label>{tr('googleAuthenticator')}<button type="button" className="btn-outline" onClick={() => setForm({ ...form, twoFactorPlanned: !form.twoFactorPlanned })}>{form.twoFactorPlanned ? '2FA' : '2FA ulash'}</button></label>
+      <section className="panel">
+        <h3 className="st-title"><Icon name="grid" size={16} /> {tr('externalAccounts')}</h3>
+        {optional('Telegram', ext.telegram, (v) => setExt({ telegram: v }), '@username')}
+        {optional('Instagram', ext.instagram, (v) => setExt({ instagram: v }), '@instagram')}
+        {optional('YouTube', ext.youtube, (v) => setExt({ youtube: v }), '@youtube')}
+      </section>
+
+      <section className="panel">
+        <h3 className="st-title"><Icon name="shield" size={16} /> Tasdiqlash</h3>
+        <div className="st-row">
+          <button type="button" className="btn-outline" onClick={() => update({ kycVerified: !form.kycVerified })}>{form.kycVerified ? 'KYC tayyor' : 'KYC ulash'}</button>
+          <button type="button" className="btn-outline" onClick={() => update({ twoFactorPlanned: !form.twoFactorPlanned })}>{form.twoFactorPlanned ? '2FA' : '2FA ulash'}</button>
         </div>
       </section>
 
-      <BrokerSection title="Broker ulash" storageKey={form.role === 'trader' ? 'ct_broker_trader_v1' : 'ct_broker_user_v1'} role={form.role} />
-
-      <button className="btn" onClick={save}><Icon name="check" size={16} /> Saqlash va davom etish</button>
+      <section className="panel">
+        <button type="button" className={`btn-primary block st-save ${saved ? 'saved' : ''}`} onClick={save}>
+          <Icon name="check" size={16} /> {saved ? 'Saqlandi' : 'Saqlash va davom etish'}
+        </button>
+        {Object.values(touched).some(Boolean) && Object.values(errors).some(Boolean) && (
+          <p className="st-error">Yulduzchali maydonlarni to‘g‘ri to‘ldiring.</p>
+        )}
+      </section>
     </div>
   )
 }

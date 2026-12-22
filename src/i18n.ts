@@ -12,9 +12,9 @@ export type LanguageId = typeof LANGUAGE_OPTIONS[number]['id']
 
 const STRINGS = {
   uz: {
-    menu: 'Menyu', nastroyka: 'Nastroyka', darkMode: 'Dark mode', accountSecurity: 'Account and security', notifications: 'Notifications',
-    basicInformation: 'Basic information', externalAccounts: 'External accounts', googleAuthenticator: 'Google authenticator', loggedInDevice: 'Logged in device',
-    referralLink: 'Referral link', language: 'Til', copy: 'Nusxalash', connect: 'Ulash', share: 'Ulashish', currentDevice: 'Joriy qurilma',
+    menu: 'Menyu', nastroyka: 'Nastroyka', darkMode: 'Mavzu', accountSecurity: 'Account and security', notifications: 'Notifications',
+    basicInformation: 'Shaxsiy ma’lumot', externalAccounts: 'Ijtimoiy tarmoqlar', googleAuthenticator: 'Google authenticator', loggedInDevice: 'Kirgan qurilma',
+    referralLink: 'Taklif havolasi', language: 'Til', copy: 'Nusxalash', connect: 'Ulash', share: 'Ulashish', currentDevice: 'Joriy qurilma',
     clearLocalData: 'Mahalliy ma\'lumotni tozalash', profile: 'Profil', securityPrivacy: 'Xavfsizlik va maxfiylik', support: 'Yordam', about: 'Haqida',
     dashboard: 'Boshqaruv', results: 'Natijalar', market: 'Treyderlar', portfolio: 'Portfel', leaderboard: 'Reyting', traders: 'Treyderlar', baskets: 'Basketlar', squads: 'Squadlar',
     marketplaceDesc: 'Treyderlar o\'z signallarini sotadi · copy-trading', live: 'LIVE', searchPlaceholder: 'Treyder yoki strategiya qidirish...',
