@@ -3,7 +3,7 @@
 const SECTIONS: { title: string; items: string[] }[] = [
   { title: '1. Boshlash', items: [
     'Ilovani Telegram botdagi tugma orqali oching.',
-    'Menyu yoki Portfeldan «Broker ulash» ni oching.',
+    'Pastdagi «Profil» bo‘limidan «Broker ulash» ni oching.',
     'Rolni tanlang: Follower (bitim nusxalanadi) yoki Treyder (bitimlaringiz signal bo‘ladi).',
     'MT5 login, server va parolni yozib, «Hisobni ulash» ni bosing. Avval demo hisobda sinang.',
   ] },

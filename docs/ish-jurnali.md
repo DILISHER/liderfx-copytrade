@@ -88,14 +88,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Tekshirildi: `npm run build` o'tdi; Profil skrinshoti xatosiz. Tekshirilmadi: haqiqiy MT5 hisoblar bilan ro'yxat ko'rinishi.
 
 ---
-
-## 2026-12-21 — CopyFX prototip dizayni (2-bosqich), branch `copyfx-dizayn-2`
-
-- Yangi: `src/components/InfoTip.tsx` (atamalar yonida "!" izohi, pastdan sheet), `src/hooks/useCountUp.ts` (Asosiy ekrandagi kapital raqami sanab chiqadi).
-- O'zgardi: `TraderDetail.tsx` (ROI/G'alaba/Drawdown bir qatorda + Umumiy/DNA/Bitimlar tablari), `TraderCard.tsx` (3 ustunli risk o'lchagich), `Dashboard.tsx` (izohlar), `Sparkline.tsx` (chizilish animatsiyasi), `copyfx.css` (yangi stillar, neytral tab, tekis hero).
-- Tekshirildi: `npm run build` o'tdi; 390x844 skrinshotlar (Asosiy, Treyderlar, trader profili, izoh sheet, DNA tab) xatosiz.
-- Tekshirilmadi: `npm run test:backend` (backend o'zgarmadi); haqiqiy MT5 ulangan holat; yorug' mavzu; Netlify deploy.
-- Raqamlar o'ylab topilmadi (ticker va "Moslik %" qoldirildi: haqiqiy kotirovka/DNA kerak).
-- Keyingi: branchni main bilan birlashtirish (foydalanuvchi tasdig'i bilan), Portfel/Profil/Hamyonga izohlar qo'shish.
-
----
