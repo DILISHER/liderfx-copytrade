@@ -143,11 +143,10 @@ export function Dashboard({
       {error && <p className="mt5-error">{error}</p>}
 
       <QuoteTicker />
-      <CapitalCard equity={totals.balance == null ? null : totals.equity} balance={totals.balance} trades={closedPoints} loading={loading} />
+      <CapitalCard equity={totals.balance == null ? null : totals.equity} balance={totals.balance} free={totals.free} trades={closedPoints} loading={loading} />
 
-      <div className="stats3">
+      <div className="stats3 two">
         <div><small>Ochiq P&amp;L<InfoTip term="openpl" /></small><b className={totals.open >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(totals.open)}</b></div>
-        <div><small>Bo‘sh marja<InfoTip term="freemargin" /></small><b>{loading ? '…' : usd(totals.free)}</b></div>
         <div><small>G‘alaba<InfoTip term="win" /></small><b>{closed.winRate == null ? '—' : `${closed.winRate}%`}</b></div>
       </div>
 

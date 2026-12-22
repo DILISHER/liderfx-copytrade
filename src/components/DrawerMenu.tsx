@@ -21,7 +21,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Tahlil',
     items: [
       { id: 'journal', icon: 'copy', label: 'Jurnal' },
-      { id: 'analytics', icon: 'chart', label: 'Statistika' },
+      { id: 'analytics', icon: 'pie', label: 'Statistika' },
       { id: 'calendar', icon: 'calendar', label: 'Kalendar' },
       { id: 'leaderboard', icon: 'trophy', label: 'Reyting' },
       { id: 'risk', icon: 'chart', label: 'Risk menejment' },

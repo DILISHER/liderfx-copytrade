@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — ro'yxat serverga, 3 harf, KYC/2FA olindi (push qilinmagan)
+- `server/registration.mjs` + test; `ct_registration_v1` kaliti (`server/index.mjs`). Ishlashi uchun `main` (backend) deploy kerak.
+- Supabase bazasi ishlayapti (4 user). Server rad etsa, ilova "faqat qurilmada saqlandi" deydi.
+- Keyin kerak: maxfiylik roziligi va ma'lumotni o'chirish; admin ro'yxatni ko'radigan joy yo'q.
+
 ## 2026-12-22 — sozlamalar, ro'yxatdan o'tish, yordam (push qilinmagan)
 - `Settings.tsx`: faqat mavzu, til, xavfsizlik, taklif havolasi (panellar).
 - `Registration.tsx`: broker ulash va MT5/Prop/Broker maydonlari olindi; ism/familiya (≥4 harf), yosh (18–100), email tekshiruvi; saqlanganda yashil tugma.

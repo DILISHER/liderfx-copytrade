@@ -642,3 +642,6 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .eye-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 6px; padding: 0; vertical-align: middle; background: none; border: 0; color: var(--muted); cursor: pointer; }
 .drawer-balance-wrap { position: relative; }
 .drawer-balance-wrap > .eye-btn { position: absolute; right: 40px; top: 18px; }
+.cap-free { color: var(--muted); font-size: 12px; margin: 2px 0; }
+.cap-free b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.stats3.two { grid-template-columns: repeat(2, 1fr); }

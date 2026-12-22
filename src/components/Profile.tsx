@@ -11,8 +11,6 @@ interface Props {
   isTelegram: boolean
   onNavigate: (t: Tab) => void
   onLinkAccount: () => void
-  darkMode: boolean
-  onDarkModeChange: (v: boolean) => void
   language: LanguageId
   notificationsOn: boolean
   onNotificationsChange: (v: boolean) => void
@@ -24,7 +22,7 @@ function Toggle({ on, label, disabled, onClick }: { on: boolean; label: string; 
 
 // Profil = shaxsiy ma'lumot (kim, nechta hisob ulangan, xavfsizlik).
 // Bo'limlarga o'tish menyuda (DrawerMenu), hisoblar va balans Portfelda.
-export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode, onDarkModeChange, language, notificationsOn, onNotificationsChange }: Props) {
+export function Profile({ user, isTelegram, onNavigate, onLinkAccount, language, notificationsOn, onNotificationsChange }: Props) {
   const [pinOn, setPinOn] = useState(hasPin)
   // Treyder bo'limlari faqat "Treyder" sifatida ro'yxatdan o'tganlarga ko'rinadi.
   const [role, setRole] = useState(() => localStorage.getItem('ct_user_role_v1'))
@@ -115,7 +113,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
       </section>
 
       <section className="set-group">
-        {row('wallet', 'Broker hisobi', onLinkAccount)}
+        {row('bank', 'Broker hisobi', onLinkAccount)}
         {row('wallet', 'To‘lov usullari', () => onNavigate('payments'))}
         {row('check', 'Ro‘yxatdan o‘tish', () => onNavigate('register'))}
         {isTrader && row('chart', 'Mening treyder sahifam', () => onNavigate('mypage'))}
@@ -139,7 +137,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
             <button type="button" className="btn-primary block" disabled={pinForm.first.length !== 4 || (!pinOn && pinForm.second.length !== 4)} onClick={() => void submitPin()}>{pinOn ? 'PIN-kodni o‘chirish' : 'PIN-kodni yoqish'}</button>
           </div>
         )}
-        {row('shield', 'Xavfsizlik markazi', () => onNavigate('security'))}
+        {row('shieldCheck', 'Xavfsizlik markazi', () => onNavigate('security'))}
         <div className="set-row">
           <Icon name="user" size={19} />
           <span>Face ID{!faceAvailable && <small>Faqat telefondagi Telegram’da</small>}</span>
@@ -156,12 +154,6 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
           <Toggle on={notificationsOn} label="Bildirishnomalar" onClick={() => onNotificationsChange(!notificationsOn)} />
         </div>
         {row('globe', 'Til', () => onNavigate('language'), LANGUAGE_OPTIONS.find((o) => o.id === language)?.native)}
-        <div className="set-form">
-          <div className="segmented">
-            <button type="button" className={darkMode ? 'active' : ''} aria-pressed={darkMode} onClick={() => onDarkModeChange(true)}>🌙 Tungi rejim</button>
-            <button type="button" className={darkMode ? '' : 'active'} aria-pressed={!darkMode} onClick={() => onDarkModeChange(false)}>☀️ Kunduzgi rejim</button>
-          </div>
-        </div>
       </section>
 
       <div className="version">CopyFX · LiderFX Mini App · v0.2.0</div>

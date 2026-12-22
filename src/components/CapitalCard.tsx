@@ -19,9 +19,10 @@ export interface ClosedPoint { time: number; profit: number }
 
 // Kapital = hisoblar equity yig'indisi. Davr o'zgarishi va grafik yopilgan bitimlardan hisoblanadi
 // (pul kiritish/yechish hisobga olinmaydi).
-export function CapitalCard({ equity, balance, trades, loading }: {
+export function CapitalCard({ equity, balance, free, trades, loading }: {
   equity: number | null
   balance: number | null
+  free: number | null
   trades: ClosedPoint[]
   loading: boolean
 }) {
@@ -46,6 +47,9 @@ export function CapitalCard({ equity, balance, trades, loading }: {
         <button type="button" className="eye-btn" aria-pressed={hidden} aria-label={hidden ? 'Balansni ko‘rsatish' : 'Balansni yashirish'} onClick={toggleHidden}><Icon name={hidden ? 'eyeOff' : 'eye'} size={17} /></button>
       </div>
       <div className="cap-value">{loading ? '…' : equity == null ? '—' : hidden ? '••••••' : `$${money(shown, 2)}`}</div>
+      {equity != null && free != null && (
+        <div className="cap-free">Bo‘sh marja<InfoTip term="freemargin" /> <b>{hidden ? '••••' : `$${money(free, 2)}`}</b></div>
+      )}
       {equity != null && (
         <div className={`cap-change ${up ? 'up' : 'down'}`}>
           {up ? '▲ +' : '▼ −'}{hidden ? '••••' : `$${money(Math.abs(change), 2)}`}

@@ -394,6 +394,8 @@ export default function App() {
     <div className="app has-topbar">
       {!selected && (
         <TopBar
+          dark={darkMode}
+          onToggleTheme={() => { haptic('light'); setDarkMode((v: boolean) => !v) }}
           title={TITLES[tab] ?? 'CopyFX'}
           unread={unread}
           showBell={tab === 'dashboard'}
@@ -485,8 +487,6 @@ export default function App() {
                 isTelegram={isTelegram}
                 onNavigate={changeTab}
                 onLinkAccount={openMt5Link}
-                darkMode={darkMode}
-                onDarkModeChange={setDarkMode}
                 language={language}
                 notificationsOn={settings.enabled !== false}
                 onNotificationsChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
