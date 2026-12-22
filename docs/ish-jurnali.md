@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Push + statik sayt deploy (ruxsat bilan)
+- `copyfx-dizayn-2` push qilindi; Render statik sayt `c404a34` da live, haqiqiy narx lentasi tekshirildi.
+- `main` (backend) deploy QILINMAGAN: chat, foydali lenta, ro'yxatdan o'tishni serverga saqlash shundan keyin ishlaydi (alohida ruxsat kerak).
+
 ## 2026-12-22 — Portfel dizayni yangilandi
 - `Portfolio.tsx` + `.pf2` stillari: gradient equity kartasi, follower hisoblar taqsimoti, rol rangli hisob kartalari. Funksiyalar o'zgarmadi.
 - Tekshirildi: build, 390px. Push qilinmadi.
@@ -85,15 +89,5 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Risk % maydoni o'rniga LotCalc.tsx (balans, leverage, lot → eng ko'p lot, garov, pip); sinov va avto lot risk 1% da qotirildi.
 - LotCalc'dan juftlik va narx olib tashlandi: 1 lot = $100 000 taxmini (oltinga yaramaydi, panelda yozilgan).
 - Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
-
----
-
-## 2026-12-22 — Frontend Render'ga joylandi (Netlify krediti tugagan)
-
-- Netlify jamoasi "operational credits" rejimida: production deploy to'xtatilgan. Shu sabab frontend Render'ga (hisob: sherxan) joylandi.
-- Yangi statik sayt `liderfx-copytrade` (Render, bepul), manzil: https://liderfx-copytrade.onrender.com. Branch `copyfx-dizayn-2` (commit `fdc2e20`), `npm install && npm run build`, publish `dist`, autoDeploy o'chiq. Env: `VITE_API_BASE` = backend manzili.
-- Backend `liderfx-copytrade-backend` Render'da allaqachon bor (`main` branchdan, eski kod).
-- Backend `CORS_ORIGIN` ga yangi manzil qo'shildi (Netlify va localhost ham qoldi), backend qayta deploy qilindi, /api/health ok.
-- Qilinmadi: BotFather'da Mini App manzilini almashtirish; `main`ga merge.
 
 ---

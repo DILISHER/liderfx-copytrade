@@ -6,6 +6,7 @@ Bu hujjat loyihaning hozirgi doimiy sozlamalarini saqlaydi. **Hech qanday token/
 
 - **Mini App doimiy manzili:** https://liderfx-copytrade.netlify.app (HTTPS, public, HTTP 200)
 - **Bot:** @LiderFX_bot
+- **Render statik sayt (yangi versiyalar shu yerga):** https://liderfx-copytrade.onrender.com (autoDeploy o‘chiq); bot `/start` tugmasi `APP_PUBLIC_URL` orqali shunga ochiladi.
 - **Bot menyu tugmasi:** `CopyTrade ni ochish` → https://liderfx-copytrade.netlify.app (web_app rejimi)
 - **Bot buyruqlari:** `/start`, `/help`, ... (`scripts/setup-bot.mjs` orqali o'rnatilgan; `/start` ham web_app ochadi)
 - **Netlify sayt ID:** `da0d2c81-765d-4e59-9e7f-c804768fab61` (maxfiy emas)
