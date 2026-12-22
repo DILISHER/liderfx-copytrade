@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
+import { backendGetState, backendPutState, getBackendSession, waitForBackendSession } from '../backend'
 import type { TraderRole } from '../types'
 
 interface RegistrationData {
@@ -17,14 +18,12 @@ interface RegistrationData {
   signalType: string
   fee: string
   externalAccounts: { telegram: string; instagram: string; youtube: string }
-  kycVerified: boolean
-  twoFactorPlanned: boolean
 }
 
 const EMPTY: RegistrationData = {
   role: 'copy_trader', firstName: '', lastName: '', email: '', photoUrl: '', age: '',
   tradingSince: '', propCompanies: '', results: '', risk: '', signalType: '', fee: '',
-  externalAccounts: { telegram: '', instagram: '', youtube: '' }, kycVerified: false, twoFactorPlanned: false,
+  externalAccounts: { telegram: '', instagram: '', youtube: '' },
 }
 
 const loadSaved = (): RegistrationData => {
@@ -40,7 +39,7 @@ const nameError = (value: string, label: string) => {
   const v = value.trim()
   if (!v) return `${label} kiritilishi shart`
   if (!/^[\p{L}\s'‘’ʻʼ`-]+$/u.test(v)) return `${label} faqat harflardan iborat bo‘lsin`
-  if ((v.match(/\p{L}/gu) ?? []).length < 4) return `${label} kamida 4 ta harf bo‘lsin`
+  if ((v.match(/\p{L}/gu) ?? []).length < 3) return `${label} kamida 3 ta harf bo‘lsin`
   return ''
 }
 
@@ -57,17 +56,41 @@ export function Registration() {
   const tr = useT()
   const [form, setForm] = useState<RegistrationData>(loadSaved)
   const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const [saved, setSaved] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'local'>('idle')
+  const [serverError, setServerError] = useState('')
+  const edited = useRef(false)
+  const saved = status === 'saved'
   const errors = validate(form)
 
-  const update = (patch: Partial<RegistrationData>) => { setSaved(false); setForm((f) => ({ ...f, ...patch })) }
+  const update = (patch: Partial<RegistrationData>) => { edited.current = true; setStatus('idle'); setForm((f) => ({ ...f, ...patch })) }
 
-  const save = () => {
+  // Serverdagi ma'lumot (boshqa qurilmada kiritilgan bo'lsa ham) ochiladi; yozib boshlangan bo'lsa ustidan yozilmaydi.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      if (!getBackendSession()) await waitForBackendSession(8000)
+      if (cancelled || !getBackendSession()) return
+      const remote = await backendGetState(getBackendSession(), 'ct_registration_v1').catch(() => null)
+      if (!cancelled && !edited.current && remote && typeof remote === 'object') setForm({ ...EMPTY, ...(remote as Partial<RegistrationData>) })
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  const save = async () => {
     setTouched({ firstName: true, lastName: true, age: true, email: true })
     if (Object.values(errors).some(Boolean)) return
     localStorage.setItem('ct_registration_v1', JSON.stringify(form))
     localStorage.setItem('ct_user_role_v1', form.role)
-    setSaved(true)
+    setStatus('saving')
+    setServerError('')
+    try {
+      if (!getBackendSession()) throw new Error('Telegram ichida oching')
+      await backendPutState(getBackendSession(), 'ct_registration_v1', form)
+      setStatus('saved')
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : 'Aloqa yo‘q')
+      setStatus('local')
+    }
   }
 
   // Majburiy maydon: yozilganda darhol "to'g'ri" yoki xato sababi chiqadi.
@@ -143,20 +166,13 @@ export function Registration() {
       </section>
 
       <section className="panel">
-        <h3 className="st-title"><Icon name="shield" size={16} /> Tasdiqlash</h3>
-        <div className="st-row">
-          <button type="button" className="btn-outline" onClick={() => update({ kycVerified: !form.kycVerified })}>{form.kycVerified ? 'KYC tayyor' : 'KYC ulash'}</button>
-          <button type="button" className="btn-outline" onClick={() => update({ twoFactorPlanned: !form.twoFactorPlanned })}>{form.twoFactorPlanned ? '2FA' : '2FA ulash'}</button>
-        </div>
-      </section>
-
-      <section className="panel">
-        <button type="button" className={`btn-primary block st-save ${saved ? 'saved' : ''}`} onClick={save}>
-          <Icon name="check" size={16} /> {saved ? 'Saqlandi' : 'Saqlash va davom etish'}
+        <button type="button" className={`btn-primary block st-save ${saved ? 'saved' : ''}`} disabled={status === 'saving'} onClick={save}>
+          <Icon name="check" size={16} /> {saved ? 'Saqlandi' : status === 'saving' ? 'Saqlanmoqda…' : 'Saqlash va davom etish'}
         </button>
         {Object.values(touched).some(Boolean) && Object.values(errors).some(Boolean) && (
           <p className="st-error">Yulduzchali maydonlarni to‘g‘ri to‘ldiring.</p>
         )}
+        {status === 'local' && <p className="st-error">Faqat shu qurilmada saqlandi, serverga yuborilmadi: {serverError}</p>}
       </section>
     </div>
   )

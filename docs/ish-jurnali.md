@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — ro'yxat serverga, 3 harf, KYC/2FA olindi (push qilinmagan)
+- `server/registration.mjs` + test; `ct_registration_v1` kaliti (`server/index.mjs`). Ishlashi uchun `main` (backend) deploy kerak.
+- Supabase bazasi ishlayapti (4 user). Server rad etsa, ilova "faqat qurilmada saqlandi" deydi.
+- Keyin kerak: maxfiylik roziligi va ma'lumotni o'chirish; admin ro'yxatni ko'radigan joy yo'q.
+
 ## 2026-12-22 — sozlamalar, ro'yxatdan o'tish, yordam (push qilinmagan)
 - `Settings.tsx`: faqat mavzu, til, xavfsizlik, taklif havolasi (panellar).
 - `Registration.tsx`: broker ulash va MT5/Prop/Broker maydonlari olindi; ism/familiya (≥4 harf), yosh (18–100), email tekshiruvi; saqlanganda yashil tugma.
@@ -84,13 +89,5 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Yangi ekran `connect` ("Broker ulash"): `Mt5AccountLink.tsx` qayta yozildi (seg tugmalar, katta maydonlar, btn-primary). `BrokerSection.tsx` ham shu uslubda (o'zbekcha belgilar).
 - Portfeldan demo nusxalar/basket/squad bo'limlari olib tashlandi (`stopBasket` ham). Kerak bo'lsa git tarixidan qaytariladi.
 - Tekshirildi: `npm run build`; soxta API bilan skrinshotlar (Asosiy, Portfel, Profil, Broker ulash, menyu). Tekshirilmadi: haqiqiy backend, haqiqiy MT5 ulash jarayoni, yorug' mavzu.
-
----
-
-## 2026-12-21 — Profil va menyu takrorini bartaraf qilish (`copyfx-dizayn-2`)
-
-- Muammo: Profilda Hisob/Tahlil/Sozlamalar ro'yxati menyu (DrawerMenu) bilan bir xil edi.
-- `src/components/Profile.tsx`: navigatsiya ro'yxatlari olib tashlandi; endi shaxsiy ma'lumot: sarlavha va ko'rsatkichlar, "Mening MT5 hisoblarim" (backenddan, login maskalangan), "MT5 hisob ulash", "Xavfsizlik, til va mavzu", "Ro'yxatdan o'tish". Bo'limlarga o'tish faqat menyuda.
-- Tekshirildi: `npm run build` o'tdi; Profil skrinshoti xatosiz. Tekshirilmadi: haqiqiy MT5 hisoblar bilan ro'yxat ko'rinishi.
 
 ---

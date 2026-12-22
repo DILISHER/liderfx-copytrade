@@ -4,6 +4,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import { mkdirSync, createReadStream, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights } from './mt5-accounts.mjs'
@@ -29,6 +30,7 @@ const ALLOWED_STATE_KEYS = new Set([
   'ct_notifs_v1',
   'ct_settings_v1',
   'ct_trade_notes_v1',
+  'ct_registration_v1',
 ])
 
 const MT5_AGENT_TOKEN = process.env.MT5_AGENT_TOKEN
@@ -2362,7 +2364,13 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'PUT') {
         const body = await readJson(req)
         if (!Object.prototype.hasOwnProperty.call(body, 'value')) return send(res, 400, { ok: false, error: 'value kerak' })
-        await putState(userId, key, JSON.stringify(body.value))
+        let value = body.value
+        if (key === 'ct_registration_v1') {
+          const checked = validateRegistration(value)
+          if (!checked.ok) return send(res, 400, { ok: false, error: checked.error })
+          value = checked.value
+        }
+        await putState(userId, key, JSON.stringify(value))
         return send(res, 200, { ok: true })
       }
     }
