@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeStats, cleanHistory } from './traderStats.mjs'
+import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
 import { validateProof, parseReviewCallback } from './propProof.mjs'
 
 const t = (openTime, minutes, profit, balance, risk) => ({ symbol: 'EURUSD', openTime, closeTime: openTime + minutes * 60, profit, balance, risk })
@@ -29,4 +29,11 @@ test('hujjat: majburiy maydonlar va fayl turi tekshiriladi', () => {
   assert.equal(validateProof({ ...good, hasPayout: true, payout: 100, payoutProof: jpg }).ok, true)
   assert.deepEqual(parseReviewCallback('prop:ok:abcdefgh'), { approve: true, id: 'abcdefgh' })
   assert.equal(parseReviewCallback('close:1'), null)
+})
+
+test('reyting: ko‘proq tasdiqlangan ma’lumot va yaxshi natija — yuqori ball', () => {
+  const stats = { trades: 100, returnPct: 20, maxDrawdown: 10 }
+  assert.equal(ratingScore(null, []), 0)
+  assert.equal(ratingScore(stats, []), 25)
+  assert.equal(ratingScore(stats, [{ phase: 'funded', payout: 500 }]), 75)
 })

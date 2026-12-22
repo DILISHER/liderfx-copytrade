@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getBackendSession, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
+import { backendGetState, getBackendSession, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
 import { Icon } from './Icons'
 import { PinInput } from './LockScreen'
 import { LANGUAGE_OPTIONS, type LanguageId } from '../i18n'
@@ -26,6 +26,16 @@ function Toggle({ on, label, disabled, onClick }: { on: boolean; label: string; 
 // Bo'limlarga o'tish menyuda (DrawerMenu), hisoblar va balans Portfelda.
 export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode, onDarkModeChange, language, notificationsOn, onNotificationsChange }: Props) {
   const [pinOn, setPinOn] = useState(hasPin)
+  // Treyder bo'limlari faqat "Treyder" sifatida ro'yxatdan o'tganlarga ko'rinadi.
+  const [isTrader, setIsTrader] = useState(() => localStorage.getItem('ct_user_role_v1') === 'trader')
+  useEffect(() => {
+    void (async () => {
+      if (!getBackendSession()) await waitForBackendSession(8000)
+      if (!getBackendSession()) return
+      const reg = await backendGetState(getBackendSession(), 'ct_registration_v1').catch(() => null) as { role?: string } | null
+      if (reg?.role) setIsTrader(reg.role === 'trader')
+    })()
+  }, [])
   const [faceOn, setFaceOn] = useState(faceIdOn)
   const [faceAvailable, setFaceAvailable] = useState(false)
   const [hint, setHint] = useState('')
@@ -106,7 +116,8 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
       <section className="set-group">
         {row('plus', 'Broker ulash', onLinkAccount)}
         {row('check', 'Ro‘yxatdan o‘tish', () => onNavigate('register'))}
-        {accounts?.some((a) => a.role === 'trader') && row('trophy', 'Prop natijalarini tasdiqlash', () => onNavigate('proofs'))}
+        {isTrader && row('chart', 'Mening treyder sahifam', () => onNavigate('mypage'))}
+        {isTrader && row('trophy', 'Prop natijalarini tasdiqlash', () => onNavigate('proofs'))}
         {row('users', 'Kuzatilayotgan treyderlar', () => onNavigate('following'))}
         {row('copy', 'Referal havola', () => {
           void navigator.clipboard.writeText(`https://t.me/LiderFX_bot?startapp=ref_${(user as { id?: number } | null | undefined)?.id ?? 'demo'}`)

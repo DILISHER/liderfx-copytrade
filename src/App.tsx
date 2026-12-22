@@ -22,6 +22,7 @@ import { useAccountMode } from './components/ModeBadge'
 import { HelpPage } from './components/HelpPage'
 import { NOTIFICATIONS } from './features'
 import { SecurityCenter, LanguagePage, DevicesPage, FollowingPage } from './components/SecurityPages'
+import { RealTraders } from './components/RealTrader'
 import { PropProofs } from './components/PropProofs'
 import { LockScreen } from './components/LockScreen'
 import { hasPin, PIN_KEY, BIO_KEY } from './utils/lock'
@@ -60,6 +61,7 @@ const TITLES: Partial<Record<Tab, string>> = {
   devices: 'Ulangan qurilmalar',
   following: 'Kuzatilayotgan treyderlar',
   proofs: 'Prop natijalari',
+  mypage: 'Mening treyder sahifam',
   register: 'Ro‘yxatdan o‘tish',
   support: 'Yordam',
   risk: 'Risk menejment',
@@ -506,6 +508,7 @@ export default function App() {
             {tab === 'language' && <LanguagePage language={language} onChange={setLanguage} />}
             {tab === 'devices' && <DevicesPage />}
             {tab === 'proofs' && <PropProofs />}
+            {tab === 'mypage' && <div className="screen"><RealTraders mine /></div>}
             {tab === 'following' && <FollowingPage onOpenMarket={() => changeTab('market')} />}
           </>
         )}

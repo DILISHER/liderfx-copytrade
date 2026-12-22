@@ -637,3 +637,4 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .st-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .screen:has(> .real-trader) > :not(.real-trader) { display: none; }
 .prop-form { display: flex; flex-direction: column; gap: 10px; }
+.trader-tip { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(245, 185, 66, 0.12); border: 1px solid rgba(245, 185, 66, 0.4); font-size: 12.5px; line-height: 1.5; }

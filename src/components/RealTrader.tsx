@@ -7,35 +7,38 @@ const STYLE = { scalper: 'Skalper', day: 'Day treyder', swing: 'Swing treyder' }
 const hold = (m: number) => (m < 60 ? `${m} daqiqa` : m < 1440 ? `${Math.round(m / 60)} soat` : `${Math.round(m / 1440)} kun`)
 const pc = (v: number | null) => (v == null ? '—' : `${v}%`)
 
-// Ulangan (haqiqiy) treyderlar ro'yxati va sahifasi: raqamlar broker tarixidan.
-export function RealTraders() {
-  const [list, setList] = useState<PublicTrader[]>([])
+// mine: profildagi "Mening treyder sahifam"; aks holda Treyderlar bo'limida ro'yxatdan o'tgan treyderlar.
+export function RealTraders({ mine = false }: { mine?: boolean }) {
+  const [list, setList] = useState<PublicTrader[] | null>(null)
   const [profile, setProfile] = useState<TraderProfile | null>(null)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      if (!getBackendSession()) await waitForBackendSession(8000)
-      if (cancelled || !getBackendSession()) return
-      listPublicTraders().then((items) => { if (!cancelled) setList(items) }).catch(() => {})
-    })()
-    return () => { cancelled = true }
-  }, [])
 
   const open = (id: string) => {
     setError('')
     getTraderProfile(id).then(setProfile).catch((e) => setError(e instanceof Error ? e.message : 'Ochilmadi'))
   }
 
-  if (!list.length) return null
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      if (!getBackendSession()) await waitForBackendSession(8000)
+      const items = getBackendSession() ? await listPublicTraders().catch(() => []) : []
+      if (cancelled) return
+      const shown = items.filter((t) => (mine ? t.own : t.listed)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      setList(shown)
+      if (mine && shown.length === 1) open(shown[0].id)
+    })()
+    return () => { cancelled = true }
+  }, [mine])
+
   if (profile) return <TraderPage p={profile} onBack={() => setProfile(null)} />
+  if (mine && list?.length === 0) return <section className="panel"><p className="st-text">Treyder hisobi ulanmagan. Profil → Broker ulash → Treyder.</p></section>
+  if (!list?.length) return null
   return (
     <section className="set-group">
-      <div className="set-row"><Icon name="check" size={19} /><span><strong>Ulangan treyderlar</strong><small>Ma’lumot broker hisobidan</small></span></div>
       {list.map((t) => (
         <button type="button" className="set-row" key={t.id} onClick={() => open(t.id)}>
-          <Icon name="user" size={19} /><span>{t.ownerName || t.loginMasked}<small>{t.server}</small></span><b aria-hidden="true">›</b>
+          <Icon name="user" size={19} /><span>{t.ownerName || t.loginMasked}<small>{t.server}{t.score ? ` · reyting ${t.score}` : ''}</small></span><b aria-hidden="true">›</b>
         </button>
       ))}
       {error && <p className="st-error">{error}</p>}
@@ -55,7 +58,7 @@ function TraderPage({ p, onBack }: { p: TraderProfile; onBack: () => void }) {
       </div>
       <div className="panel">
         <h3 className="st-title">{p.name} {p.tradeMode && <span className={`mode-badge ${p.tradeMode === 'live' ? 'real' : 'demo'}`}>{p.tradeMode === 'live' ? 'REAL' : 'DEMO'}</span>}</h3>
-        <p className="st-text">{[s && STYLE[s.style], p.server, p.tradingSince && `${p.tradingSince}-yildan`].filter(Boolean).join(' · ')}</p>
+        <p className="st-text">{[s && STYLE[s.style], p.score ? `Reyting ${p.score}/100` : null, p.server, p.tradingSince && `${p.tradingSince}-yildan`].filter(Boolean).join(' · ')}</p>
         {socials.length > 0 && (
           <div className="st-row">
             {socials.map((n) => <button type="button" className="btn-outline" key={n} onClick={() => openSocial(n, p.socials[n]!)}>{SOCIAL_NETWORKS[n].name}</button>)}

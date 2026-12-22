@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
+import { TraderTip } from './TraderTip'
 import { backendGetState, backendPutState, getBackendSession, waitForBackendSession } from '../backend'
 import type { TraderRole } from '../types'
 
@@ -149,6 +150,7 @@ export function Registration() {
       {form.role === 'trader' && (
         <section className="panel">
           <h3 className="st-title"><Icon name="trophy" size={16} /> Treyder ma’lumotlari</h3>
+          <TraderTip />
           {optional('Trading boshlangan yil', form.tradingSince, (v) => update({ tradingSince: v }), '2023')}
           {optional('Prop kompaniyalar', form.propCompanies, (v) => update({ propCompanies: v }), 'Kompaniya nomlari')}
           {optional('Umumiy ko‘rsatkichlar', form.results, (v) => update({ results: v }), 'ROI, winrate, drawdown')}

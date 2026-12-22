@@ -12,7 +12,7 @@ import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, b
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
 import { listWins } from './winsFeed.mjs'
-import { computeStats, cleanHistory } from './traderStats.mjs'
+import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
 import { PROP_SCHEMA, PHASES, validateProof, parseReviewCallback } from './propProof.mjs'
 import { DEVICE_SCHEMA, createDeviceStore, createPinCodes, deviceLabel } from './security.mjs'
 import { traderTicketFromComment } from '../vps/copy.mjs'
@@ -353,6 +353,7 @@ async function traderProfile(accountId) {
     tradingSince: registered ? reg.tradingSince || null : null,
     socials: registered ? reg.externalAccounts ?? {} : {},
     stats: stats ? JSON.parse(stats.stats) : null,
+    score: ratingScore(stats ? JSON.parse(stats.stats) : null, proofs),
     statsUpdatedAt: stats?.updated_at ?? null,
     proofs: proofs.map((p) => ({ firm: p.firm, phase: PHASES[p.phase], accountSize: p.account_size == null ? null : Number(p.account_size), payout: p.payout == null ? null : Number(p.payout) })),
   }
@@ -2386,6 +2387,15 @@ const server = http.createServer(async (req, res) => {
         ownerName: row.first_name || row.username || null,
         own: Number(row.user_id) === Number(userId),
       }))
+      // Umumiy ro'yxatga faqat "Treyder" sifatida ro'yxatdan o'tganlar chiqadi.
+      for (let i = 0; i < rows.length; i++) {
+        let reg = null
+        try { reg = JSON.parse((await getState(Number(rows[i].user_id), 'ct_registration_v1'))?.value ?? 'null') } catch {}
+        traders[i].listed = reg?.role === 'trader'
+        if (!traders[i].listed) continue
+        traders[i].ownerName = [reg.firstName, reg.lastName].filter(Boolean).join(' ') || traders[i].ownerName
+        traders[i].score = (await traderProfile(rows[i].id))?.score ?? 0
+      }
       return send(res, 200, { ok: true, traders })
     }
 

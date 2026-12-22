@@ -67,3 +67,15 @@ export function computeStats(history) {
     symbols: [...symbols].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([s]) => s),
   }
 }
+
+// Reyting balli (0-100): tasdiqlangan prop natijalari + broker statistikasi.
+export function ratingScore(stats, proofs = []) {
+  const clamp = (v, max) => Math.max(0, Math.min(Number(v) || 0, max))
+  const level = { phase1: 8, phase2: 16, funded: 30 }
+  let score = Math.max(0, ...proofs.map((p) => level[p.phase] ?? 0))
+  if (proofs.some((p) => Number(p.payout) > 0)) score += 20
+  if (stats) {
+    score += clamp(stats.trades / 10, 15) + clamp(stats.returnPct * 0.5, 25) + clamp(10 - stats.maxDrawdown * 0.5, 10)
+  }
+  return Math.round(Math.min(score, 100))
+}

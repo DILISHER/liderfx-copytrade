@@ -77,6 +77,7 @@ export interface TraderStats {
 export interface TraderProfile {
   id: string; name: string; server: string; tradeMode: 'demo' | 'live' | null; tradingSince: string | null
   socials: { telegram?: string; instagram?: string; youtube?: string }
+  score?: number
   stats: TraderStats | null; statsUpdatedAt: string | null
   proofs: { firm: string; phase: string; accountSize: number | null; payout: number | null }[]
 }
@@ -310,6 +311,8 @@ export interface PublicTrader {
   status: string
   ownerName: string | null
   own: boolean
+  listed?: boolean
+  score?: number
 }
 
 export async function listPublicTraders(): Promise<PublicTrader[]> {
