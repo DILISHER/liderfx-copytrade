@@ -1,20 +1,21 @@
 import { follows } from './tradeChat.mjs'
 
 // Foydali yopilgan treyder bitimlari lentasi: hamma foydalanuvchiga ochiq.
-// Treyderning pul miqdori va loti qaytarilmaydi. Nusxalaganlar ro'yxatida faqat ism va natija
+// Pul miqdori va lot umuman qaytarilmaydi. Nusxalaganlar ro'yxatida faqat ism va foiz
+// (foiz = bitim natijasi / bitim ochilgandagi balans)
 // (hisob raqami, id yo'q — profilga o'tib bo'lmaydi).
 async function listCopiers(db, traderAccountId, ticket) {
   const rows = await db.all(
-    `SELECT t.last_profit, t.close_time, a.follow_trader_ids, a.currency, u.first_name, u.username
+    `SELECT t.last_profit, t.close_time, t.open_balance, a.follow_trader_ids, u.first_name, u.username
      FROM trade_trackers t
      JOIN mt5_accounts a ON a.id = t.account_id
      LEFT JOIN users u ON u.id = a.user_id
      WHERE t.source_ticket = ? AND a.role = 'copier'`, [ticket])
   return rows.filter((r) => follows(r, traderAccountId)).map((r) => ({
     name: r.first_name || r.username || 'Foydalanuvchi',
-    profit: r.close_time ? Number(r.last_profit) || 0 : null,
-    currency: r.currency ?? null,
-  })).sort((a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity))
+    open: !r.close_time,
+    percent: r.close_time && Number(r.open_balance) > 0 ? ((Number(r.last_profit) || 0) / Number(r.open_balance)) * 100 : null,
+  })).sort((a, b) => (b.percent ?? -Infinity) - (a.percent ?? -Infinity))
 }
 export async function listWins(db, limit = 100) {
   const rows = await db.all(

@@ -314,6 +314,7 @@ async function ensureTrackerCloseColumns() {
     ['close_time', 'INTEGER'],
     ['close_reason', 'TEXT'],
     ['source_ticket', 'BIGINT'],
+    ['open_balance', 'REAL'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -1131,7 +1132,12 @@ const chatDb = {
 async function saveSourceTicket(tr) {
   if (!tr.sourceTicket) return
   try {
-    await chatDb.run('UPDATE trade_trackers SET source_ticket = ? WHERE account_id = ? AND ticket = ?', [tr.sourceTicket, tr.accountId, tr.ticket])
+    // Balans ochiq bitim natijasini o'z ichiga olmaydi: lentadagi foiz shunga nisbatan hisoblanadi.
+    await chatDb.run(
+      `UPDATE trade_trackers SET source_ticket = ?, open_balance = COALESCE(open_balance,
+         (SELECT balance FROM mt5_positions WHERE account_id = ?), (SELECT balance FROM mt5_accounts WHERE id = ?))
+       WHERE account_id = ? AND ticket = ?`,
+      [tr.sourceTicket, tr.accountId, tr.accountId, tr.accountId, tr.ticket])
   } catch (e) { console.error('[sourceTicket]', e.message) }
 }
 

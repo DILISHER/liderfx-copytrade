@@ -9,7 +9,7 @@ function setup() {
   raw.exec(`CREATE TABLE users (id INTEGER, first_name TEXT, username TEXT);
     CREATE TABLE mt5_accounts (id TEXT, user_id INTEGER, role TEXT, follow_trader_ids TEXT, account_type TEXT DEFAULT 'demo', currency TEXT);
     CREATE TABLE trade_trackers (account_id TEXT, ticket INTEGER, is_copy INTEGER, source_ticket INTEGER, close_time INTEGER,
-      symbol TEXT, type INTEGER, entry REAL, tp REAL, close_price REAL, close_reason TEXT, last_profit REAL);
+      symbol TEXT, type INTEGER, entry REAL, tp REAL, close_price REAL, close_reason TEXT, last_profit REAL, open_balance REAL);
     CREATE TABLE mt5_positions (account_id TEXT, positions TEXT);
     INSERT INTO users VALUES (1,'Temur',NULL),(2,'Ali',NULL),(3,'Vali',NULL);
     INSERT INTO mt5_accounts (id, user_id, role, follow_trader_ids) VALUES ('T',1,'trader',NULL),('F',2,'copier','["T"]'),('G',3,'copier','["T"]'),('X',3,'copier','["other"]');
@@ -68,9 +68,9 @@ test('bitim yopilgach chat yopiladi, foydalisi lentaga chiqadi', async () => {
   assert.equal(win.tpHit, true)
   assert.equal(win.trader, 'Temur')
   assert.equal('profit' in win, false)
-  await db.run("UPDATE trade_trackers SET close_time = 101, last_profit = 75 WHERE account_id = 'F' AND ticket = 99")
+  await db.run("UPDATE trade_trackers SET close_time = 101, last_profit = 75, open_balance = 1000 WHERE account_id = 'F' AND ticket = 99")
   const [again] = await listWins(db)
-  assert.deepEqual(again.copiers, [{ name: 'Ali', profit: 75, currency: null }, { name: 'Vali', profit: null, currency: null }], 'treyderni kuzatmaydigan hisob ro‘yxatda yo‘q')
+  assert.deepEqual(again.copiers, [{ name: 'Ali', open: false, percent: 7.5 }, { name: 'Vali', open: true, percent: null }], 'treyderni kuzatmaydigan hisob ro‘yxatda yo‘q')
   await db.run('UPDATE trade_trackers SET last_profit = -5')
   assert.equal((await listWins(db)).length, 0)
 })

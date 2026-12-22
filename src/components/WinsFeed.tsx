@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { API_BASE, getBackendSession, normalizeBalance, waitForBackendSession } from '../backend'
-import { money } from '../utils/format'
+import { API_BASE, getBackendSession, waitForBackendSession } from '../backend'
 
 interface Win {
   id: string
@@ -13,24 +12,21 @@ interface Win {
   percent: number | null
   tpHit: boolean
   closedAt: number
-  copiers?: { name: string; profit: number | null; currency: string | null }[]
+  copiers?: { name: string; open: boolean; percent: number | null }[]
 }
 
 function Copiers({ list }: { list: NonNullable<Win['copiers']> }) {
   return (
     <div className="win-copiers">
       <small>{list.length ? `${list.length} kishi nusxalagan` : 'Hech kim nusxalamagan'}</small>
-      {list.map((c, i) => {
-        const value = c.profit == null ? null : normalizeBalance(c.profit, c.currency)
-        return (
-          <span key={i}>
-            {c.name}{' '}
-            {value == null
-              ? <em>ochiq</em>
-              : <b className={value >= 0 ? 'up' : 'down'}>{value >= 0 ? '+' : '−'}${money(Math.abs(value), 2)}</b>}
-          </span>
-        )
-      })}
+      {list.map((c, i) => (
+        <span key={i}>
+          {c.name}{' '}
+          {c.percent != null
+            ? <b className={c.percent >= 0 ? 'up' : 'down'}>{c.percent >= 0 ? '+' : '−'}{Math.abs(c.percent).toFixed(2)}%</b>
+            : <em>{c.open ? 'ochiq' : '—'}</em>}
+        </span>
+      ))}
     </div>
   )
 }
