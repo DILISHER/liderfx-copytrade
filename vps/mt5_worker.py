@@ -525,6 +525,8 @@ def stream_loop():
             "margin": float(info.margin) if info else None,
             "free_margin": float(info.margin_free) if info else None,
             "margin_level": float(info.margin_level) if info else None,
+            # MT5: 0 demo, 1 contest, 2 real.
+            "trade_mode": int(info.trade_mode) if info else None,
         })
         pending_closed = []
         # Yopilgan bitimlar tarixi alohida threadda: oqim va nusxa buyruqlari tiqilib qolmaydi.

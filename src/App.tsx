@@ -18,6 +18,7 @@ import { BottomNav } from './components/BottomNav'
 import { TopBar } from './components/TopBar'
 import { DrawerMenu } from './components/DrawerMenu'
 import { Mt5AccountLink } from './components/Mt5AccountLink'
+import { useAccountMode } from './components/ModeBadge'
 import { HelpPage } from './components/HelpPage'
 import { NOTIFICATIONS } from './features'
 import { Settings } from './components/Settings'
@@ -94,6 +95,7 @@ type ModalState =
 export default function App() {
   const { user, isTelegram, haptic, initData } = useTelegram()
   const [tab, setTab] = useState<Tab>('dashboard')
+  const accountMode = useAccountMode(tab)
   const [darkMode, setDarkMode] = useState(() => {
     const stored = localStorage.getItem('ct_dark_mode_v1')
     if (stored === '1') return true
@@ -360,6 +362,7 @@ export default function App() {
           title={TITLES[tab] ?? 'CopyFX'}
           unread={unread}
           showBell={tab === 'dashboard'}
+          mode={tab === 'dashboard' ? accountMode : null}
           onMenu={() => { haptic('light'); setDrawerOpen(true) }}
           onBell={() => changeTab('notifications')}
         />

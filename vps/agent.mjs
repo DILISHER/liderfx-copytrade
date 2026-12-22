@@ -139,6 +139,7 @@ async function reportPositions(id, state) {
         margin: Number.isFinite(state.margin) ? state.margin : null,
         freeMargin: Number.isFinite(state.freeMargin) ? state.freeMargin : null,
         marginLevel: Number.isFinite(state.marginLevel) ? state.marginLevel : null,
+        tradeMode: state.tradeMode ?? null,
       },
     })
     return true
@@ -937,6 +938,7 @@ function startWorker(account, terminalPath, portable) {
         if (Number.isFinite(Number(message.margin))) state.margin = Number(message.margin)
         if (Number.isFinite(Number(message.free_margin))) state.freeMargin = Number(message.free_margin)
         if (Number.isFinite(Number(message.margin_level))) state.marginLevel = Number(message.margin_level)
+        if (Number.isInteger(message.trade_mode)) state.tradeMode = message.trade_mode === 2 ? 'live' : 'demo'
         state.profit = Number.isFinite(state.equity) && Number.isFinite(state.balance)
           ? state.equity - state.balance
           : state.positions.reduce((sum, item) => sum + (Number(item.profit) || 0), 0)

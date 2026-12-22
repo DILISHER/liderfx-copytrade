@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — DEMO / REAL yozuvi
+- Asosiy (tepa o'ng) va menyu boshida. Fayllar: `ModeBadge.tsx`, `TopBar`, `DrawerMenu`, `server/index.mjs` (`trade_mode`), `vps/agent.mjs`, `vps/mt5_worker.py`.
+- Aniqlash: MT5 `trade_mode` (agent yangilangach), ungacha server nomidan (Demo/Real). Ulash oynasi hamma hisobni `demo` deb yuboradi.
+- Push qilinmadi. Deploy'da server uchun `main` ruxsati va PC agentni yangilash kerak.
+
 ## 2026-12-22 — Qo'ng'iroqcha qaytdi, "Ishlayabdi", yangi belgilar
 - `NOTIFICATIONS=true`, qo'ng'iroqcha faqat Asosiyda. Tasodifiy to'qima "yangi savdo ochdi" xabarlari olib tashlandi (`App.tsx`).
 - "Ishlayapti" → "Ishlayabdi" (foydalanuvchi shunday so'radi). Belgilar: uy, kitob, kalendar, yulduz.

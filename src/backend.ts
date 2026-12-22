@@ -123,6 +123,7 @@ export interface Mt5Account {
   loginMasked: string
   server: string
   accountType: 'demo' | 'live' | 'prop'
+  tradeMode?: 'demo' | 'live' | null
   status: 'pending' | 'deployed' | 'error' | 'stopped'
   statusMessage: string | null
   lotMode: 'proportional' | 'fixed' | 'percent'

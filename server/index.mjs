@@ -258,6 +258,7 @@ async function ensureAccountColumns() {
     ['follow_trader_ids', 'TEXT'],
     ['follow_weights', 'TEXT'],
     ['paused', 'INTEGER NOT NULL DEFAULT 0'],
+    ['trade_mode', 'TEXT'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -445,7 +446,7 @@ async function putState(userId, key, value) {
   `).run(userId, key, value, now)
 }
 
-const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, follow_weights, paused, created_at, updated_at'
+const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, follow_weights, paused, trade_mode, created_at, updated_at'
 
 function parseIdList(raw) {
   try { const value = JSON.parse(raw || '[]'); return Array.isArray(value) ? value.filter((x) => typeof x === 'string') : [] } catch { return [] }
@@ -464,6 +465,8 @@ function publicAccount(row, posRow = null) {
     loginMasked: maskLogin(row.login),
     server: row.server,
     accountType: row.account_type,
+    // Brokerdan agent orqali aniqlangan haqiqiy rejim (demo | live).
+    tradeMode: row.trade_mode ?? null,
     status: row.status,
     statusMessage: row.status_message ?? null,
     lotMode: row.lot_mode ?? 'proportional',
@@ -805,6 +808,14 @@ function cleanClosed(input) {
     })
   }
   return out
+}
+
+async function setTradeMode(id, mode) {
+  if (pgPool) {
+    await pgPool.query('UPDATE mt5_accounts SET trade_mode = $2 WHERE id = $1 AND trade_mode IS DISTINCT FROM $2', [id, mode])
+    return
+  }
+  db.prepare('UPDATE mt5_accounts SET trade_mode = ? WHERE id = ? AND trade_mode IS NOT ?').run(mode, id, mode)
 }
 
 async function setAccountPositions(id, positions, balance, equity, profit, candlesJson = null, margin = null, freeMargin = null, marginLevel = null) {
@@ -2040,6 +2051,7 @@ const server = http.createServer(async (req, res) => {
         numOrNull(body.margin), numOrNull(body.freeMargin), numOrNull(body.marginLevel),
       )
       if (!updated) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+      if (body.tradeMode === 'demo' || body.tradeMode === 'live') await setTradeMode(agentPositionsMatch[1], body.tradeMode)
       const accountBasic = await getAccountBasic(agentPositionsMatch[1])
       await hydrateTrackers(accountBasic)
       const closedList = cleanClosed(body.closed)

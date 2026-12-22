@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getBackendSession, listMt5Accounts, normalizeBalance, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
 import { Icon } from './Icons'
+import { ModeBadge, useAccountMode } from './ModeBadge'
 import type { Tab } from '../types'
 
 type IconName = Parameters<typeof Icon>[0]['name']
@@ -57,6 +58,8 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
     return () => { cancelled = true }
   }, [open])
 
+  const mode = useAccountMode(String(open))
+
   if (!open) return null
   const copiers = (accounts ?? []).filter((a) => a.role === 'copier')
   const sum = (pick: (a: Mt5Account) => number | null | undefined) =>
@@ -75,6 +78,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
             <strong>{userName}</strong>
             <small>CopyFX · LiderFX</small>
           </div>
+          <ModeBadge mode={mode} />
         </div>
         <button type="button" className="drawer-balance" onClick={() => { onNavigate('portfolio'); onClose() }}>
           <span className="label-sm">Hisob holati</span>

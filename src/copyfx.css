@@ -84,6 +84,9 @@ body { font-variant-numeric: tabular-nums; }
   display: grid; place-items: center; border-radius: 11px;
   background: var(--surface); border: 1px solid var(--border); color: var(--text);
 }
+.mode-badge { flex: none; margin-left: auto; padding: 4px 9px; border-radius: 8px; border: 1px solid; font-size: 11px; font-weight: 800; letter-spacing: 0.6px; }
+.mode-badge.demo { color: #f5b942; background: rgba(245, 185, 66, 0.12); }
+.mode-badge.real { color: #2ebd85; background: rgba(46, 189, 133, 0.12); }
 .icon-btn .dot-badge {
   position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%;
   background: var(--down); box-shadow: 0 0 0 2px var(--surface);
