@@ -106,6 +106,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
       <section className="set-group">
         {row('plus', 'Broker ulash', onLinkAccount)}
         {row('check', 'Ro‘yxatdan o‘tish', () => onNavigate('register'))}
+        {accounts?.some((a) => a.role === 'trader') && row('trophy', 'Prop natijalarini tasdiqlash', () => onNavigate('proofs'))}
         {row('users', 'Kuzatilayotgan treyderlar', () => onNavigate('following'))}
         {row('copy', 'Referal havola', () => {
           void navigator.clipboard.writeText(`https://t.me/LiderFX_bot?startapp=ref_${(user as { id?: number } | null | undefined)?.id ?? 'demo'}`)
@@ -150,11 +151,6 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode,
           </div>
         </div>
       </section>
-
-      <div className="note">
-        <span>⚠️</span>
-        <span>Forex va kopiya-savdo yuqori xavfli. O‘tgan natija kelajakni kafolatlamaydi. Real hisobni faqat kichik lot va aniq roziligingiz bilan ulang.</span>
-      </div>
 
       <div className="version">CopyFX · LiderFX Mini App · v0.2.0</div>
     </div>

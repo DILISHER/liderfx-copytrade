@@ -885,6 +885,7 @@ function startWorker(account, terminalPath, portable) {
       MT5_TERMINAL: terminalPath || '',
       MT5_PORTABLE: portable,
       WORKER_ACTION: 'stream',
+      WORKER_ROLE: account.role,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   })
@@ -955,6 +956,9 @@ function startWorker(account, terminalPath, portable) {
             }
           })
         }
+      } else if (message.type === 'history') {
+        void api(`/api/agent/accounts/${account.id}/history`, { method: 'POST', body: { deals: message.deals } })
+          .catch((error) => log(`  ${account.login}: tarix yuborilmadi:`, error.message))
       } else if (message.type === 'result') {
         const key = sent.get(message.id)
         if (key) sent.delete(message.id)

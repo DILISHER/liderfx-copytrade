@@ -22,6 +22,7 @@ import { useAccountMode } from './components/ModeBadge'
 import { HelpPage } from './components/HelpPage'
 import { NOTIFICATIONS } from './features'
 import { SecurityCenter, LanguagePage, DevicesPage, FollowingPage } from './components/SecurityPages'
+import { PropProofs } from './components/PropProofs'
 import { LockScreen } from './components/LockScreen'
 import { hasPin, PIN_KEY, BIO_KEY } from './utils/lock'
 import { DeviceRevokedError, DEVICE_KEY, listDevices, getBackendSession } from './backend'
@@ -58,6 +59,7 @@ const TITLES: Partial<Record<Tab, string>> = {
   language: 'Til',
   devices: 'Ulangan qurilmalar',
   following: 'Kuzatilayotgan treyderlar',
+  proofs: 'Prop natijalari',
   register: 'Ro‘yxatdan o‘tish',
   support: 'Yordam',
   risk: 'Risk menejment',
@@ -503,6 +505,7 @@ export default function App() {
             )}
             {tab === 'language' && <LanguagePage language={language} onChange={setLanguage} />}
             {tab === 'devices' && <DevicesPage />}
+            {tab === 'proofs' && <PropProofs />}
             {tab === 'following' && <FollowingPage onOpenMarket={() => changeTab('market')} />}
           </>
         )}

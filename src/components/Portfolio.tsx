@@ -335,9 +335,6 @@ export function Portfolio() {
         </>
       )}
 
-      <p className="label-sm" style={{ textAlign: 'center', lineHeight: 1.5, marginTop: 16 }}>
-        Forex savdosi yuqori xavfli. O‘tgan natija kelajakni kafolatlamaydi.
-      </p>
     </div>
   )
 }

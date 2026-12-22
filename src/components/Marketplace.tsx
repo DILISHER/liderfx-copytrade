@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { RealTraders } from './RealTrader'
 import { TraderCard } from './TraderCard'
 import { Baskets } from './Baskets'
 import { Squads } from './Squads'
@@ -63,6 +64,8 @@ export function Marketplace({
 
       {segment === 'traders' && (
         <>
+          <RealTraders />
+
           <div className="search-box">
             <Icon name="search" size={18} />
             <input

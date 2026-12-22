@@ -12,6 +12,8 @@ import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, b
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
 import { listWins } from './winsFeed.mjs'
+import { computeStats, cleanHistory } from './traderStats.mjs'
+import { PROP_SCHEMA, PHASES, validateProof, parseReviewCallback } from './propProof.mjs'
 import { DEVICE_SCHEMA, createDeviceStore, createPinCodes, deviceLabel } from './security.mjs'
 import { traderTicketFromComment } from '../vps/copy.mjs'
 
@@ -292,6 +294,69 @@ const devices = createDeviceStore(async (sql, params) => {
   return (await pgPool.query(sql.replace(/\?/g, () => `$${++n}`), params)).rows
 })
 const pinCodes = createPinCodes()
+
+const STATS_SCHEMA = 'CREATE TABLE IF NOT EXISTS trader_stats (account_id TEXT PRIMARY KEY, stats TEXT NOT NULL, updated_at TEXT NOT NULL)'
+for (const schema of [PROP_SCHEMA, STATS_SCHEMA]) {
+  if (pgPool) await pgPool.query(schema)
+  else db.exec(schema)
+}
+if (pgPool) {
+  await pgPool.query('ALTER TABLE prop_proofs ENABLE ROW LEVEL SECURITY')
+  await pgPool.query('ALTER TABLE trader_stats ENABLE ROW LEVEL SECURITY')
+}
+async function dbQuery(sql, params = []) {
+  if (!pgPool) return db.prepare(sql).all(...params)
+  let n = 0
+  return (await pgPool.query(sql.replace(/\?/g, () => `$${++n}`), params)).rows
+}
+
+// Hujjatlarni tasdiqlovchi Telegram foydalanuvchisi.
+const ADMIN_TELEGRAM_ID = Number(process.env.ADMIN_TELEGRAM_ID || 0)
+
+async function tgSendDocument(chatId, file, name, caption, keyboard) {
+  const form = new FormData()
+  form.set('chat_id', String(chatId))
+  form.set('caption', caption)
+  if (keyboard) form.set('reply_markup', JSON.stringify(keyboard))
+  form.set('document', new Blob([file.data], { type: file.type }), `${name}.${file.ext}`)
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendDocument`, { method: 'POST', body: form, signal: AbortSignal.timeout(30000) })
+  const data = await response.json()
+  if (!data.ok) throw new Error(`Telegram sendDocument: ${data.description ?? response.status}`)
+}
+
+async function reviewProof(query, review) {
+  if (!ADMIN_TELEGRAM_ID || query.from?.id !== ADMIN_TELEGRAM_ID) return answerCallback(query.id, 'Faqat tekshiruvchi uchun', true)
+  const status = review.approve ? 'approved' : 'rejected'
+  const row = (await dbQuery("UPDATE prop_proofs SET status = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING user_id, firm, phase",
+    [status, new Date().toISOString(), review.id]))[0]
+  if (!row) return answerCallback(query.id, 'Bu ariza allaqachon ko‘rilgan', true)
+  await tgSend('sendMessage', { chat_id: Number(row.user_id), text: `${row.firm} (${PHASES[row.phase]}) hujjatingiz ${review.approve ? '✅ tasdiqlandi va profilingizda ko‘rinadi.' : '❌ rad etildi.'}` }).catch(() => {})
+  return answerCallback(query.id, review.approve ? '✅ Tasdiqlandi' : '❌ Rad etildi', true)
+}
+
+// Treyderning ochiq sahifasi: faqat foizlar va tasdiqlangan hujjatlar.
+async function traderProfile(accountId) {
+  const account = (await dbQuery("SELECT id, user_id, server, account_type, trade_mode FROM mt5_accounts WHERE id = ? AND role = 'trader'", [accountId]))[0]
+  if (!account) return null
+  const userId = Number(account.user_id)
+  const user = await getUser(userId)
+  let reg = {}
+  try { reg = JSON.parse((await getState(userId, 'ct_registration_v1'))?.value ?? '{}') } catch {}
+  const stats = (await dbQuery('SELECT stats, updated_at FROM trader_stats WHERE account_id = ?', [accountId]))[0]
+  const proofs = await dbQuery("SELECT firm, phase, account_size, payout FROM prop_proofs WHERE user_id = ? AND status = 'approved' ORDER BY reviewed_at DESC", [userId])
+  const registered = reg.role === 'trader'
+  return {
+    id: account.id,
+    name: [reg.firstName, reg.lastName].filter(Boolean).join(' ') || user?.first_name || user?.username || 'Treyder',
+    server: account.server,
+    tradeMode: account.trade_mode ?? null,
+    tradingSince: registered ? reg.tradingSince || null : null,
+    socials: registered ? reg.externalAccounts ?? {} : {},
+    stats: stats ? JSON.parse(stats.stats) : null,
+    statsUpdatedAt: stats?.updated_at ?? null,
+    proofs: proofs.map((p) => ({ firm: p.firm, phase: PHASES[p.phase], accountSize: p.account_size == null ? null : Number(p.account_size), payout: p.payout == null ? null : Number(p.payout) })),
+  }
+}
 
 // Profilda "Bildirishnomalar" o'chirilgan bo'lsa botga bitim xabari yuborilmaydi.
 async function botMuted(userId) {
@@ -1685,6 +1750,8 @@ async function answerCallback(id, text, alert = false) {
 }
 
 async function handleBotCallback(query) {
+  const review = parseReviewCallback(query.data)
+  if (review) return reviewProof(query, review)
   const parsed = parseCommandCallback(query.data)
   const userId = query.from?.id
   if (!parsed) return answerCallback(query.id, 'Noma’lum buyruq')
@@ -2042,6 +2109,20 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, accounts, relay: process.env.MT5_RELAY_URL ?? null })
     }
 
+    const agentHistoryMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/history$/)
+    if (req.method === 'POST' && agentHistoryMatch) {
+      const auth = await verifyAgentToken(req)
+      const body = await readJson(req)
+      if (!(await agentCanAccessAccount(auth, agentHistoryMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
+      const stats = computeStats(cleanHistory(body.deals))
+      if (stats) {
+        await dbQuery(`INSERT INTO trader_stats (account_id, stats, updated_at) VALUES (?, ?, ?)
+          ON CONFLICT(account_id) DO UPDATE SET stats = excluded.stats, updated_at = excluded.updated_at`,
+          [agentHistoryMatch[1], JSON.stringify(stats), new Date().toISOString()])
+      }
+      return send(res, 200, { ok: true })
+    }
+
     const agentStatusMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/status$/)
     if (req.method === 'POST' && agentStatusMatch) {
       const auth = await verifyAgentToken(req)
@@ -2247,6 +2328,43 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Barcha treyderlar ro'yxati (follower kuzatishni tanlashi uchun): parolsiz, login niqoblangan.
+    const profileMatch = url.pathname.match(/^\/api\/traders\/([A-Za-z0-9-]+)\/profile$/)
+    if (req.method === 'GET' && profileMatch) {
+      const profile = await traderProfile(profileMatch[1])
+      return profile ? send(res, 200, { ok: true, profile }) : send(res, 404, { ok: false, error: 'Treyder topilmadi' })
+    }
+
+    if (url.pathname === '/api/prop-proofs' && req.method === 'GET') {
+      const rows = await dbQuery('SELECT id, firm, phase, payout, status FROM prop_proofs WHERE user_id = ? ORDER BY created_at DESC LIMIT 20', [userId])
+      return send(res, 200, { ok: true, proofs: rows.map((r) => ({ id: r.id, firm: r.firm, phase: PHASES[r.phase], payout: r.payout == null ? null : Number(r.payout), status: r.status })) })
+    }
+    if (url.pathname === '/api/prop-proofs' && req.method === 'POST') {
+      if (!ADMIN_TELEGRAM_ID) return send(res, 503, { ok: false, error: 'Tekshiruvchi hali sozlanmagan' })
+      const isTrader = (await dbQuery("SELECT 1 AS x FROM mt5_accounts WHERE user_id = ? AND role = 'trader' LIMIT 1", [userId])).length
+      if (!isTrader) return send(res, 403, { ok: false, error: 'Avval treyder hisobini ulang' })
+      const pending = await dbQuery("SELECT COUNT(*) AS n FROM prop_proofs WHERE user_id = ? AND status = 'pending'", [userId])
+      if (Number(pending[0].n) >= 5) return send(res, 429, { ok: false, error: 'Tekshirilayotgan arizalar ko‘p. Javobni kuting.' })
+      const checked = validateProof(await readJson(req, 15_000_000))
+      if (!checked.ok) return send(res, 400, { ok: false, error: checked.error })
+      const v = checked.value
+      const id = crypto.randomUUID()
+      const user = await getUser(userId)
+      const caption = `Prop hujjati\nTreyder: ${user?.first_name ?? ''} ${user?.username ? '@' + user.username : ''} (id ${userId})\nKompaniya: ${v.firm}\nBosqich: ${PHASES[v.phase]}\nHisob: $${v.accountSize}\nYechilgan: ${v.payout ? '$' + v.payout : 'yo‘q'}`
+      const keyboard = { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: `prop:ok:${id}` }, { text: '❌ Rad etish', callback_data: `prop:no:${id}` }]] }
+      await dbQuery('INSERT INTO prop_proofs (id, user_id, firm, phase, account_size, payout, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, userId, v.firm, v.phase, v.accountSize, v.payout, new Date().toISOString()])
+      try {
+        // Tugmalar oxirgi faylda: tekshiruvchi hammasini ko'rib keyin qaror qiladi.
+        if (v.proof) await tgSendDocument(ADMIN_TELEGRAM_ID, v.certificate, 'sertifikat', `Sertifikat: ${v.firm}`)
+        await tgSendDocument(ADMIN_TELEGRAM_ID, v.proof ?? v.certificate, v.proof ? 'payout' : 'sertifikat', caption, keyboard)
+      } catch (error) {
+        console.error('[prop] yuborilmadi:', error.message)
+        await dbQuery('DELETE FROM prop_proofs WHERE id = ?', [id])
+        return send(res, 502, { ok: false, error: 'Tekshiruvchiga yuborib bo‘lmadi. Keyinroq urining.' })
+      }
+      return send(res, 201, { ok: true })
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/traders') {
       const rows = pgPool
         ? (await pgPool.query(

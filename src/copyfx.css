@@ -631,3 +631,9 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .lock { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); color: var(--text); }
 .lock > .cfx-field, .lock > .block { width: 100%; max-width: 280px; }
 .pin-input { text-align: center; font-size: 22px; letter-spacing: 8px; }
+
+.real-trader, .real-trader .panel { display: flex; flex-direction: column; gap: 10px; }
+.real-trader .stat-cell strong { font-size: 15px; overflow-wrap: anywhere; }
+.st-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.screen:has(> .real-trader) > :not(.real-trader) { display: none; }
+.prop-form { display: flex; flex-direction: column; gap: 10px; }

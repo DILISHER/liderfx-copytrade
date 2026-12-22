@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Treyder sahifasi, prop tasdiqlash, ogohlantirishlar
+- Haqiqiy treyder sahifasi (`RealTrader.tsx`): broker tarixidan risk/uslub (`vps/history.py`, `server/traderStats.mjs`), ijtimoiy tarmoq, tasdiqlangan prop (`propProof.mjs`, botda ✅/❌).
+- Deploy uchun: Render backend'ga `ADMIN_TELEGRAM_ID` (tasdiqlovchi), `main` ruxsati, PC agentni yangilash (`vps/` to'liq).
+- Ijtimoiy tarmoq faqat treyderga; pastdagi "yuqori xavfli" ogohlantirishlar olib tashlandi. Treyderlar ro'yxatidagi eski profillar namuna ma'lumot.
+- 58 test. Tekshirilmadi: haqiqiy MT5 tarixi, Telegramga fayl yuborish. Push qilinmadi.
+
 ## 2026-12-22 — Profil: xavfsizlik va sozlamalar
 - Profilda bo'limlar: PIN-kod, Xavfsizlik markazi, Face ID, Ulangan qurilmalar, Bildirishnomalar, Til, Tungi/Kunduzgi. `Settings.tsx` o'rniga `SecurityPages.tsx`, `LockScreen.tsx`, `utils/lock.ts`.
 - Server: `server/security.mjs` (`user_devices`, `/api/devices`, `/api/pin/*`); sessiyada qurilma id (eski tokenlar bekor, qayta kirish avtomatik).
@@ -86,10 +92,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Pauzada treyder yopsa follower nusxasi ham yopiladi (37/37, 48/48). Kichik lot o'zgarishsiz.
 - `docs/copy-platformalar-va-prop.md`: squad qo'shimchalari, prop qoidalari, O'zbekiston.
 - Taklif (qaror kutilmoqda): prop hisobni birovdan nusxalashga bloklash; cent contract size noma'lum.
-
-## 2026-12-22 — menyu, qo'llanma, basket, demo sinov (push qilinmagan)
-- Menyuga Risk menejment va Qo'llanma; Basket ulushi (followWeights: server, agent, CopySettings).
-- Agent xatolari tuzatildi: ikki treyder aylanasi, sekin brokerda dublikat, tayyor bo'lmagan treyder.
-- Demo: `scripts/sim/run.mjs` 37/37; hisobot `docs/demo-sinov.md`, qoidalar `docs/basket-squad.md`. `test:backend` 48/48.
-- Sinalmagan: haqiqiy MT5/broker, Telegram, Postgres. Agent o'zgarishi PCga yetishi uchun yangilash kerak.
-- Kutilmoqda: ruxsat (push/deploy); pauza, kichik balans, cent lot, squad bo'yicha qaror.

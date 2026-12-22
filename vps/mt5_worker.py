@@ -158,6 +158,7 @@ if action in ("account", "check"):
 # Indekslar brokerlarda turli nom bilan keladi: US30 / DJ30 / WS30.cash,
 # NAS100 / USTEC / US100, GER40 / DE40 / DAX40 kabi. Quyidagi guruhlar
 # bir xil instrumentning sinonimlarini bog'laydi.
+from history import build_history
 from liderfx_symbols import INDEX_ALIASES, canonical_symbol, normalize_symbol, strip_market_suffix
 
 _symbol_cache = {"at": 0.0, "names": [], "canonical": {}}
@@ -465,6 +466,19 @@ def stream_loop():
     recent_candle_symbols = {}
     pending_closed = []
     known_positions = {}
+    history_at = [0.0]
+
+    def send_history():
+        try:
+            from datetime import datetime, timedelta, timezone
+            start = datetime(2000, 1, 1, tzinfo=timezone.utc)
+            end = datetime.now(tz=timezone.utc) + timedelta(days=2)
+            deals = mt5.history_deals_get(start, end) or []
+            orders = mt5.history_orders_get(start, end) or []
+            emit({"type": "history", "deals": build_history(deals, orders, mt5.order_calc_profit)})
+        except Exception as history_error:
+            print(f"tarix o'qilmadi: {history_error}", file=sys.stderr, flush=True)
+
     def stream_iteration():
         nonlocal pending_closed
         positions = mt5.positions_get() or []
@@ -529,6 +543,10 @@ def stream_loop():
             "trade_mode": int(info.trade_mode) if info else None,
         })
         pending_closed = []
+        # Treyder statistikasi: ishga tushganda va har soatda butun tarix yuboriladi.
+        if env("WORKER_ROLE") == "trader" and time.time() - history_at[0] > 3600:
+            history_at[0] = time.time()
+            threading.Thread(target=send_history, daemon=True).start()
         # Yopilgan bitimlar tarixi alohida threadda: oqim va nusxa buyruqlari tiqilib qolmaydi.
         gone_tickets_snapshot = [t for t in list(known_positions) if t not in {item["ticket"] for item in snapshot}]
         def _history_scan():

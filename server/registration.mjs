@@ -15,7 +15,8 @@ export function validateRegistration(input) {
   }
   if (!Number.isInteger(age) || age < 18 || age > 100) return { ok: false, error: 'Yosh 18 dan 100 gacha bo‘lsin' }
   if (!EMAIL.test(email)) return { ok: false, error: 'Email noto‘g‘ri' }
-  const external = body.externalAccounts ?? {}
+  // Ijtimoiy tarmoqlar faqat treyder uchun.
+  const external = body.role === 'trader' ? body.externalAccounts ?? {} : {}
   return {
     ok: true,
     value: {

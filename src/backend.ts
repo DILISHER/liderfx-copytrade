@@ -69,6 +69,22 @@ export const setDeviceAccess = (id: string, allowed: boolean) => call(`/api/devi
 export const sendPinCode = () => call('/api/pin/code', 'POST')
 export const verifyPinCode = (code: string) => call('/api/pin/verify', 'POST', { code })
 
+export interface TraderStats {
+  trades: number; since: number; winRate: number; profitFactor: number | null; returnPct: number; maxDrawdown: number
+  worstLoss: number; medianHoldMinutes: number; style: 'scalper' | 'day' | 'swing'; avgRisk: number | null
+  maxRisk: number | null; maxOpenRisk: number | null; withSlPct: number; symbols: string[]
+}
+export interface TraderProfile {
+  id: string; name: string; server: string; tradeMode: 'demo' | 'live' | null; tradingSince: string | null
+  socials: { telegram?: string; instagram?: string; youtube?: string }
+  stats: TraderStats | null; statsUpdatedAt: string | null
+  proofs: { firm: string; phase: string; accountSize: number | null; payout: number | null }[]
+}
+export interface PropProof { id: string; firm: string; phase: string; payout: number | null; status: 'pending' | 'approved' | 'rejected' }
+export const getTraderProfile = async (id: string): Promise<TraderProfile> => (await call(`/api/traders/${id}/profile`)).profile
+export const listPropProofs = async (): Promise<PropProof[]> => (await call('/api/prop-proofs')).proofs ?? []
+export const sendPropProof = (body: unknown) => call('/api/prop-proofs', 'POST', body)
+
 export async function loginWithTelegram(initData: string): Promise<BackendSession> {
   const response = await fetch(`${API_BASE}/api/auth/telegram`, {
     method: 'POST',

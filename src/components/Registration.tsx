@@ -158,12 +158,14 @@ export function Registration() {
         </section>
       )}
 
-      <section className="panel">
-        <h3 className="st-title"><Icon name="grid" size={16} /> {tr('externalAccounts')}</h3>
-        {optional('Telegram', ext.telegram, (v) => setExt({ telegram: v }), '@username')}
-        {optional('Instagram', ext.instagram, (v) => setExt({ instagram: v }), '@instagram')}
-        {optional('YouTube', ext.youtube, (v) => setExt({ youtube: v }), '@youtube')}
-      </section>
+      {form.role === 'trader' && (
+        <section className="panel">
+          <h3 className="st-title"><Icon name="grid" size={16} /> {tr('externalAccounts')}</h3>
+          {optional('Telegram', ext.telegram, (v) => setExt({ telegram: v }), '@username')}
+          {optional('Instagram', ext.instagram, (v) => setExt({ instagram: v }), '@instagram')}
+          {optional('YouTube', ext.youtube, (v) => setExt({ youtube: v }), '@youtube')}
+        </section>
+      )}
 
       <section className="panel">
         <button type="button" className={`btn-primary block st-save ${saved ? 'saved' : ''}`} disabled={status === 'saving'} onClick={save}>

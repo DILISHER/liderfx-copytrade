@@ -14,6 +14,13 @@ function open(url: string) {
   else window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+export function openSocial(network: keyof typeof NETWORKS, handle: string) {
+  // To'liq havola yozilgan bo'lsa ham faqat foydalanuvchi nomi olinadi.
+  const name = handle.trim().replace(/\/+$/, '').split('/').pop()!.replace(/^@/, '')
+  open(NETWORKS[network].base + encodeURIComponent(name))
+}
+export const SOCIAL_NETWORKS = NETWORKS
+
 export function TraderSocials({ socials }: { socials?: TraderSocial[] }) {
   return (
     <div className="socials">

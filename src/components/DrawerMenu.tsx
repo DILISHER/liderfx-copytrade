@@ -113,9 +113,6 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
             ))}
           </div>
         ))}
-        <div className="drawer-foot">
-          Forex savdosi yuqori xavfli. Kopiya-savdo foyda kafolatlamaydi — faqat yo‘qotishga tayyor summani kiriting.
-        </div>
       </aside>
     </>
   )
