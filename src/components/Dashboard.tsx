@@ -135,11 +135,6 @@ export function Dashboard({
       })
   }, [accounts, history])
 
-  const liveQuotes = useMemo(
-    () => totals.positions.map(({ pos }) => ({ symbol: pos.symbol, price: num(pos.price_current) })).filter((q) => q.price > 0),
-    [totals],
-  )
-
   const topTraders = useMemo(() => [...traders].sort((a, b) => b.roi30d - a.roi30d).slice(0, 3), [traders])
   const loading = status === 'loading'
 
@@ -147,7 +142,7 @@ export function Dashboard({
     <div className="screen">
       {error && <p className="mt5-error">{error}</p>}
 
-      <QuoteTicker live={liveQuotes} />
+      <QuoteTicker />
       <CapitalCard equity={totals.balance == null ? null : totals.equity} balance={totals.balance} trades={closedPoints} loading={loading} />
 
       <div className="stats3">

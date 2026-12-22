@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Jonli kotirovka lentasi haqiqiy bozor narxiga o'tdi
+- `src/quotes.ts` (yangi): valyuta/metall biquote.io (kalitsiz; egasi va shartlari noma'lum), oltin/kumush zaxirasi gold-api.com, kripto Binance. 5 soniyada yangilanadi.
+- `QuoteTicker.tsx` rasmdagidek: `EUR/USD 1.0699 ▲`; Dashboard'dagi eski `live` prop olib tashlandi.
+- Tekshirildi: build, 390px; 4 manba onrender.com originidan javob berdi. Namuna sahifasida narxlar soxta.
+- Tekshirilmadi: Telegram ichida. Push/deploy qilinmadi (ruxsat kutilmoqda).
+
 ## 2026-12-22 — Asosiy: kapital kartasi, grafik, lenta, animatsiyalar (push qilinmagan)
 - `CapitalCard.tsx` (1/7/24/30 kun, 6 oy, 1 yil), `QuoteTicker.tsx`, `useCountUp.ts`; CSS animatsiyalar.
 - Lenta: ochiq pozitsiya narxi MT5 dan; juftliklar `/api/market` (kunlik kurs), oltin joriy.
@@ -83,16 +89,5 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Menyu: Portfel va Bozorlar bandlari olib tashlandi; o'rniga "Hisob holati" suzuvchi paneli (follower hisoblar equity/balans/ochiq P&L, bosilsa Portfel). Sozlamalar/Xavfsizlik va Ro'yxatdan o'tish faqat Profilda.
 - Profil: "Real" ko'rsatkichi o'rniga "Follower"; Portfel kartasida hisob turi yozuvi olib tashlandi.
 - Tekshirildi: build; soxta API bilan skrinshotlar. Tekshirilmadi: haqiqiy backend.
-
----
-
-## 2026-12-21 — Tuzilmani qayta tashkil qilish (`copyfx-dizayn-2`)
-
-- Hamyon sahifasi (`WalletPage.tsx`) va "MT5 hisoblar" sahifasi olib tashlandi; broker balansi + hisoblar endi Portfelda (faqat ulangan hisoblar, MT5 ulash tugmasi yo'q).
-- Menyudan Bildirishnomalar olib tashlandi (qo'ng'iroqcha yuqori panelda qoladi). Yuqori paneldagi DEMO/REAL belgisi va Asosiy/Portfeldagi rejim almashtirgich olib tashlandi (`tradingMode` holati yo'q).
-- Asosiy: har bir follower hisob uchun "Nusxalanayotgan treyderlar" paneli (equity, ochiq P&L, yopilgan bitimlar grafigi, ochiq bitimlar + jonli grafik). Yopilgan bitimlar "Pozitsiyalar va tarix" da.
-- Yangi ekran `connect` ("Broker ulash"): `Mt5AccountLink.tsx` qayta yozildi (seg tugmalar, katta maydonlar, btn-primary). `BrokerSection.tsx` ham shu uslubda (o'zbekcha belgilar).
-- Portfeldan demo nusxalar/basket/squad bo'limlari olib tashlandi (`stopBasket` ham). Kerak bo'lsa git tarixidan qaytariladi.
-- Tekshirildi: `npm run build`; soxta API bilan skrinshotlar (Asosiy, Portfel, Profil, Broker ulash, menyu). Tekshirilmadi: haqiqiy backend, haqiqiy MT5 ulash jarayoni, yorug' mavzu.
 
 ---

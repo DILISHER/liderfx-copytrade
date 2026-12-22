@@ -1,5 +1,16 @@
 # Ish jurnali arxivi
 
+## 2026-12-21 — Tuzilmani qayta tashkil qilish (`copyfx-dizayn-2`)
+
+- Hamyon sahifasi (`WalletPage.tsx`) va "MT5 hisoblar" sahifasi olib tashlandi; broker balansi + hisoblar endi Portfelda (faqat ulangan hisoblar, MT5 ulash tugmasi yo'q).
+- Menyudan Bildirishnomalar olib tashlandi (qo'ng'iroqcha yuqori panelda qoladi). Yuqori paneldagi DEMO/REAL belgisi va Asosiy/Portfeldagi rejim almashtirgich olib tashlandi (`tradingMode` holati yo'q).
+- Asosiy: har bir follower hisob uchun "Nusxalanayotgan treyderlar" paneli (equity, ochiq P&L, yopilgan bitimlar grafigi, ochiq bitimlar + jonli grafik). Yopilgan bitimlar "Pozitsiyalar va tarix" da.
+- Yangi ekran `connect` ("Broker ulash"): `Mt5AccountLink.tsx` qayta yozildi (seg tugmalar, katta maydonlar, btn-primary). `BrokerSection.tsx` ham shu uslubda (o'zbekcha belgilar).
+- Portfeldan demo nusxalar/basket/squad bo'limlari olib tashlandi (`stopBasket` ham). Kerak bo'lsa git tarixidan qaytariladi.
+- Tekshirildi: `npm run build`; soxta API bilan skrinshotlar (Asosiy, Portfel, Profil, Broker ulash, menyu). Tekshirilmadi: haqiqiy backend, haqiqiy MT5 ulash jarayoni, yorug' mavzu.
+
+---
+
 ## 2026-12-21 — Profil va menyu takrorini bartaraf qilish (`copyfx-dizayn-2`)
 
 - Muammo: Profilda Hisob/Tahlil/Sozlamalar ro'yxati menyu (DrawerMenu) bilan bir xil edi.
