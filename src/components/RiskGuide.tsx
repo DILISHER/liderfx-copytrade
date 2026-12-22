@@ -9,7 +9,7 @@ const PLANS: Plan[] = [
   { id: 'safe', name: 'Ehtiyotkor', tag: '0.5%', riskPct: 0.5, rr: 2, day: '2%', tone: 'green', text: 'Balans sekin o‘sadi, pasayish ham kichik. Yangi boshlaganlar uchun.' },
   { id: 'mid', name: 'Muvozanatli', tag: '1%', riskPct: 1, rr: 2, day: '3%', tone: 'blue', text: 'O‘sish va xavf o‘rtasidagi o‘rta yo‘l.' },
   { id: 'fast', name: 'Faol', tag: '2%', riskPct: 2, rr: 3, day: '6%', tone: 'orange', text: 'Foyda tezroq bo‘lishi mumkin, yo‘qotish ham tez yig‘iladi. Tajribalilar uchun.' },
-  { id: 'fix', name: '2$ / 10$', tag: '$2', riskUsd: 2, rr: 5, day: '$6', tone: 'violet', text: 'Zarar $2, foyda $10. 6 tadan 1 tasi (≈17%) foydali bo‘lsa zararsiz; spred bilan ko‘proq kerak. Uzoq TP ga narx kamroq yetadi.' },
+  { id: 'fix', name: 'Oltin 2 / 10', tag: '2 → 10', riskUsd: 2, rr: 5, day: '3 ta zarar', tone: 'violet', text: 'Oltinda (XAUUSD) narx bo‘yicha: Stop 2$ narida, TP 10$ narida. 6 tadan 1 tasi (≈17%) foydali bo‘lsa zararsiz; spred bilan ko‘proq kerak (spred 0.3$ bo‘lsa, u stopning 15% i).' },
 ]
 
 const fmt = (v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 2 })
@@ -35,10 +35,18 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
   const [start, setStart] = useState('1000')
   const [wins, setWins] = useState<boolean[]>([true, false, false, true, false, false, true, false, true, false])
 
-  const plan = PLANS.find((p) => p.id === planId)!
+  const [fixLot, setFixLot] = useState('0.01')
+  const [fixEntry, setFixEntry] = useState('3000')
+  const [fixSide, setFixSide] = useState<'buy' | 'sell'>('buy')
+  // Oltin: 1.00 lot = 100 untsiya. Pul = narx masofasi × 100 × lot (cent hisobda 100 barobar kichik).
+  const perDollar = (cent ? 1 : 100) * Math.max(0, Number(fixLot.replace(',', '.')) || 0)
+  const entry = Number(fixEntry.replace(',', '.'))
+  const dir = fixSide === 'buy' ? 1 : -1
+  const plans = PLANS.map((p) => (p.id === 'fix' ? { ...p, riskUsd: 2 * perDollar } : p))
+  const plan = plans.find((p) => p.id === planId)!
   const startValue = Number(start.replace(',', '.'))
   const ok = startValue > 0
-  const results = PLANS.map((p) => ({ p, r: simulate(p, ok ? startValue : 0, wins) }))
+  const results = plans.map((p) => ({ p, r: simulate(p, ok ? startValue : 0, wins) }))
   const current = results.find((x) => x.p.id === planId)!.r
   const winCount = wins.filter(Boolean).length
   const setCount = (n: number) => setWins(Array.from({ length: 10 }, (_, i) => Math.floor(((i + 1) * n) / 10) > Math.floor((i * n) / 10)))
@@ -51,7 +59,7 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
       </summary>
       <div className="cs2-body">
         <div className="rg-plans">
-          {PLANS.map((p) => (
+          {plans.map((p) => (
             <button key={p.id} type="button" className={`rg-plan ${p.tone}${p.id === planId ? ' active' : ''}`} onClick={() => setPlanId(p.id)}>
               <span>{p.name}</span>
               <b>{p.tag}</b>
@@ -62,11 +70,41 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
         <div className={`rg-about ${plan.tone}`}>
           <p>{plan.text}</p>
           <div>
-            <span>Bitim riski <b>{plan.tag}</b></span>
-            <span>Foyda maqsadi <b>{plan.riskUsd ? `$${plan.riskUsd * plan.rr}` : `${plan.riskPct! * plan.rr}%`}</b></span>
+            <span>Bitim riski <b>{plan.riskUsd != null ? `$${fmt(plan.riskUsd)}` : plan.tag}</b></span>
+            <span>Foyda maqsadi <b>{plan.riskUsd != null ? `$${fmt(plan.riskUsd * plan.rr)}` : `${plan.riskPct! * plan.rr}%`}</b></span>
             <span>Kunlik limit <b>{plan.day}</b></span>
           </div>
         </div>
+
+        {planId === 'fix' && (
+          <>
+            <div className="seg seg-sm" style={{ marginTop: 10 }}>
+              <button type="button" className={fixSide === 'buy' ? 'active' : ''} onClick={() => setFixSide('buy')}>BUY</button>
+              <button type="button" className={fixSide === 'sell' ? 'active' : ''} onClick={() => setFixSide('sell')}>SELL</button>
+            </div>
+            <div className="cfx-grid">
+              <label className="cfx-field"><span>Entry narxi</span><input inputMode="decimal" value={fixEntry} onChange={(e) => setFixEntry(e.target.value)} /></label>
+              <label className="cfx-field"><span>Lot</span><input inputMode="decimal" value={fixLot} onChange={(e) => setFixLot(e.target.value)} /></label>
+            </div>
+            <div className="stats-strip">
+              <div><small>Stop Loss</small><strong className="down">{entry > 0 ? fmt(entry - 2 * dir) : '—'}</strong></div>
+              <div><small>Entry</small><strong>{entry > 0 ? fmt(entry) : '—'}</strong></div>
+              <div><small>Take Profit</small><strong className="up">{entry > 0 ? fmt(entry + 10 * dir) : '—'}</strong></div>
+            </div>
+            <table className="rg-table">
+              <thead><tr><th>Lot{cent ? ' (cent)' : ''}</th><th>SL urilsa</th><th>TP urilsa</th></tr></thead>
+              <tbody>
+                {['0.01', '0.05', '0.10', '0.50', '1.00'].map((l) => (
+                  <tr key={l} className={Number(fixLot.replace(',', '.')) === Number(l) ? 'active' : ''} onClick={() => setFixLot(l)}>
+                    <td>{l}</td>
+                    <td className="down">−${fmt(2 * (cent ? 1 : 100) * Number(l))}</td>
+                    <td className="up">+${fmt(10 * (cent ? 1 : 100) * Number(l))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
 
         <div className="rg-title">10 bitimlik sinov</div>
         <p className="cfx-hint">Balansni yozing va bitimlarni bosib foydali (✓) yoki zararli (✕) qiling.</p>
@@ -102,7 +140,7 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
               </tbody>
             </table>
             <p className="cfx-hint">
-              Usullarni “riski” bo‘yicha solishtiring: kim ko‘proq pul tikkan bo‘lsa, yutganda ko‘proq oladi, yutqazganda ko‘proq yo‘qotadi. 2$ / 10$ da summa o‘zgarmaydi, shuning uchun ${fmt(startValue)} balansda bu {fmt((2 / startValue) * 100)}% risk; $100 balansda 2% bo‘ladi.
+              Usullarni “riski” bo‘yicha solishtiring: ko‘proq tikilgan usul yutganda ko‘proq oladi, yutqazganda ko‘proq yo‘qotadi. Oltin 2 / 10 da pul lotga bog‘liq: lotni yuqorida o‘zgartiring.
             </p>
             <details className="rg-steps">
               <summary>{plan.name}: bitimma-bitim ko‘rish</summary>
