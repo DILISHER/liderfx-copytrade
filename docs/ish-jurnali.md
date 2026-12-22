@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-22 — Profil: xavfsizlik va sozlamalar
+- Profilda bo'limlar: PIN-kod, Xavfsizlik markazi, Face ID, Ulangan qurilmalar, Bildirishnomalar, Til, Tungi/Kunduzgi. `Settings.tsx` o'rniga `SecurityPages.tsx`, `LockScreen.tsx`, `utils/lock.ts`.
+- Server: `server/security.mjs` (`user_devices`, `/api/devices`, `/api/pin/*`); sessiyada qurilma id (eski tokenlar bekor, qayta kirish avtomatik).
+- Tekshirildi: 56 test, qurilma chiqarish e2e, PIN qulfi. Tekshirilmadi: Face ID (telefon kerak), botdagi PIN kodi.
+- Push qilinmadi (server o'zgargan: `main` ruxsati kerak).
+
 ## 2026-12-22 — DEMO / REAL yozuvi
 - Asosiy (tepa o'ng) va menyu boshida. Fayllar: `ModeBadge.tsx`, `TopBar`, `DrawerMenu`, `server/index.mjs` (`trade_mode`), `vps/agent.mjs`, `vps/mt5_worker.py`.
 - Aniqlash: MT5 `trade_mode` (agent yangilangach), ungacha server nomidan (Demo/Real). Ulash oynasi hamma hisobni `demo` deb yuboradi.

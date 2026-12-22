@@ -12,6 +12,7 @@ import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, b
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
 import { listWins } from './winsFeed.mjs'
+import { DEVICE_SCHEMA, createDeviceStore, createPinCodes, deviceLabel } from './security.mjs'
 import { traderTicketFromComment } from '../vps/copy.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -280,6 +281,26 @@ async function ensurePositionsColumn() {
   if (!existing.has('candles')) db.exec('ALTER TABLE mt5_positions ADD COLUMN candles TEXT')
 }
 await ensurePositionsColumn()
+// Ulangan qurilmalar jadvali va ombori.
+if (pgPool) {
+  await pgPool.query(DEVICE_SCHEMA)
+  await pgPool.query('ALTER TABLE user_devices ENABLE ROW LEVEL SECURITY')
+} else db.exec(DEVICE_SCHEMA)
+const devices = createDeviceStore(async (sql, params) => {
+  if (!pgPool) return db.prepare(sql).all(...params)
+  let n = 0
+  return (await pgPool.query(sql.replace(/\?/g, () => `$${++n}`), params)).rows
+})
+const pinCodes = createPinCodes()
+
+// Profilda "Bildirishnomalar" o'chirilgan bo'lsa botga bitim xabari yuborilmaydi.
+async function botMuted(userId) {
+  try {
+    const row = await getState(userId, 'ct_settings_v1')
+    return Boolean(row) && JSON.parse(row.value)?.enabled === false
+  } catch { return false }
+}
+
 async function ensureTrackerColumn() {
   if (pgPool) {
     await pgPool.query('ALTER TABLE trade_trackers ADD COLUMN IF NOT EXISTS closed_notified_at INTEGER')
@@ -1025,13 +1046,14 @@ function signSession(payload) {
   return crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url')
 }
 
-function createSession(userId) {
+function createSession(userId, deviceId) {
   const now = Math.floor(Date.now() / 1000)
-  const payload = base64urlJson({ uid: userId, iat: now, exp: now + SESSION_TTL_SECONDS })
+  const payload = base64urlJson({ uid: userId, did: deviceId, iat: now, exp: now + SESSION_TTL_SECONDS })
   return `${payload}.${signSession(payload)}`
 }
 
 function verifySession(header) {
+  // { userId, deviceId } qaytaradi; qurilma holati alohida tekshiriladi.
   if (!SESSION_SECRET) throw new Error('SESSION_SECRET sozlanmagan')
   const token = header?.startsWith('Bearer ') ? header.slice(7) : ''
   const [payload, signature] = token.split('.')
@@ -1043,8 +1065,8 @@ function verifySession(header) {
   if (sig.length !== exp.length || !crypto.timingSafeEqual(sig, exp)) throw new Error('Session token yaroqsiz')
 
   const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
-  if (!data.uid || !data.exp || data.exp < Math.floor(Date.now() / 1000)) throw new Error('Session token muddati tugagan')
-  return data.uid
+  if (!data.uid || !data.did || !data.exp || data.exp < Math.floor(Date.now() / 1000)) throw new Error('Session token muddati tugagan')
+  return { userId: data.uid, deviceId: data.did }
 }
 
 function readJson(req, limit = 1_000_000) {
@@ -1382,6 +1404,7 @@ function mt5ChartBuffer(trade, candles) {
 }
 
 async function sendTradeWidget(account, pos, candles) {
+  if (await botMuted(account.user_id)) return null
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
@@ -1434,6 +1457,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
+  if (await botMuted(account.user_id)) return
   // DB qatori dedupe belgisi sifatida qoladi (closed_notified_at), faqat xotiradan o'chadi.
   const replyTo = tr?.openMessageId ?? null
   if (replyTo) {
@@ -1540,7 +1564,7 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
 // SL/TP o'zgarishi: yangi xabar ketmaydi — OCHILISH xabarining o'zi tahrirlanadi.
 // Pastda "O'zgartirildi" qatori vaqt bilan chiqadi. Anchor bo'lmasa (baseline) alohida xabar ketadi.
 async function notifyModify(account, pos, candlesMap, kind) {
-  if (!account) return
+  if (!account || await botMuted(account.user_id)) return
   const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
   if (!tr?.openMessageId && tr?.openSendPromise) {
     try { await Promise.race([tr.openSendPromise, new Promise((resolve) => setTimeout(resolve, 10000))]) } catch {}
@@ -1951,7 +1975,7 @@ const server = http.createServer(async (req, res) => {
       if (!BOT_TOKEN) return send(res, 503, { ok: false, error: 'BOT_TOKEN sozlanmagan' })
       if (!SESSION_SECRET) return send(res, 503, { ok: false, error: 'SESSION_SECRET sozlanmagan' })
 
-      const { initData } = await readJson(req)
+      const { initData, deviceId: rawDevice, platform } = await readJson(req)
       if (!initData || typeof initData !== 'string') return send(res, 400, { ok: false, error: 'initData kerak' })
 
       // Maxfiy data faqat serverda; initDataUnsafe ishonchsiz sifatida ishlatilmaydi.
@@ -1972,7 +1996,15 @@ const server = http.createServer(async (req, res) => {
         user.language_code ?? null,
       )
 
-      const session = createSession(user.id)
+      const userAgent = String(req.headers['user-agent'] ?? '')
+      const label = deviceLabel(userAgent, platform)
+      const deviceId = /^[A-Za-z0-9-]{8,64}$/.test(String(rawDevice ?? ''))
+        ? String(rawDevice)
+        : crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 32)
+      if (!(await devices.login(user.id, deviceId, label))) {
+        return send(res, 403, { ok: false, code: 'device_revoked', error: 'Bu qurilma hisobdan chiqarib tashlangan' })
+      }
+      const session = createSession(user.id, deviceId)
       return send(res, 200, {
         ok: true,
         session,
@@ -2185,7 +2217,34 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Quyidagilar server-issued session talab qiladi.
-    const userId = verifySession(req.headers.authorization)
+    const { userId, deviceId } = verifySession(req.headers.authorization)
+    if (!(await devices.isActive(userId, deviceId))) {
+      return send(res, 401, { ok: false, code: 'device_revoked', error: 'Bu qurilma hisobdan chiqarib tashlangan' })
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/devices') {
+      await devices.touch(userId, deviceId)
+      return send(res, 200, { ok: true, devices: await devices.list(userId, deviceId) })
+    }
+    const deviceMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9-]{8,64})$/)
+    if (deviceMatch && (req.method === 'DELETE' || req.method === 'POST')) {
+      // DELETE — chiqarib tashlash, POST — qayta ruxsat berish.
+      if (deviceMatch[1] === deviceId) return send(res, 400, { ok: false, error: 'Hozirgi qurilmani chiqarib bo‘lmaydi' })
+      const found = await devices.setRevoked(userId, deviceMatch[1], req.method === 'DELETE')
+      return found ? send(res, 200, { ok: true }) : send(res, 404, { ok: false, error: 'Qurilma topilmadi' })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/pin/code') {
+      const code = pinCodes.issue(userId)
+      if (!code) return send(res, 429, { ok: false, error: 'Kod yuborilgan. Bir daqiqadan keyin qayta urining.' })
+      const sent = await tgSend('sendMessage', { chat_id: userId, text: `PIN-kodni tiklash kodi: ${code}\n5 daqiqa amal qiladi. Siz so‘ramagan bo‘lsangiz, hech kimga bermang.` })
+        .then(() => true).catch(() => false)
+      return sent ? send(res, 200, { ok: true }) : send(res, 502, { ok: false, error: 'Botdan xabar yuborilmadi. Botda /start bosing.' })
+    }
+    if (req.method === 'POST' && url.pathname === '/api/pin/verify') {
+      const body = await readJson(req)
+      return pinCodes.check(userId, body.code) ? send(res, 200, { ok: true }) : send(res, 400, { ok: false, error: 'Kod noto‘g‘ri yoki eskirgan' })
+    }
 
     // Barcha treyderlar ro'yxati (follower kuzatishni tanlashi uchun): parolsiz, login niqoblangan.
     if (req.method === 'GET' && url.pathname === '/api/traders') {

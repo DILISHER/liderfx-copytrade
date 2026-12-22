@@ -21,7 +21,10 @@ import { Mt5AccountLink } from './components/Mt5AccountLink'
 import { useAccountMode } from './components/ModeBadge'
 import { HelpPage } from './components/HelpPage'
 import { NOTIFICATIONS } from './features'
-import { Settings } from './components/Settings'
+import { SecurityCenter, LanguagePage, DevicesPage, FollowingPage } from './components/SecurityPages'
+import { LockScreen } from './components/LockScreen'
+import { hasPin, PIN_KEY, BIO_KEY } from './utils/lock'
+import { DeviceRevokedError, DEVICE_KEY, listDevices, getBackendSession } from './backend'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { RiskPage } from './components/RiskPage'
 import { GuidePage } from './components/GuidePage'
@@ -51,7 +54,10 @@ const TITLES: Partial<Record<Tab, string>> = {
   markets: 'Bozorlar',
   leaderboard: 'Reyting',
   notifications: 'Bildirishnomalar',
-  menu: 'Xavfsizlik, til va mavzu',
+  security: 'Xavfsizlik markazi',
+  language: 'Til',
+  devices: 'Ulangan qurilmalar',
+  following: 'Kuzatilayotgan treyderlar',
   register: 'Ro‘yxatdan o‘tish',
   support: 'Yordam',
   risk: 'Risk menejment',
@@ -104,6 +110,8 @@ export default function App() {
     return true
   })
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [locked, setLocked] = useState(hasPin)
+  const [revoked, setRevoked] = useState(false)
   const [language, setLanguage] = useState<LanguageId>(() => { const raw = localStorage.getItem('ct_language_v1'); return isLanguageId(raw) ? raw : 'uz' })
   const [selected, setSelected] = useState<Trader | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
@@ -175,7 +183,8 @@ export default function App() {
         }
         backendHydrated.current = true
       })
-      .catch(() => {
+      .catch((error) => {
+        if (error instanceof DeviceRevokedError) { if (!cancelled) setRevoked(true); return }
         // Server uxlab qolgan bo'lishi mumkin — bir necha marta qayta urinamiz.
         if (!cancelled && attempts < 12) {
           attempts++
@@ -190,6 +199,26 @@ export default function App() {
 
     return () => { cancelled = true; if (retryTimer) window.clearTimeout(retryTimer) }
   }, [initData])
+
+  // Ilova 1 daqiqadan ko'p fonda tursa, PIN qayta so'raladi.
+  useEffect(() => {
+    let hiddenAt = 0
+    const onChange = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > 60000 && hasPin()) setLocked(true)
+    }
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  }, [])
+
+  // Boshqa qurilmadan chiqarib tashlansa, 30 soniya ichida yopiladi.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!getBackendSession()) return
+      void listDevices().catch((error) => { if (error instanceof DeviceRevokedError) setRevoked(true) })
+    }, 30000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     localStorage.setItem(KEYS.copies, JSON.stringify(copies))
@@ -213,7 +242,7 @@ export default function App() {
   }, [settings])
 
   const notify = (key: keyof NotificationSettings, type: NotificationType, title: string, body: string) => {
-    if (!settings[key]) return
+    if (settings.enabled === false || !settings[key]) return
     setNotifications((prev) => [
       { id: `${Date.now()}-${Math.random()}`, type, title, body, time: 'Hozir', read: false },
       ...prev,
@@ -354,6 +383,9 @@ export default function App() {
     changeTab('connect')
   }
 
+  if (revoked) return <div className="lock"><h2>Qurilma chiqarib tashlangan</h2><p>Kirish uchun asosiy qurilmangizdan Profil → Ulangan qurilmalar bo‘limida ruxsat bering.</p></div>
+  if (locked) return <LockScreen onUnlock={() => setLocked(false)} />
+
   return (
     <LanguageContext.Provider value={language}>
     <div className="app has-topbar">
@@ -450,19 +482,28 @@ export default function App() {
                 isTelegram={isTelegram}
                 onNavigate={changeTab}
                 onLinkAccount={openMt5Link}
-              />
-            )}
-            {tab === 'register' && <Registration />}
-            {tab === 'menu' && (
-              <Settings
-                user={user}
                 darkMode={darkMode}
                 onDarkModeChange={setDarkMode}
                 language={language}
-                onLanguageChange={setLanguage}
-                onClearLocalData={() => { localStorage.clear(); window.location.reload() }}
+                notificationsOn={settings.enabled !== false}
+                onNotificationsChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
               />
             )}
+            {tab === 'register' && <Registration />}
+            {tab === 'security' && (
+              <SecurityCenter
+                onClearLocalData={() => {
+                  // Qurilma belgisi va PIN saqlanadi.
+                  const keep = [DEVICE_KEY, PIN_KEY, BIO_KEY].map((k) => [k, localStorage.getItem(k)] as const)
+                  localStorage.clear()
+                  for (const [k, v] of keep) if (v) localStorage.setItem(k, v)
+                  window.location.reload()
+                }}
+              />
+            )}
+            {tab === 'language' && <LanguagePage language={language} onChange={setLanguage} />}
+            {tab === 'devices' && <DevicesPage />}
+            {tab === 'following' && <FollowingPage onOpenMarket={() => changeTab('market')} />}
           </>
         )}
         </ErrorBoundary>

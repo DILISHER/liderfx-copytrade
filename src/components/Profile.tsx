@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getBackendSession, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
 import { Icon } from './Icons'
+import { PinInput } from './LockScreen'
+import { LANGUAGE_OPTIONS, type LanguageId } from '../i18n'
+import { biometric, checkPin, enableFaceId, faceIdOn, hasPin, removePin, savePin, BIO_KEY } from '../utils/lock'
 import type { Tab } from '../types'
 
 interface Props {
@@ -8,11 +11,56 @@ interface Props {
   isTelegram: boolean
   onNavigate: (t: Tab) => void
   onLinkAccount: () => void
+  darkMode: boolean
+  onDarkModeChange: (v: boolean) => void
+  language: LanguageId
+  notificationsOn: boolean
+  onNotificationsChange: (v: boolean) => void
+}
+
+function Toggle({ on, label, disabled, onClick }: { on: boolean; label: string; disabled?: boolean; onClick: () => void }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={`tgl ${on ? 'on' : ''}`} onClick={onClick}><i /></button>
 }
 
 // Profil = shaxsiy ma'lumot (kim, nechta hisob ulangan, xavfsizlik).
 // Bo'limlarga o'tish menyuda (DrawerMenu), hisoblar va balans Portfelda.
-export function Profile({ user, isTelegram, onNavigate, onLinkAccount }: Props) {
+export function Profile({ user, isTelegram, onNavigate, onLinkAccount, darkMode, onDarkModeChange, language, notificationsOn, onNotificationsChange }: Props) {
+  const [pinOn, setPinOn] = useState(hasPin)
+  const [faceOn, setFaceOn] = useState(faceIdOn)
+  const [faceAvailable, setFaceAvailable] = useState(false)
+  const [hint, setHint] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [pinForm, setPinForm] = useState<null | { first: string; second: string }>(null)
+
+  useEffect(() => { void biometric().then((b) => setFaceAvailable(Boolean(b))) }, [])
+
+  const submitPin = async () => {
+    if (!pinForm) return
+    if (pinOn) {
+      if (!(await checkPin(pinForm.first))) { setHint('PIN noto‘g‘ri'); return }
+      removePin(); setPinOn(false); setFaceOn(false)
+    } else {
+      if (pinForm.first !== pinForm.second) { setHint('PIN-kodlar bir xil emas'); return }
+      await savePin(pinForm.first); setPinOn(true)
+    }
+    setHint(''); setPinForm(null)
+  }
+
+  const toggleFace = async () => {
+    setHint('')
+    if (faceOn) { localStorage.removeItem(BIO_KEY); setFaceOn(false); return }
+    if (!pinOn) { setHint('Avval PIN-kodni yoqing'); return }
+    if (await enableFaceId()) setFaceOn(true)
+    else setHint('Face ID yoqilmadi: ruxsat berilmadi')
+  }
+
+  const row = (icon: Parameters<typeof Icon>[0]['name'], label: string, go: () => void, value?: string) => (
+    <button type="button" className="set-row" onClick={go}>
+      <Icon name={icon} size={19} /><span>{label}</span>
+      {value && <em>{value}</em>}
+      <b aria-hidden="true">›</b>
+    </button>
+  )
   const name = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
   const sub = user?.username ? `@${user.username}` : isTelegram ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi — Telegram ichida oching'
   const [accounts, setAccounts] = useState<Mt5Account[] | null>(null)
@@ -55,23 +103,52 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount }: Props) 
         </div>
       </section>
 
-      <section className="panel" style={{ padding: '6px 6px' }}>
-        <div className="drawer-group" style={{ paddingTop: 8 }}>Shaxsiy</div>
-        <button type="button" className="drawer-item" onClick={onLinkAccount}>
-          <Icon name="plus" size={18} />
-          <span style={{ flex: 1 }}>Broker ulash</span>
-          <Icon name="arrow" size={14} />
-        </button>
-        <button type="button" className="drawer-item" onClick={() => onNavigate('menu')}>
-          <Icon name="shield" size={18} />
-          <span style={{ flex: 1 }}>Xavfsizlik, til va mavzu</span>
-          <Icon name="arrow" size={14} />
-        </button>
-        <button type="button" className="drawer-item" onClick={() => onNavigate('register')}>
-          <Icon name="check" size={18} />
-          <span style={{ flex: 1 }}>Ro‘yxatdan o‘tish</span>
-          <Icon name="arrow" size={14} />
-        </button>
+      <section className="set-group">
+        {row('plus', 'Broker ulash', onLinkAccount)}
+        {row('check', 'Ro‘yxatdan o‘tish', () => onNavigate('register'))}
+        {row('users', 'Kuzatilayotgan treyderlar', () => onNavigate('following'))}
+        {row('copy', 'Referal havola', () => {
+          void navigator.clipboard.writeText(`https://t.me/LiderFX_bot?startapp=ref_${(user as { id?: number } | null | undefined)?.id ?? 'demo'}`)
+            .then(() => setCopied(true)).catch(() => {})
+        }, copied ? 'Nusxa olindi' : 'Nusxa olish')}
+      </section>
+
+      <h3 className="set-title">Xavfsizlik</h3>
+      <section className="set-group">
+        <div className="set-row">
+          <Icon name="shield" size={19} /><span>Parol / PIN-kod</span>
+          <Toggle on={pinOn} label="PIN-kod" onClick={() => { setHint(''); setPinForm(pinForm ? null : { first: '', second: '' }) }} />
+        </div>
+        {pinForm && (
+          <div className="set-form">
+            <PinInput label={pinOn ? 'O‘chirish uchun joriy PIN' : 'Yangi PIN (4 raqam)'} value={pinForm.first} onChange={(v) => setPinForm({ ...pinForm, first: v })} />
+            {!pinOn && <PinInput label="PINni takrorlang" value={pinForm.second} onChange={(v) => setPinForm({ ...pinForm, second: v })} />}
+            <button type="button" className="btn-primary block" disabled={pinForm.first.length !== 4 || (!pinOn && pinForm.second.length !== 4)} onClick={() => void submitPin()}>{pinOn ? 'PIN-kodni o‘chirish' : 'PIN-kodni yoqish'}</button>
+          </div>
+        )}
+        {row('shield', 'Xavfsizlik markazi', () => onNavigate('security'))}
+        <div className="set-row">
+          <Icon name="user" size={19} />
+          <span>Face ID{!faceAvailable && <small>Faqat telefondagi Telegram’da</small>}</span>
+          <Toggle on={faceOn} label="Face ID" disabled={!faceAvailable && !faceOn} onClick={() => void toggleFace()} />
+        </div>
+        {row('laptop', 'Ulangan qurilmalar', () => onNavigate('devices'))}
+      </section>
+      {hint && <p className="st-error">{hint}</p>}
+
+      <h3 className="set-title">Sozlamalar</h3>
+      <section className="set-group">
+        <div className="set-row">
+          <Icon name="bell" size={19} /><span>Bildirishnomalar</span>
+          <Toggle on={notificationsOn} label="Bildirishnomalar" onClick={() => onNotificationsChange(!notificationsOn)} />
+        </div>
+        {row('globe', 'Til', () => onNavigate('language'), LANGUAGE_OPTIONS.find((o) => o.id === language)?.native)}
+        <div className="set-form">
+          <div className="segmented">
+            <button type="button" className={darkMode ? 'active' : ''} aria-pressed={darkMode} onClick={() => onDarkModeChange(true)}>🌙 Tungi rejim</button>
+            <button type="button" className={darkMode ? '' : 'active'} aria-pressed={!darkMode} onClick={() => onDarkModeChange(false)}>☀️ Kunduzgi rejim</button>
+          </div>
+        </div>
       </section>
 
       <div className="note">

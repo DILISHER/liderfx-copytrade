@@ -33,13 +33,50 @@ export interface BackendSession {
   }
 }
 
+export class DeviceRevokedError extends Error {}
+
+// Shu qurilmaning doimiy belgisi (ulangan qurilmalar ro'yxati uchun).
+export const DEVICE_KEY = 'ct_device_v1'
+function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY)
+    if (!id) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+      localStorage.setItem(DEVICE_KEY, id)
+    }
+    return id
+  } catch { return '' }
+}
+
+export interface Device {
+  id: string
+  label: string
+  createdAt: string
+  lastSeen: string
+  revoked: boolean
+  current: boolean
+}
+
+async function call(path: string, method = 'GET', body?: unknown) {
+  const response = await fetch(`${API_BASE}${path}`, { method, headers: authHeaders(), body: body ? JSON.stringify(body) : undefined })
+  const data = await response.json()
+  if (data.code === 'device_revoked') throw new DeviceRevokedError(data.error)
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'So‘rov bajarilmadi')
+  return data
+}
+export const listDevices = async (): Promise<Device[]> => (await call('/api/devices')).devices ?? []
+export const setDeviceAccess = (id: string, allowed: boolean) => call(`/api/devices/${id}`, allowed ? 'POST' : 'DELETE')
+export const sendPinCode = () => call('/api/pin/code', 'POST')
+export const verifyPinCode = (code: string) => call('/api/pin/verify', 'POST', { code })
+
 export async function loginWithTelegram(initData: string): Promise<BackendSession> {
   const response = await fetch(`${API_BASE}/api/auth/telegram`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ initData }),
+    body: JSON.stringify({ initData, deviceId: getDeviceId(), platform: (window.Telegram?.WebApp as { platform?: string } | undefined)?.platform ?? '' }),
   })
   const data = await response.json()
+  if (data.code === 'device_revoked') throw new DeviceRevokedError(data.error)
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Telegram auth muvaffaqiyatsiz')
   currentSession = data.session
   notifySessionReady()

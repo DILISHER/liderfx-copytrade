@@ -144,6 +144,8 @@ export interface NotificationSettings {
   copy: boolean
   risk: boolean
   digest: boolean
+  /** false — barcha bildirishnomalar (ilova va bot) o'chirilgan. */
+  enabled?: boolean
 }
 
-export type Tab = 'connect' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'menu' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support' | 'risk' | 'guide' | 'wins'
+export type Tab = 'connect' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'security' | 'language' | 'devices' | 'following' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support' | 'risk' | 'guide' | 'wins'
