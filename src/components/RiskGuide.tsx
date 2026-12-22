@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { LotCalc } from './LotCalc'
 import { PriceCalc } from './PriceCalc'
 
 // "Risk menejment" paneli: 1:1 … 1:10 nisbatlar, 10 bitimlik sinov va narx bo'yicha kalkulyator.
 
 const RATIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+// 10 bitimlik sinov va avto lot shu riskdan hisoblanadi.
+const riskPct = 1
 
 // Zararsiz bo‘lish uchun kerakli foydali bitimlar ulushi (spredsiz).
 const breakeven = (rr: number) => 100 / (1 + rr)
@@ -28,12 +31,9 @@ function simulate(riskPct: number, rr: number, start: number, wins: boolean[]) {
 
 export function RiskGuide({ balance, cent }: { balance: number | null; cent: boolean }) {
   const [rr, setRr] = useState(2)
-  const [risk, setRisk] = useState('1')
   const [start, setStart] = useState('1000')
   const [wins, setWins] = useState<boolean[]>([true, false, false, true, false, false, true, false, true, false])
 
-  const riskValue = Number(risk.replace(',', '.'))
-  const riskPct = riskValue > 0 && riskValue <= 100 ? riskValue : 0
   const startValue = Number(start.replace(',', '.'))
   const ok = startValue > 0 && riskPct > 0
   const results = RATIOS.map((n) => ({ n, r: simulate(riskPct, n, ok ? startValue : 0, wins) }))
@@ -48,7 +48,7 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
         <small>10 bitimlik sinov va narx kalkulyatori</small>
       </summary>
       <div className="cs2-body">
-        <label className="cfx-field"><span>Har bitimdagi risk, % (balansdan)</span><input inputMode="decimal" value={risk} onChange={(e) => setRisk(e.target.value)} /></label>
+        <LotCalc deposit={start} onDeposit={setStart} cent={cent} />
         <div className="rg-about">
           <p>1 : {rr} — {fmt(riskPct)}% xavfga qo‘yib, {fmt(riskPct * rr)}% foyda maqsad qilinadi. Zararsiz bo‘lish uchun kamida <b>{fmt(breakeven(rr))}%</b> bitim foydali bo‘lishi kerak (spred bilan ko‘proq). TP qancha uzoq bo‘lsa, unga narx shuncha kam yetadi.</p>
         </div>
@@ -101,7 +101,7 @@ export function RiskGuide({ balance, cent }: { balance: number | null; cent: boo
               Bu faraziy sinov, prognoz emas. Unda hamma nisbatga bir xil natija berilgan, aslida TP qancha uzoq bo‘lsa, unga shuncha kam yetiladi. Spred va komissiya hisobga olinmagan.
             </p>
           </>
-        ) : <p className="cfx-hint">Balans va riskni kiriting.</p>}
+        ) : <p className="cfx-hint">Balansni kiriting.</p>}
 
         <PriceCalc balance={balance} cent={cent} riskPct={riskPct} />
       </div>

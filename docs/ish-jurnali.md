@@ -18,6 +18,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Oltin kalkulyatori olib tashlandi; 4-usul "2 / 10" endi boshqalar kabi foizli: 1% risk, 1:5.
 - 4 usul olib tashlandi: endi 1:1 … 1:10 nisbat tanlanadi, risk % qo'lda, jadvalda kerakli g'alaba foizi.
 - Foydalanuvchi so'rovi: avvalgi panel qaytarildi, faqat yuqoridagi 1:1…1:10 tugmalari olib tashlandi (nisbat jadval qatoridan tanlanadi).
+- Risk % maydoni o'rniga LotCalc.tsx (balans, leverage, lot → eng ko'p lot, garov, pip); sinov va avto lot risk 1% da qotirildi.
 - Tekshirildi: build, mock API bilan brauzerda. Keyingi: foydalanuvchi ko'rib ruxsat bersa push va Render'da qayta deploy (autoDeploy o'chiq).
 
 ---
