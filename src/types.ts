@@ -42,6 +42,13 @@ export interface Trade {
   closedAt: string
 }
 
+export interface TraderSocial {
+  network: 'telegram' | 'instagram' | 'youtube'
+  handle: string
+  followers?: number
+  verified?: boolean
+}
+
 export interface Trader {
   id: string
   name: string
@@ -70,6 +77,9 @@ export interface Trader {
   signalType?: string
   traderLevel?: string
   brokerAccounts?: BrokerConnection[]
+  socials?: TraderSocial[]
+  avgHoldHours?: number
+  slPct?: number
   equity: number[]
   positions: Position[]
   trades: Trade[]

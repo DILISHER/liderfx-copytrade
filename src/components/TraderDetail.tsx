@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
-import { DnaRadar } from './DnaRadar'
+import { DnaMatch } from './DnaMatch'
+import { TraderSocials } from './TraderSocials'
 import { MarketDataPanel } from './MarketDataPanel'
 import { InfoTip, type Term } from './InfoTip'
 import { compact, money, pct } from '../utils/format'
@@ -46,6 +47,7 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
             {trader.verified && <span className="verified"><Icon name="check" size={11} /></span>}
           </div>
           <div className="tc-handle">{trader.handle}</div>
+          <div className="tc-sub">{trader.specialties[0] ? `${trader.specialties[0]} · ` : ''}{trader.copiers.toLocaleString('en-US')} nusxalovchi</div>
         </div>
         <span className="exchange-pill" style={{ color: exchange.color, borderColor: `${exchange.color}55` }}>
           <i style={{ background: exchange.color }} /> {exchange.label}
@@ -68,6 +70,8 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
         <div><small>G‘alaba<InfoTip term="win" /></small><strong>{trader.winRate}%</strong></div>
         <div><small>Maks. pasayish<InfoTip term="drawdown" /></small><strong className="down">-{trader.maxDrawdown}%</strong></div>
       </div>
+
+      <TraderSocials socials={trader.socials} />
 
       <div className="seg" role="tablist" aria-label="Bo‘limlar">
         {([['overview', 'Umumiy'], ['dna', 'DNA'], ['trades', 'Bitimlar']] as const).map(([id, label]) => (
@@ -133,8 +137,8 @@ export function TraderDetail({ trader, copy, onBack, onCopy, onStop }: Props) {
           <div className="dna-type">{type.emoji} {type.name}</div>
           <p>{type.desc}</p>
         </div>
+        <DnaMatch trader={trader} />
         <div className="dna-body">
-          <DnaRadar metrics={dna} color={trader.color} />
           <div className="dna-list">
             {dna.map((m) => (
               <div className="dna-row" key={m.label}>

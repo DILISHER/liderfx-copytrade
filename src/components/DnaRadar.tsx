@@ -1,42 +1,33 @@
-import type { DnaMetric } from '../utils/analytics'
+import { DNA_AXES } from '../utils/dna'
 
-const SHORT = ['Barqaror', 'Xavf', 'Faollik', 'Daromad', 'Kenglik']
-
-export function DnaRadar({ metrics, color = '#4a9eff' }: { metrics: DnaMetric[]; color?: string }) {
-  const cx = 82
-  const cy = 78
-  const r = 52
+export function DnaRadar({ trader, you, color = '#4a9eff' }: { trader: number[]; you?: number[]; color?: string }) {
+  const cx = 150
+  const cy = 98
+  const r = 66
   const point = (i: number, ratio: number) => {
-    const angle = ((-90 + i * (360 / metrics.length)) * Math.PI) / 180
-    return `${(cx + Math.cos(angle) * r * ratio).toFixed(1)},${(cy + Math.sin(angle) * r * ratio).toFixed(1)}`
+    const angle = ((-90 + i * (360 / DNA_AXES.length)) * Math.PI) / 180
+    return [cx + Math.cos(angle) * ratio, cy + Math.sin(angle) * ratio]
   }
-  const ring = (ratio: number) => metrics.map((_, i) => point(i, ratio)).join(' ')
-  const data = metrics.map((m, i) => point(i, Math.max(0.05, m.score / 100))).join(' ')
+  const poly = (ratios: number[]) => ratios.map((v, i) => point(i, r * v).map((n) => n.toFixed(1)).join(',')).join(' ')
+  const shape = (scores: number[]) => poly(scores.map((s) => Math.max(0.05, s / 100)))
 
   return (
-    <svg viewBox="0 0 164 156" className="dna-radar" aria-label="Trader DNA diagrammasi">
-      {[0.25, 0.5, 0.75, 1].map((n) => (
-        <polygon key={n} points={ring(n)} fill="none" stroke="var(--border)" strokeWidth="1" />
+    <svg viewBox="0 0 300 196" className="dna-radar" role="img" aria-label="DNA diagrammasi">
+      {[0.33, 0.66, 1].map((n) => (
+        <polygon key={n} points={poly(DNA_AXES.map(() => n))} fill="none" stroke="var(--border)" strokeWidth="1" />
       ))}
-      {metrics.map((_, i) => {
-        const [x, y] = point(i, 1).split(',')
-        return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--border)" strokeWidth="1" />
-      })}
-      <polygon points={data} fill={color} fillOpacity="0.22" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-      {metrics.map((m, i) => {
-        const [x, y] = point(i, Math.max(0.05, m.score / 100)).split(',')
-        return <circle key={i} cx={x} cy={y} r="2.6" fill={color} />
-      })}
-      {metrics.map((_, i) => {
-        const angle = ((-90 + i * (360 / metrics.length)) * Math.PI) / 180
-        const x = cx + Math.cos(angle) * (r + 13)
-        const y = cy + Math.sin(angle) * (r + 13)
+      {DNA_AXES.map((label, i) => {
+        const [x, y] = point(i, r)
+        const [tx, ty] = point(i, r + 15)
         return (
-          <text key={i} x={x} y={y} fill="var(--muted)" fontSize="7.5" textAnchor="middle" dominantBaseline="middle">
-            {SHORT[i]}
-          </text>
+          <g key={label}>
+            <line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--border)" strokeWidth="1" />
+            <text x={tx} y={ty} fill="var(--muted)" fontSize="10.5" textAnchor={Math.abs(tx - cx) < 2 ? 'middle' : tx > cx ? 'start' : 'end'} dominantBaseline="middle">{label}</text>
+          </g>
         )
       })}
+      <polygon points={shape(trader)} fill={color} fillOpacity="0.22" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+      {you && <polygon points={shape(you)} fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="4 4" strokeLinejoin="round" />}
     </svg>
   )
 }
