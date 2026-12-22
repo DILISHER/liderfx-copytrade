@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listPublicTraders, normalizeBalance, setMt5AccountPaused, setMt5AccountSettings, type Mt5Account, type PublicTrader } from '../backend'
+import { BASKET_SQUAD } from '../features'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
 
@@ -87,7 +88,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
     }
     // Basket ulushi faqat proporsional rejimda va belgilangan treyderlar uchun.
     const followWeights: Record<string, number> = {}
-    if (mode === 'proportional') {
+    if (BASKET_SQUAD && mode === 'proportional') {
       for (const id of selectedIds) {
         if (!weights[id]?.trim()) continue
         const w = Number(weights[id])
@@ -208,7 +209,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
                   <small>{formatMoney(t.balance, t.currency)}</small>
                 </label>
               ))}
-              {mode === 'proportional' && selectedIds.length > 1 && (
+              {BASKET_SQUAD && mode === 'proportional' && selectedIds.length > 1 && (
                 <>
                   <div className="cfx-label">Basket: har treyderga ulush, %</div>
                   <div className="cfx-grid" style={{ marginTop: 0 }}>

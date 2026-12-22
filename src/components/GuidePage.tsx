@@ -15,8 +15,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
   { title: '3. Follower uchun', items: [
     'Portfeldagi sozlamada kuzatadigan treyderni belgilang. Hech birini belgilamasangiz, HAMMA treyder nusxalanadi.',
     'Hajm: proporsional (balansga qarab), fix lot yoki treyder lotining foizi. Maksimal lotni ham qo‘ying.',
-    'Basket: ikki va undan ko‘p treyderni belgilab, har biriga ulush (%) bering. Jami 100% dan oshmaydi.',
-    'Ulush bermasangiz, har treyder to‘liq balansingiz bo‘yicha nusxalanadi va risk ko‘payadi.',
+    'Bir nechta treyderni kuzatsangiz, har biri to‘liq balansingiz bo‘yicha nusxalanadi va risk ko‘payadi.',
     'Pauza: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.',
     'Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi.',
   ] },
@@ -30,7 +29,6 @@ const SECTIONS: { title: string; items: string[] }[] = [
   { title: '5. Muhim ogohlantirishlar', items: [
     'Forex yuqori xavfli. Nusxa-savdo foyda kafolatlamaydi.',
     'Kichik balansda eng kichik lot (0.01) treydernikidan ko‘proq risk berishi mumkin.',
-    'Treyderlar bo‘limidagi Basket va Squad kartalari hozircha namuna, haqiqiy hisobga ulanmagan.',
     'MT5 parolini faqat «Broker ulash» oynasiga yozing, chatga yubormang.',
   ] },
 ]

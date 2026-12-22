@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { TraderCard } from './TraderCard'
 import { Baskets } from './Baskets'
 import { Squads } from './Squads'
+import { BASKET_SQUAD } from '../features'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
 import type { Basket, RiskLevel, Squad, SquadJoin, Trader } from '../types'
@@ -48,7 +49,7 @@ export function Marketplace({
         <div className="live-badge"><i /> {tr('live')}</div>
       </header>
 
-      <div className="segmented">
+      {BASKET_SQUAD && <div className="segmented">
         <button className={segment === 'traders' ? 'active' : ''} onClick={() => setSegment('traders')}>
           <Icon name="user" size={15} /> {tr('traders')}
         </button>
@@ -58,7 +59,7 @@ export function Marketplace({
         <button className={segment === 'squads' ? 'active' : ''} onClick={() => setSegment('squads')}>
           <Icon name="users" size={15} /> {tr('squads')}
         </button>
-      </div>
+      </div>}
 
       {segment === 'traders' && (
         <>

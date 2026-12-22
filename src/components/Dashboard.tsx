@@ -18,14 +18,13 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 type Status = 'loading' | 'ready' | 'no-session'
 
 export function Dashboard({
-  traders, onOpenTrader, onSeeAllTraders, onOpenPortfolio, onOpenHistory, onLinkAccount,
+  traders, onOpenTrader, onSeeAllTraders, onOpenPortfolio, onOpenHistory,
 }: {
   traders: Trader[]
   onOpenTrader: (t: Trader) => void
   onSeeAllTraders: () => void
   onOpenPortfolio: () => void
   onOpenHistory: () => void
-  onLinkAccount: () => void
 }) {
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [history, setHistory] = useState<Mt5ClosedTrade[]>([])
@@ -71,7 +70,6 @@ export function Dashboard({
 
   // Ulangan hamma hisoblar (demo ham, real ham) — alohida rejim almashtirgich yo'q.
   const visible = accounts
-  const copier = visible.find((a) => a.role === 'copier') ?? visible[0]
 
   const totals = useMemo(() => {
     let balance = 0, equity = 0, open = 0, free = 0, has = false
@@ -130,21 +128,6 @@ export function Dashboard({
 
   return (
     <div className="screen">
-      <section className="panel flush">
-        <button type="button" className="broker-row" onClick={copier ? onOpenPortfolio : onLinkAccount}>
-          <span className="ico"><Icon name="wallet" size={18} /></span>
-          <div>
-            <strong>{copier ? `MT5 · ${copier.loginMasked}` : 'Broker ulanmagan'}</strong>
-            <small>
-              {status === 'no-session' ? 'Telegram ichida oching — hisoblar shu yerda ko‘rinadi'
-                : copier ? `${copier.server} · ${visible.length} ta hisob`
-                  : 'MT5 hisobingizni ulang va nusxalashni boshlang'}
-            </small>
-          </div>
-          <Icon name="arrow" size={16} />
-        </button>
-      </section>
-
       {error && <p className="mt5-error">{error}</p>}
 
       <div className="stats3">
