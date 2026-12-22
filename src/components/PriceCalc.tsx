@@ -9,17 +9,16 @@ const fmt = (v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 2 
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${fmt(Math.abs(v))}`
 const toNum = (s: string) => Number(s.replace(',', '.'))
 
-export function PriceCalc({ balance, cent, riskPct }: {
-  balance: number | null
+export function PriceCalc({ cent, riskPct, deposit }: {
   cent: boolean
   riskPct: number
+  deposit: number
 }) {
   const [symbol, setSymbol] = useState<string>('EURUSD')
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [entry, setEntry] = useState('')
   const [target, setTarget] = useState('')
   const [stop, setStop] = useState('')
-  const [deposit, setDeposit] = useState(balance != null && balance > 0 ? String(Math.round(balance * 100) / 100) : '1000')
   const [lotInput, setLotInput] = useState('')
   const [cross, setCross] = useState('')
   const [isCent, setIsCent] = useState(cent)
@@ -45,7 +44,7 @@ export function PriceCalc({ balance, cent, riskPct }: {
   const hasStop = e > 0 && s > 0
   const stopWrong = hasStop && (s - e) * dir >= 0
   const lossPerLot = hasStop && !stopWrong ? -perLot(s) : NaN
-  const limit = (toNum(deposit) * riskPct) / 100
+  const limit = (deposit * riskPct) / 100
   const autoLot = lossPerLot > 0 && limit > 0 ? Math.floor((limit / lossPerLot) * 100 + 1e-6) / 100 : NaN
   const lot = lotInput.trim() ? toNum(lotInput) : autoLot
   const result = lot > 0 && e > 0 && t > 0 ? perLot(t) * lot : NaN
@@ -77,12 +76,11 @@ export function PriceCalc({ balance, cent, riskPct }: {
         <label className="cfx-field"><span>Kutilayotgan narx</span><input inputMode="decimal" value={target} onChange={(ev) => setTarget(ev.target.value)} /></label>
         <label className="cfx-field"><span>Stop Loss narxi</span><input inputMode="decimal" value={stop} onChange={(ev) => setStop(ev.target.value)} /></label>
         <label className="cfx-field"><span>Lot</span><input inputMode="decimal" value={lotInput} onChange={(ev) => setLotInput(ev.target.value)} placeholder={autoLot >= 0.01 ? `avto: ${autoLot.toFixed(2)}` : 'avto'} /></label>
-        <label className="cfx-field"><span>Balans, $</span><input inputMode="decimal" value={deposit} onChange={(ev) => setDeposit(ev.target.value)} /></label>
         {crossPair && (
           <label className="cfx-field"><span>{crossPair} narxi</span><input inputMode="decimal" value={cross} onChange={(ev) => setCross(ev.target.value)} /></label>
         )}
       </div>
-      <p className="cfx-hint">Lot bo‘sh qolsa, tanlangan riskdan ({fmt(riskPct)}%) va Stop Loss dan hisoblanadi.</p>
+      <p className="cfx-hint">Lot bo‘sh qolsa, yuqoridagi balans va riskdan ({fmt(riskPct)}%) va Stop Loss dan hisoblanadi.</p>
 
       {stopWrong && <p className="mt5-error">{side === 'buy' ? 'BUY da Stop Loss hozirgi narxdan past' : 'SELL da Stop Loss hozirgi narxdan yuqori'} bo‘lishi kerak.</p>}
       {!lotInput.trim() && autoLot < 0.01 && <p className="mt5-error">Eng kichik lot (0.01) ham tanlangan riskdan katta. Stop Loss ni yaqinlashtiring yoki bu bitimni ochmang.</p>}
