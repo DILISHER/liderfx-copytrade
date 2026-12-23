@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Bitta bitimni yopish, MT5 ko‘rinishidagi grafik (push QILINMAGAN)
+- Portfelda nusxa bitim yonida ✕ (tasdiq bilan); buyruq `close:<ticket>` → agentga `close_one`. Grafik: M1/M5/M15, surish, zoom, kesishma, to‘liq ekran; shamlar 60→180.
+- Fayllar: server/{index,bot}.mjs, vps/{agent,copy}.mjs, mt5_worker.py, LiveChart, Portfolio, backend.ts, copyfx.css, testlar.
+- Tekshirildi: build, backend 65, vps 24, smoke mt5 33, agent 11, preview (namuna). Haqiqiy MT5 da sinalmagan.
+- Push’dan keyin PC agentni `LiderFX-ornatish.bat` bilan yangilash SHART (aks holda ✕ “agentni yangilang” deydi).
+
 ## 2026-12-23 — Asosiy: treyder kartasi va ochiq bitimlar (push QILINMAGAN)
 - Avvalgi push (9feea8e) Render sayt va backendda live.
 - Qilindi: Asosiyda nusxalanayotgan treyder kartasi (RealCard), ostida ochiq bitim qatorlari («Follower», bosilsa grafik). Eski Equity qatori va mini-grafik olib tashlandi.
@@ -91,9 +97,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Logda: parolsiz qolgan eski MT5 oynasi nusxa papkasini band qilgan, har yangi ochilish 1 s da yopilgan (kod 0). Ehtimol Python nusxani /config siz o‘zi ochib yuborgan.
 - `vps/agent.mjs`: ochishdan oldin shu nusxadagi eski MT5 yopiladi; Python tekshiruvi 12 s kechroq; IPC timeout bo‘lsa qayta ochiladi; uninstall.exe/temp ham olib tashlandi. Zip yangi, testlar 63/63, soxta MT5 da sinaldi; Windows/XM da sinalmagan.
 - PC: agent hozir C: dan ishlayapti; D:\LiderFX da eski nusxa va log qolgan (o‘chirilmadi).
-
-## 2026-12-23 — 4-hisob (XM): qayta-qayta ochilish va parol oynasi (faqat lokal, push yo‘q)
-- Sabab (kod + DB `IPC timeout`): 55 s javob bo‘lmasa agent oynani yopib, nusxani o‘chirib qayta ochardi. Endi oyna va nusxa qoladi, birinchi tekshiruv 180 s; kirmagan terminalga worker `mt5.login` qiladi.
-- Kichraytirish: nusxaga MetaEditor/Tester kirmaydi, `MaxBars=5000`, yangiliklar o‘chiq, har ishga tushishda tarix keshi tozalanadi. Zip yangilandi.
-- Soxta MT5 bilan sinaldi, testlar 63/63; haqiqiy Windows/XM da sinalmagan, hajm o‘lchanmagan.
-- Keyingi: ruxsat bo‘lsa push+main, PC da `LiderFX-ornatish.bat`; C: da joy ~1 GB.

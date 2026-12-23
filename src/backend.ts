@@ -267,11 +267,11 @@ export interface Mt5Command {
   updatedAt: string
 }
 
-export async function sendMt5Command(accountId: string, type: 'close_all' | 'breakeven'): Promise<string> {
+export async function sendMt5Command(accountId: string, type: 'close_all' | 'breakeven' | 'close', ticket?: number): Promise<string> {
   const response = await fetch(`${API_BASE}/api/mt5/commands`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ accountId, type }),
+    body: JSON.stringify({ accountId, type, ticket }),
   })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Buyruq yuborilmadi')

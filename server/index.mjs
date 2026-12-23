@@ -924,7 +924,7 @@ function cleanCandles(input) {
     const symbol = String(rawSymbol).slice(0, 32)
     if (!Array.isArray(rowsRaw)) continue
     const rows = []
-    for (const row of rowsRaw.slice(-120)) {
+    for (const row of rowsRaw.slice(-180)) {
       if (!Array.isArray(row) || row.length < 5) continue
       const nums = row.slice(0, 5).map(Number)
       if (!nums.every(Number.isFinite) || !(nums[0] > 0) || nums[2] < nums[3]) continue
@@ -1036,7 +1036,7 @@ async function getPositionsMap(ids) {
   return map
 }
 
-const COMMAND_TYPES = new Set(['close_all', 'breakeven'])
+const COMMAND_TYPES = new Set(['close_all', 'breakeven', 'close'])
 
 async function findAccountForUser(accountId, userId) {
   if (!accountId) return null
@@ -1073,12 +1073,14 @@ async function createCommand(accountId, userId, type) {
 }
 
 function publicCommand(row) {
+  // Eski PC agent 'close_one' ni tushunmaydi va "0 ta ..." deb qaytaradi — bu muvaffaqiyat emas.
+  const outdated = String(row.type).startsWith('close:') && String(row.result_message ?? '').startsWith('0 ta')
   return {
     id: row.id,
     accountId: row.account_id,
     type: row.type,
-    status: row.status,
-    resultMessage: row.result_message ?? null,
+    status: outdated ? 'failed' : row.status,
+    resultMessage: outdated ? 'Yopilmadi: kompyuterdagi LiderFX agentini yangilash kerak' : row.result_message ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -1119,7 +1121,11 @@ async function listPendingCommands(limit = 20, userId = null) {
     const claim = db.prepare("UPDATE mt5_commands SET status = 'processing', claimed_at = ?, updated_at = ? WHERE id = ?")
     for (const row of rows) claim.run(now, now, row.id)
   }
-  return rows.map((row) => ({ id: row.id, accountId: row.account_id, type: row.type, role: row.role, login: row.login }))
+  // Bitta bitimni yopish bazada 'close:<ticket>' ko'rinishida saqlanadi.
+  return rows.map((row) => {
+    const one = /^close:(\d+)$/.exec(row.type)
+    return { id: row.id, accountId: row.account_id, type: one ? 'close_one' : row.type, ...(one ? { ticket: Number(one[1]) } : {}), role: row.role, login: row.login }
+  })
 }
 
 async function setCommandResult(id, status, message) {
@@ -2690,7 +2696,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/mt5/commands') {
       const body = await readJson(req)
       const type = String(body.type ?? '')
-      if (!COMMAND_TYPES.has(type)) return send(res, 400, { ok: false, error: 'type yaroqsiz: close_all yoki breakeven' })
+      if (!COMMAND_TYPES.has(type)) return send(res, 400, { ok: false, error: 'type yaroqsiz: close, close_all yoki breakeven' })
       const account = await findAccountForUser(String(body.accountId ?? ''), userId)
       if (!account) return send(res, 404, { ok: false, error: 'Account topilmadi' })
       if (type === 'breakeven' && account.role !== 'trader') return send(res, 400, { ok: false, error: 'XAVFSIZ faqat treyder hisobida ishlaydi' })
@@ -2700,7 +2706,18 @@ const server = http.createServer(async (req, res) => {
         const openCount = prow ? parsePositionsJson(prow.positions).length : 0
         if (!openCount) return send(res, 400, { ok: false, error: 'Ochiq bitim yo‘q' })
       }
-      const command = await createCommand(account.id, userId, type)
+      let stored = type
+      if (type === 'close') {
+        const ticket = Number(body.ticket)
+        const pos = parsePositionsJson((await getPositionsMap([account.id])).get(account.id)?.positions ?? '[]')
+          .find((item) => Number(item.ticket) === ticket)
+        if (!pos) return send(res, 400, { ok: false, error: 'Bitim topilmadi' })
+        if (account.role === 'copier' && !(Number(pos.magic) === 770077 || String(pos.comment || '').startsWith('LF:'))) {
+          return send(res, 400, { ok: false, error: 'Faqat nusxa bitim yopiladi' })
+        }
+        stored = `close:${ticket}`
+      }
+      const command = await createCommand(account.id, userId, stored)
       return send(res, 201, { ok: true, command })
     }
 

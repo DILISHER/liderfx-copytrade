@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — 4-hisob (XM): qayta-qayta ochilish va parol oynasi (faqat lokal, push yo‘q)
+- Sabab (kod + DB `IPC timeout`): 55 s javob bo‘lmasa agent oynani yopib, nusxani o‘chirib qayta ochardi. Endi oyna va nusxa qoladi, birinchi tekshiruv 180 s; kirmagan terminalga worker `mt5.login` qiladi.
+- Kichraytirish: nusxaga MetaEditor/Tester kirmaydi, `MaxBars=5000`, yangiliklar o‘chiq, har ishga tushishda tarix keshi tozalanadi. Zip yangilandi.
+- Soxta MT5 bilan sinaldi, testlar 63/63; haqiqiy Windows/XM da sinalmagan, hajm o‘lchanmagan.
+- Keyingi: ruxsat bo‘lsa push+main, PC da `LiderFX-ornatish.bat`; C: da joy ~1 GB.
+
 ## 2026-12-23 — Interfeys bir o‘lcham kichik (push + sayt deploy)
 - `html { zoom: .92 }` (`src/index.css`, `.lock` `copyfx.css`). Namunada tekshirildi.
 - Keyingi: ruxsat bo‘lsa push+deploy. Agentni PC da `LiderFX-ornatish.bat` bilan yangilash kerak.

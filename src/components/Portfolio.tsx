@@ -36,6 +36,8 @@ export function Portfolio() {
   const [confirmCmd, setConfirmCmd] = useState<{ accountId: string; type: 'close_all' | 'breakeven' } | null>(null)
   const [cmdFeedback, setCmdFeedback] = useState<Record<string, string>>({})
   const [cmdBusy, setCmdBusy] = useState(false)
+  // Bitta bitimni yopishni tasdiqlash: 'hisob:ticket'.
+  const [closeKey, setCloseKey] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [accountBusy, setAccountBusy] = useState(false)
   const [saved, setSaved] = useState(loadSaved)
@@ -88,12 +90,13 @@ export function Portfolio() {
   }
 
   // SAVE / XAVFSIZ: buyruq serverga ketadi, agent bajaradi (1-2 soniya), holat shu yerda yangilanadi.
-  const runCommand = async (account: Mt5Account, type: 'close_all' | 'breakeven') => {
+  const runCommand = async (account: Mt5Account, type: 'close_all' | 'breakeven' | 'close', ticket?: number) => {
     setConfirmCmd(null)
+    setCloseKey(null)
     setCmdBusy(true)
     setCmdFeedback((prev) => ({ ...prev, [account.id]: 'Buyruq yuborilmoqda…' }))
     try {
-      const id = await sendMt5Command(account.id, type)
+      const id = await sendMt5Command(account.id, type, ticket)
       let message = 'Agent kutilmoqda… kompyuter yoqilganini tekshiring'
       for (let i = 0; i < 14; i++) {
         await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -282,6 +285,7 @@ export function Portfolio() {
                   const pnl = normalizeBalance(Number(pos.profit) || 0, account.currency) || 0
                   return (
                     <Fragment key={pos.ticket}>
+                      <div className="pos-line">
                       <button type="button" className="cfx-trade" onClick={() => setExpandedKey((prev) => (prev === rowKey ? null : rowKey))}>
                         <span className={`pos-side ${buy ? 'buy' : 'sell'}`}>{buy ? 'BUY' : 'SELL'}</span>
                         <div>
@@ -290,6 +294,19 @@ export function Portfolio() {
                         </div>
                         <strong className={pnl >= 0 ? 'up' : 'down'}>{signed(pnl)}</strong>
                       </button>
+                      {!isTrader && isCopy && (
+                        <button type="button" className="pos-x" aria-label={`${pos.symbol} bitimini yopish`} disabled={cmdBusy} onClick={() => setCloseKey((prev) => (prev === rowKey ? null : rowKey))}>
+                          <Icon name="close" size={14} />
+                        </button>
+                      )}
+                      </div>
+                      {closeKey === rowKey && (
+                        <div className="pos-ask">
+                          <span>Shu bitim yopilsinmi?</span>
+                          <button className="btn-small danger" type="button" disabled={cmdBusy} onClick={() => void runCommand(account, 'close', pos.ticket)}>Ha, yopish</button>
+                          <button className="btn-small outline neutral" type="button" onClick={() => setCloseKey(null)}>Yo‘q</button>
+                        </div>
+                      )}
                       {expandedKey === rowKey && <LiveChart accountId={account.id} ticket={pos.ticket} />}
                     </Fragment>
                   )

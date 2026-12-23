@@ -107,6 +107,15 @@ export function planFollower(traders, followerPositions, ctx = {}) {
   return actions
 }
 
+// Buyruq qaysi bitimlarga tegishli. Treyder: faqat o'z bitimlari, follower: faqat nusxa (LF:) bitimlar.
+// close_one — faqat ko'rsatilgan bitta ticket.
+export function commandTargets(positions, command) {
+  const all = Array.isArray(positions) ? positions : []
+  const isCopy = (pos) => Number(pos.magic) === COPY_MAGIC || String(pos.comment || '').startsWith(COMMENT_PREFIX)
+  const mine = command.role === 'copier' ? all.filter(isCopy) : all.filter((pos) => !isCopy(pos))
+  return command.type === 'close_one' ? mine.filter((pos) => Number(pos.ticket) === Number(command.ticket)) : mine
+}
+
 // planActions: sof funksiya.
 // traderPositions  - treyder terminalidagi ochiq pozitsiyalar
 // followerPositions - follower terminalidagi ochiq pozitsiyalar

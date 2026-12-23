@@ -155,6 +155,18 @@ try {
   const lotted = (await api('/api/agent/accounts', { agent: AGENT_TOKEN })).data.accounts.find((x) => x.id === copier.id)
   ok('o‘suvchi lot: agentga 0.03 fix', lotted.lotMode === 'fixed' && lotted.lotValue === 0.03, lotted)
 
+  // Bitta bitimni yopish: faqat nusxa bitim, agentga ticket bilan boradi.
+  const two = [{ ticket: 501, symbol: 'EURUSD', type: 0, volume: 0.01, price_open: 1.1, price_current: 1.1, sl: 0, tp: 0, profit: 0, magic: 770077, comment: 'LF:9' },
+    { ticket: 502, symbol: 'EURUSD', type: 0, volume: 0.01, price_open: 1.1, price_current: 1.1, sl: 0, tp: 0, profit: 0, magic: 0, comment: '' }]
+  await api(`/api/agent/accounts/${copier.id}/positions`, { method: 'POST', agent: AGENT_TOKEN, body: { positions: two, balance: 1750, equity: 1750 } })
+  const manual = await api('/api/mt5/commands', { method: 'POST', session, body: { accountId: copier.id, type: 'close', ticket: 502 } })
+  const one = await api('/api/mt5/commands', { method: 'POST', session, body: { accountId: copier.id, type: 'close', ticket: 501 } })
+  const queued = (await api('/api/agent/commands', { agent: AGENT_TOKEN })).data.commands.find((c) => c.id === one.data.command?.id)
+  ok('bitta bitim: agentga close_one + ticket, qo‘lda ochilgani rad', manual.status === 400 && queued?.type === 'close_one' && queued?.ticket === 501, { manual: manual.data, queued })
+  await api(`/api/agent/commands/${one.data.command.id}/result`, { method: 'POST', agent: AGENT_TOKEN, body: { status: 'done', message: '0 ta bitimga buyruq yuborildi' } })
+  const old = (await api(`/api/mt5/commands/${one.data.command.id}`, { session })).data.command
+  ok('eski agent javobi muvaffaqiyat deb ko‘rsatilmaydi', old.status === 'failed', old)
+
   // Parol bazada ochiq matnda bo‘lmasligi kerak (sqlite + wal + shm).
   for (const suffix of ['', '-wal', '-shm']) {
     const file = `${dbPath}${suffix}`

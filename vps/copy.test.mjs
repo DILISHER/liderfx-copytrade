@@ -136,3 +136,12 @@ test('followsTrader: bo‘sh ro‘yxat = hammasi, aks holda faqat tanlanganlar',
   assert.equal(followsTrader({ followTraderIds: ['t1'] }, 't1'), true)
   assert.equal(followsTrader({ followTraderIds: ['t1'] }, 't2'), false)
 })
+
+test('close_one faqat o‘sha nusxa bitimni tanlaydi', async () => {
+  const { commandTargets } = await import('./copy.mjs')
+  const list = [{ ticket: 1, comment: 'LF:11', magic: 0 }, { ticket: 2, comment: 'LF:22', magic: 0 }, { ticket: 3, comment: '', magic: 0 }]
+  const pick = (command) => commandTargets(list, command).map((p) => p.ticket)
+  assert.deepEqual(pick({ type: 'close_one', ticket: 2, role: 'copier' }), [2])
+  assert.deepEqual(pick({ type: 'close_one', ticket: 3, role: 'copier' }), [])
+  assert.deepEqual(pick({ type: 'close_all', role: 'copier' }), [1, 2])
+})

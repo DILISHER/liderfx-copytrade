@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
-import { planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
+import { commandTargets, planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -1168,16 +1168,6 @@ function shouldSend(key) {
 let pollingCommands = false
 let lastCommandLogAt = 0
 
-function isCopyPositionLocal(pos) {
-  return Number(pos.magic) === 770077 || String(pos.comment || '').startsWith('LF:')
-}
-
-function commandPositions(state, command) {
-  const all = Array.isArray(state.positions) ? state.positions : []
-  // Treyder: faqat o'z bitimlari. Follower: faqat nusxa (LF:) bitimlar — qo'lda ochilganiga tegmaymiz.
-  return command.role === 'copier' ? all.filter(isCopyPositionLocal) : all.filter((pos) => !isCopyPositionLocal(pos))
-}
-
 // XAVFSIZ: SLni ochilish narxidan foydali tomonga (0.02% bufer bilan) ko'taramiz.
 // Joriy narx hali ochilishdan pastda bo'lsa, bunday SL yuborilmaydi (MT5 rad etadi).
 function breakevenStop(pos) {
@@ -1213,14 +1203,14 @@ async function executeCommand(command) {
     return
   }
   try {
-    const positions = commandPositions(state, command)
+    const positions = commandTargets(state.positions, command)
     if (!positions.length) {
       await finishCommand(command, 'done', 'Ochiq bitim topilmadi')
       return
     }
     let sentCount = 0
     for (const pos of positions) {
-      if (command.type === 'close_all') {
+      if (command.type === 'close_all' || command.type === 'close_one') {
         if (sendCommand(command.accountId, { cmd: 'close', ticket: Number(pos.ticket) }, `cmd:${command.id}`)) sentCount++
       } else if (command.type === 'breakeven') {
         const sl = breakevenStop(pos)
@@ -1228,7 +1218,9 @@ async function executeCommand(command) {
         if (sendCommand(command.accountId, { cmd: 'modify', ticket: Number(pos.ticket), sl, tp: Number(pos.tp) || 0 }, `cmd:${command.id}`)) sentCount++
       }
     }
-    if (command.type === 'breakeven' && !sentCount) {
+    if (command.type === 'close_one') {
+      await finishCommand(command, sentCount ? 'done' : 'failed', sentCount ? 'Bitimni yopish buyrug‘i yuborildi' : 'Buyruq terminalga yetmadi')
+    } else if (command.type === 'breakeven' && !sentCount) {
       await finishCommand(command, 'done', 'SL ko‘tarilmadi: narx ochilishdan pastda yoki SL allaqachon tepada')
     } else {
       await finishCommand(command, 'done', `${sentCount} ta bitimga buyruq yuborildi`)
