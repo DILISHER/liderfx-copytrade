@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Statistika sahifasi (push QILINMAGAN)
+- Soat bo‘yicha grafik olib tashlandi; simvollar qayta chizildi; ochilish vaqti, kunlik bitim soni, lot statistikasi qo‘shildi.
+- Fayllar: `src/components/TradeStats.tsx`, `TradingPages.tsx`, CSS. Build va namunada tekshirildi.
+- Keyingi: foydalanuvchi ko‘rib ruxsat bersa push + deploy.
+
 ## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push QILINMAGAN)
 - DNA savollari va "sizga moslik" foizi butunlay olib tashlandi (radar qoldi).
 - What-if olib tashlandi; haqiqiy treyder kartasi ham "ROI 30k" va "Risk" ko'rsatadi (risk: pasayish <8% past, <20% o'rtacha).

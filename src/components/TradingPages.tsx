@@ -3,6 +3,7 @@ import { getBackendSession, getMt5History, getReadOnlyMarket, listMt5Accounts, n
 import { money } from '../utils/format'
 import { InfoTip } from './InfoTip'
 import { Sparkline } from './Sparkline'
+import { TradeStats, type StatTrade } from './TradeStats'
 import { TradeCard, type TradeView } from './TradeCard'
 import { noteKey, useTradeNotes } from '../utils/tradeNotes'
 import { useChatCounts } from '../utils/tradeChat'
@@ -285,25 +286,15 @@ export function AnalyticsPage() {
       if (cum > peak) peak = cum
       maxDd = Math.max(maxDd, peak - cum)
     }
-    const bySymbol = new Map<string, { count: number; pnl: number; wins: number }>()
-    for (const r of recs) {
-      const cur = bySymbol.get(r.view.symbol) || { count: 0, pnl: 0, wins: 0 }
-      cur.count++; cur.pnl += r.pnl; if (r.pnl > 0) cur.wins++
-      bySymbol.set(r.view.symbol, cur)
-    }
-    const byHour = new Array(24).fill(0) as number[]
-    for (const r of recs) if (r.time) byHour[new Date(r.time).getHours()] += r.pnl
-    const symbols = [...bySymbol.entries()].sort((a, b) => Math.abs(b[1].pnl) - Math.abs(a[1].pnl)).slice(0, 8)
     return {
-      count: recs.length, curve, net: cum, maxDd, byHour,
+      count: recs.length, curve, net: cum, maxDd,
       winRate: recs.length ? (wins.length / recs.length) * 100 : null,
       pf: grossLoss > 0 ? grossWin / grossLoss : null,
       avg: recs.length ? cum / recs.length : null,
       best: recs.length ? Math.max(...recs.map((r) => r.pnl)) : null,
       worst: recs.length ? Math.min(...recs.map((r) => r.pnl)) : null,
       buys: recs.filter((r) => r.view.buy).length,
-      symbols, maxSym: Math.max(1, ...symbols.map(([, v]) => Math.abs(v.pnl))),
-      maxHour: Math.max(1, ...byHour.map((v) => Math.abs(v))),
+      list: recs.map((r): StatTrade => ({ symbol: r.view.symbol, pnl: r.pnl, volume: Number(r.view.volume) || 0, openedAt: r.view.openedAt ?? null })),
     }
   }, [trades, accounts, period])
 
@@ -339,32 +330,7 @@ export function AnalyticsPage() {
             <div><small>Eng yomon</small><strong className="down">{stats.worst == null ? '—' : signedUsd(stats.worst)}</strong></div>
           </div>
 
-          <section className="panel">
-            <h3 className="cfx-h">Simvol bo‘yicha</h3>
-            {stats.symbols.map(([sym, v]) => (
-              <div className="sym-row" key={sym}>
-                <div className="sym-top">
-                  <strong>{sym}</strong>
-                  <small>{v.count} bitim · {v.count ? Math.round((v.wins / v.count) * 100) : 0}% g‘alaba</small>
-                  <b className={v.pnl >= 0 ? 'up' : 'down'}>{signedUsd(v.pnl)}</b>
-                </div>
-                <div className="sym-bar"><i className={v.pnl >= 0 ? 'w' : 'l'} style={{ width: `${Math.max(4, (Math.abs(v.pnl) / stats.maxSym) * 100)}%` }} /></div>
-              </div>
-            ))}
-          </section>
-
-          <section className="panel">
-            <h3 className="cfx-h">Soat bo‘yicha (yopilish vaqti)</h3>
-            <div className="dash-hours">
-              {stats.byHour.map((v, h) => (
-                <div key={h} title={`${h}:00 ${fmtNum(v)}`}>
-                  <div className="dash-bar vertical"><i className={v >= 0 ? 'w' : 'l'} style={{ height: `${v === 0 ? 0 : Math.max(6, (Math.abs(v) / stats.maxHour) * 100)}%` }} /></div>
-                  <small>{String(h).padStart(2, '0')}</small>
-                </div>
-              ))}
-            </div>
-            <p className="cfx-hint">Yashil ustun: foydali soatlar, qizil: zararli soatlar.</p>
-          </section>
+          <TradeStats trades={stats.list} />
         </>
       )}
     </div>
