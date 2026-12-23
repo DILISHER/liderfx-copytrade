@@ -4,6 +4,7 @@ import { CopySettings } from './CopySettings'
 import { RiskGuide } from './RiskGuide'
 import { Icon } from './Icons'
 import { LiveChart } from './LiveChart'
+import { ChartLook } from './ChartLook'
 import { backendGetState, getBackendSession, getMt5Command, listMt5Accounts, listPublicTraders, normalizeBalance, sendMt5Command, setMt5AccountPaused, unlinkMt5Account, waitForBackendSession, type Mt5Account, type PublicTrader } from '../backend'
 import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
@@ -351,7 +352,16 @@ export function Portfolio() {
               />
             )}
 
-            {confirmDelete === account.id ? confirmRow : isTrader && <div className="acct-foot">{trash}</div>}
+            {isTrader && (
+              <ChartLook
+                key={account.id}
+                account={account}
+                action={confirmDelete === account.id ? undefined : trash}
+                onSaved={() => setReloadKey((value) => value + 1)}
+              />
+            )}
+
+            {confirmDelete === account.id && confirmRow}
           </section>
         )
       })}

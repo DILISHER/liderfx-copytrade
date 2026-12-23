@@ -167,6 +167,15 @@ try {
   const old = (await api(`/api/mt5/commands/${one.data.command.id}`, { session })).data.command
   ok('eski agent javobi muvaffaqiyat deb ko‘rsatilmaydi', old.status === 'failed', old)
 
+  // Grafik ko‘rinishi: treyder tanlaydi, nusxalovchi o‘sha ranglarni ko‘radi.
+  const theme = { bg: '#000000', up: '#00ff00', upBody: '#000000', down: '#00ff00', downBody: '#ffffff' }
+  const patch = (id, chartTheme) => api(`/api/mt5/accounts/${id}`, { method: 'PATCH', session, body: { chartTheme } })
+  ok('grafik: nusxalovchi tanlay olmaydi', (await patch(copier.id, theme)).status === 400)
+  ok('grafik: yaroqsiz rang rad', (await patch(own.id, { ...theme, bg: 'qora' })).status === 400)
+  ok('grafik: treyder saqlaydi', (await patch(own.id, theme)).status === 200)
+  const chart = (await api(`/api/mt5/accounts/${copier.id}/positions/501/chart`, { session })).data
+  ok('grafik: nusxalovchiga treyder ranglari', chart.theme?.downBody === '#ffffff' && chart.theme?.up === '#00ff00', chart)
+
   // Parol bazada ochiq matnda bo‘lmasligi kerak (sqlite + wal + shm).
   for (const suffix of ['', '-wal', '-shm']) {
     const file = `${dbPath}${suffix}`

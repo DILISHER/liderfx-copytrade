@@ -30,7 +30,7 @@ function numOf(value) { const n = Number(value); return Number.isFinite(n) ? n :
 export function cleanCandleRows(candles) {
   if (!Array.isArray(candles)) return []
   const rows = []
-  for (const row of candles.slice(-60)) {
+  for (const row of candles.slice(-120)) {
     if (!Array.isArray(row) || row.length < 5) continue
     const [ts, o, h, l, c] = row.map(Number)
     if (![ts, o, h, l, c].every(Number.isFinite) || !(ts > 0) || !(h >= l)) continue

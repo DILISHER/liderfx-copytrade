@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Jonli grafik va treyderning MT5 ranglari (push QILINMAGAN)
+- Interaktiv grafik arxivda: `arxiv/`, tag `arxiv/interaktiv-grafik`. Ilovada endi harakatsiz jonli M1 grafik, SL/TP yorliqlari bilan (shamlar yana 60 ta).
+- Treyder kartasida “Grafik ko‘rinishi” (4 ko‘rinish yoki o‘z ranglari) → `mt5_accounts.chart_theme`; bot/kanal skrinshotlari va nusxalovchi grafigi shu ranglarda.
+- Tekshirildi: build, backend 66, vps 24, smoke mt5 37, agent 11, preview. Haqiqiy MT5 va Telegramda sinalmagan.
+- ✕ ishlashi uchun push’dan keyin PC agentni yangilash kerak.
+
 ## 2026-12-23 — Bitta bitimni yopish, MT5 ko‘rinishidagi grafik (push QILINMAGAN)
 - Portfelda nusxa bitim yonida ✕ (tasdiq bilan); buyruq `close:<ticket>` → agentga `close_one`. Grafik: M1/M5/M15, surish, zoom, kesishma, to‘liq ekran; shamlar 60→180.
 - Fayllar: server/{index,bot}.mjs, vps/{agent,copy}.mjs, mt5_worker.py, LiveChart, Portfolio, backend.ts, copyfx.css, testlar.
@@ -88,12 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Agent PC da yangilandi, nusxalar D:\LiderFX\terminals da; 3 hisob ulandi. XM ulanmadi: /config o‘qildi, lekin tarmoq urinishi yo‘q (ehtimol XM serveri MT5 ro‘yxatida yo‘q).
 - Downloads: 9 o‘rnatish fayli Korzinaga (bo‘shatilmaydi, foydalanuvchi talabi). 2 video ko‘chmadi (kesib-qo‘yish ishlamadi).
 - Keyingi: foydalanuvchi asosiy MT5 da XM brokerini qidiradi, keyin servers.dat nusxaga ko‘chiriladi; `D:\LiderFX\C-hisobot.bat` (faqat o‘qiydi) natijasini tahlil qilish.
-
-## 2026-12-23 — Nusxalar D diskda (lokal), C diskni tozalash kutilmoqda
-- `vps/agent.mjs`: `D:\LiderFX\terminals` mavjud bo‘lsa agent shuni ishlatadi (oldingi ko‘chirish skripti chala ishlagan). Zip yangi; Windows da sinalmagan.
-- PC ko‘rildi (faqat o‘qish): C bo‘sh 4,3 GB, D bo‘sh 130 GB. O‘chirish/ko‘chirish ro‘yxati ruxsat kutyapti; hech narsa o‘chirilmadi.
-
-## 2026-12-23 — XM parol oynasi: haqiqiy sabab (PC logidan), faqat lokal
-- Logda: parolsiz qolgan eski MT5 oynasi nusxa papkasini band qilgan, har yangi ochilish 1 s da yopilgan (kod 0). Ehtimol Python nusxani /config siz o‘zi ochib yuborgan.
-- `vps/agent.mjs`: ochishdan oldin shu nusxadagi eski MT5 yopiladi; Python tekshiruvi 12 s kechroq; IPC timeout bo‘lsa qayta ochiladi; uninstall.exe/temp ham olib tashlandi. Zip yangi, testlar 63/63, soxta MT5 da sinaldi; Windows/XM da sinalmagan.
-- PC: agent hozir C: dan ishlayapti; D:\LiderFX da eski nusxa va log qolgan (o‘chirilmadi).

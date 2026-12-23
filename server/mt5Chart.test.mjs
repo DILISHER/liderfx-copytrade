@@ -51,3 +51,18 @@ test('SELL va indeks narxlari ham chiziladi', () => {
   assert.equal(buf.toString('ascii', 1, 4), 'PNG')
   assert.ok(buf.length > 5000)
 })
+
+test('treyder ko‘rinishi: fon va sham ranglari skrinshotda qo‘llanadi; yaroqsiz rang standartga qaytadi', () => {
+  const theme = { bg: '#ffffff', up: '#1e88ff', upBody: '#1e88ff', down: '#f0453a', downBody: '#f0453a' }
+  const png = PNG.sync.read(renderMt5Chart({ ...TRADE, theme }, sampleCandles()))
+  let white = 0
+  let blue = 0
+  for (let i = 0; i < png.data.length; i += 4) {
+    const [r, g, b] = [png.data[i], png.data[i + 1], png.data[i + 2]]
+    if (r === 255 && g === 255 && b === 255) white++
+    if (r === 30 && g === 136 && b === 255) blue++
+  }
+  assert.ok(white > 400000, `white=${white}`)
+  assert.ok(blue > 500, `blue=${blue}`)
+  assert.deepEqual(renderMt5Chart({ ...TRADE, theme: { bg: 'red' } }, []), renderMt5Chart(TRADE, []))
+})

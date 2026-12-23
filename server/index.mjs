@@ -10,6 +10,7 @@ import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
+import { parseChartTheme } from './chart-theme.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
 import { CHANNEL_POST_SCHEMA, CHANNEL_SCHEMA, botCanPost, createChannels } from './channels.mjs'
 import { listWins } from './winsFeed.mjs'
@@ -265,6 +266,7 @@ async function ensureAccountColumns() {
     ['follow_weights', 'TEXT'],
     ['paused', 'INTEGER NOT NULL DEFAULT 0'],
     ['trade_mode', 'TEXT'],
+    ['chart_theme', 'TEXT'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -574,7 +576,7 @@ async function putState(userId, key, value) {
   `).run(userId, key, value, now)
 }
 
-const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, follow_weights, paused, trade_mode, created_at, updated_at'
+const ACCOUNT_COLUMNS = 'id, user_id, role, login, server, account_type, status, status_message, lot_mode, lot_value, max_lot, balance, currency, follow_trader_ids, follow_weights, paused, trade_mode, chart_theme, created_at, updated_at'
 
 function parseIdList(raw) {
   try { const value = JSON.parse(raw || '[]'); return Array.isArray(value) ? value.filter((x) => typeof x === 'string') : [] } catch { return [] }
@@ -611,6 +613,7 @@ function publicAccount(row, posRow = null) {
     followTraderIds: parseIdList(row.follow_trader_ids),
     followWeights: parseWeights(row.follow_weights),
     paused: Boolean(row.paused),
+    chartTheme: parseChartTheme(row.chart_theme),
     // Agent yuboradigan jonli ochiq pozitsiyalar (Portfel kartasi uchun).
     positions: posRow ? parsePositionsJson(posRow.positions) : [],
     equity: posRow?.equity == null ? null : Number(posRow.equity),
@@ -736,6 +739,18 @@ async function getAccountById(id) {
     return result.rows[0] ?? null
   }
   return db.prepare('SELECT id, role FROM mt5_accounts WHERE id = ?').get(id) ?? null
+}
+
+// Grafik ranglari treyderniki: treyder hisobida o'ziniki, nusxalovchida u tanlagan treyderniki. null = standart.
+async function chartThemeFor(accountId) {
+  try {
+    let row = (await dbQuery('SELECT role, follow_trader_ids, chart_theme FROM mt5_accounts WHERE id = ?', [accountId]))[0]
+    if (row?.role === 'copier') {
+      const traderId = parseIdList(row.follow_trader_ids)[0]
+      row = traderId ? (await dbQuery('SELECT chart_theme FROM mt5_accounts WHERE id = ?', [traderId]))[0] : null
+    }
+    return parseChartTheme(row?.chart_theme)
+  } catch { return null }
 }
 
 function parseWeights(text) {
@@ -924,7 +939,7 @@ function cleanCandles(input) {
     const symbol = String(rawSymbol).slice(0, 32)
     if (!Array.isArray(rowsRaw)) continue
     const rows = []
-    for (const row of rowsRaw.slice(-180)) {
+    for (const row of rowsRaw.slice(-120)) {
       if (!Array.isArray(row) || row.length < 5) continue
       const nums = row.slice(0, 5).map(Number)
       if (!nums.every(Number.isFinite) || !(nums[0] > 0) || nums[2] < nums[3]) continue
@@ -1582,11 +1597,11 @@ async function channelEdit(chatId, messageId, msg) {
   }))
 }
 
-function openMessage(account, pos, candles) {
+function openMessage(account, pos, candles, theme) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open',
+    current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
   }
   const openedAtMs = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
   const contract = contractFor(pos, pos.symbol)
@@ -1600,9 +1615,9 @@ function openMessage(account, pos, candles) {
   return { caption, trade, candles, buf: mt5ChartBuffer(trade, candles) }
 }
 
-async function sendTradeWidget(account, pos, candles) {
+async function sendTradeWidget(account, pos, candles, theme) {
   if (await botMuted(account.user_id)) return null
-  const { caption, trade, buf } = openMessage(account, pos, candles)
+  const { caption, trade, buf } = openMessage(account, pos, candles, theme)
   const keyboard = tradeKeyboard(account.id, account.role)
   if (buf) {
     try {
@@ -1709,7 +1724,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
     })
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
-    entry, current: closePrice, sl, tp, profit, state: 'closed',
+    entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
@@ -1778,7 +1793,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
-    current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open',
+    current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open', theme: await chartThemeFor(account.id),
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
   if (toChannel) {
@@ -1842,6 +1857,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
   try {
     const account = await getAccountBasic(accountId)
     if (!account) return
+    const theme = await chartThemeFor(accountId)
     for (const pos of positions) {
       const okey = trackerKey(accountId, pos.ticket)
       if (openInFlight.has(okey)) continue
@@ -1852,11 +1868,11 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       openAttempted.set(okey, Date.now())
       // Treyderning o'z bitimi uning kanallariga ham ketadi (nusxa bitimlar emas).
       if (account.role === 'trader' && !isCopyPosition(pos)) {
-        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol]))
+        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol], theme))
       }
       try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
-      const sendPromise = sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
+      const sendPromise = sendTradeWidget(account, pos, candlesMap?.[pos.symbol], theme).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
       if (tr0) tr0.openSendPromise = sendPromise
       const sentId = await sendPromise
       if (sentId) {
@@ -2610,6 +2626,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         ok: true, accountId: account.id, role: account.role,
         position: pos, candles: candlesMap?.[pos.symbol] ?? [], updatedAt: row.updated_at,
+        theme: await chartThemeFor(account.id),
       })
     }
 
@@ -2760,13 +2777,23 @@ const server = http.createServer(async (req, res) => {
       const hasFollow = Object.prototype.hasOwnProperty.call(body, 'followTraderIds')
       const hasPause = Object.prototype.hasOwnProperty.call(body, 'paused')
       const hasWeights = Object.prototype.hasOwnProperty.call(body, 'followWeights')
-      const hasSettings = hasLot || hasFollow || hasPause || hasWeights
+      const hasTheme = Object.prototype.hasOwnProperty.call(body, 'chartTheme')
+      const hasSettings = hasLot || hasFollow || hasPause || hasWeights || hasTheme
       if (!hasRole && !hasSettings) return send(res, 400, { ok: false, error: 'O‘zgartirish uchun maydon yo‘q' })
       let updated = false
       if (hasRole) {
         const role = String(body.role ?? '')
         if (!['trader', 'copier'].includes(role)) return send(res, 400, { ok: false, error: 'role yaroqsiz' })
         updated = await setMt5AccountRole(userId, mt5AccountMatch[1], role) || updated
+      }
+      if (hasTheme) {
+        const theme = body.chartTheme === null ? null : parseChartTheme(body.chartTheme)
+        if (body.chartTheme !== null && !theme) return send(res, 400, { ok: false, error: 'Grafik ranglari yaroqsiz' })
+        const own = await findAccountForUser(mt5AccountMatch[1], userId)
+        if (!own) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        if ((await getAccountById(own.id))?.role !== 'trader') return send(res, 400, { ok: false, error: 'Grafik ko‘rinishi faqat treyder hisobida tanlanadi' })
+        await dbQuery('UPDATE mt5_accounts SET chart_theme = ?, updated_at = ? WHERE id = ? AND user_id = ?', [theme ? JSON.stringify(theme) : null, new Date().toISOString(), own.id, userId])
+        updated = true
       }
       if (hasLot) {
         const current = await getAccountSettings(userId, mt5AccountMatch[1])

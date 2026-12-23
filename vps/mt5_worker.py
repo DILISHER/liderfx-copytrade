@@ -539,7 +539,7 @@ def stream_loop():
             if not cached or stamp - cached[0] >= 15:
                 refreshed_this_round += 1
                 try:
-                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 180)
+                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 60)
                     rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in rates] if rates is not None else []
                 except Exception:
                     rows = cached[1] if cached else []

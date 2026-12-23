@@ -181,7 +181,11 @@ export interface Mt5Position {
   comment: string
 }
 
+// MT5 grafik ko'rinishi: fon, sham chetlari va tanasi.
+export interface ChartTheme { bg: string; up: string; down: string; upBody: string; downBody: string }
+
 export interface Mt5Account {
+  chartTheme?: ChartTheme | null
   id: string
   role: 'trader' | 'copier'
   login: string
@@ -291,6 +295,17 @@ export interface Mt5ChartData {
   position: Mt5Position
   candles: number[][]
   updatedAt: string | null
+  theme?: ChartTheme | null
+}
+
+export async function setMt5ChartTheme(id: string, chartTheme: ChartTheme | null): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ chartTheme }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.ok) throw new Error(data.error ?? 'Grafik ko‘rinishi saqlanmadi')
 }
 
 export async function setMt5AccountPaused(id: string, paused: boolean): Promise<void> {

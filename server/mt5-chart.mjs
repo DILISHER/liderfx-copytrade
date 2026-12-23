@@ -2,6 +2,7 @@
 // Yuqorida simvol + joriy narx/foyda, pastda taymfreym paneli (1m faol), o'ngda narx o'qi va teglar.
 import pngjsPkg from 'pngjs'
 import { cleanCandleRows } from './bot.mjs'
+import { parseChartTheme } from './chart-theme.mjs'
 
 const { PNG } = pngjsPkg
 
@@ -73,6 +74,7 @@ const COL = {
   title: [235, 235, 235],
   tfOff: [155, 155, 155],
   tfOnBg: [46, 125, 50],
+  banner: [16, 16, 16],
   up: [0, 200, 83],
   upBorder: [0, 230, 118],
   down: [229, 57, 53],
@@ -82,6 +84,28 @@ const COL = {
   tpLine: [0, 200, 83],
   black: [0, 0, 0],
   white: [255, 255, 255],
+}
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+
+// Treyder tanlagan ko'rinish; tanlanmagan bo'lsa standart tungi ranglar.
+function paletteFor(value) {
+  const theme = parseChartTheme(value)
+  if (!theme) return COL
+  const bg = rgb(theme.bg)
+  const light = bg[0] * 0.299 + bg[1] * 0.587 + bg[2] * 0.114 > 128
+  const base = light
+    ? {
+      bar: [240, 242, 245], grid: [222, 225, 230], axis: [140, 146, 156], axisText: [50, 54, 62], timeText: [90, 95, 105],
+      title: [15, 15, 15], tfOff: [100, 105, 115], banner: [245, 246, 248], entryLine: [20, 20, 20],
+      tpLine: [0, 140, 60], slLine: [215, 30, 45], profit: [0, 135, 60], loss: [200, 30, 35],
+    }
+    : {}
+  return {
+    ...COL, ...base, bg,
+    up: rgb(theme.upBody), upBorder: rgb(theme.up), down: rgb(theme.downBody), downBorder: rgb(theme.down),
+    profit: base.profit ?? COL.upBorder, loss: base.loss ?? COL.downBorder,
+  }
 }
 
 const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1H', '4H', '1D', '1W', '1M']
@@ -115,7 +139,11 @@ export function renderMt5Chart(trade, candles, motion) {
   const fmt = (v) => Number(v).toFixed(digits)
   const side = String(trade.side || 'BUY').toUpperCase()
   const inProfit = side === 'SELL' ? current <= entry : current >= entry
-  const curColor = inProfit ? COL.upBorder : COL.downBorder
+  const pal = paletteFor(trade.theme)
+  // Foyda/zarar ranglari sham ranglariga bog'liq emas (oq-qora ko'rinishda ham yashil/qizil).
+  const gain = pal.profit ?? COL.upBorder
+  const loss = pal.loss ?? COL.downBorder
+  const curColor = inProfit ? gain : loss
 
   const png = new PNG({ width: W, height: H })
   const data = png.data
@@ -150,18 +178,18 @@ export function renderMt5Chart(trade, candles, motion) {
   }
 
   // Fon + yuqori panel (telefondagi MT5 kabi)
-  fillRect(0, 0, W, H, COL.bg)
+  fillRect(0, 0, W, H, pal.bg)
   const symbolText = String(trade.symbol || '').toUpperCase()
   const sideText = String(trade.side || 'BUY').toUpperCase()
   const titleText = `${sideText} ${symbolText}`
   const titleScale = textWidth(titleText, 4) > 300 ? 3 : 4
-  drawText(titleText, W / 2, 14, titleScale, sideText === 'SELL' ? COL.downBorder : COL.upBorder, 'center')
+  drawText(titleText, 14, 14, titleScale, sideText === 'SELL' ? loss : gain)
   drawText(fmt(current), W - 14, 12, 4, curColor, 'right')
   if (Number.isFinite(profit)) {
-    const profitColor = profit >= 0 ? COL.upBorder : COL.downBorder
+    const profitColor = profit >= 0 ? gain : loss
     drawText(`${profit >= 0 ? '+' : ''}${profit.toFixed(2)}`, W - 14, 46, 2, profitColor, 'right')
   }
-  hLine(0, W - 1, 70, COL.axis)
+  hLine(0, W - 1, 70, pal.axis)
 
   // Plot maydoni
   const x0 = 6
@@ -191,28 +219,28 @@ export function renderMt5Chart(trade, candles, motion) {
   for (let i = 0; i <= 8; i++) {
     const price = mn + ((mx - mn) * i) / 8
     const y = Y(price)
-    hLine(x0, x1, y, COL.grid)
-    drawText(fmt(price), W - 6, y - 7, 2, COL.axisText, 'right')
+    hLine(x0, x1, y, pal.grid)
+    drawText(fmt(price), W - 6, y - 7, 2, pal.axisText, 'right')
   }
   // Vertikal setka + vaqt yorliqlari
   const step = Math.max(1, Math.ceil(rows.length / 5))
   for (let i = 0; i < rows.length; i += step) {
     const x = X(i)
-    vLine(x, y0, y1, COL.grid)
+    vLine(x, y0, y1, pal.grid)
     const d = new Date(rows[i].ts * 1000)
     const label = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
-    drawText(label, Math.max(30, Math.min(x, x1 - 24)), y1 + 12, 2, COL.timeText, 'center')
+    drawText(label, Math.max(30, Math.min(x, x1 - 24)), y1 + 12, 2, pal.timeText, 'center')
   }
   // Plot chegarasi
-  hLine(x0, x1, y0, COL.axis)
-  hLine(x0, x1, y1, COL.axis)
-  vLine(x1, y0, y1, COL.axis)
+  hLine(x0, x1, y0, pal.axis)
+  hLine(x0, x1, y1, pal.axis)
+  vLine(x1, y0, y1, pal.axis)
 
   // Shamlar
   rows.forEach((row, i) => {
     const up = row.c >= row.o
-    const body = up ? COL.up : COL.down
-    const edge = up ? COL.upBorder : COL.downBorder
+    const body = up ? pal.up : pal.down
+    const edge = up ? pal.upBorder : pal.downBorder
     const cx = X(i)
     const yH = Y(row.h); const yL = Y(row.l)
     for (let y = yH; y <= yL; y++) setPx(cx, y, edge)
@@ -224,6 +252,8 @@ export function renderMt5Chart(trade, candles, motion) {
     for (let x = bx; x < bx + bodyW; x++) {
       setPx(x, yTop, edge); setPx(x, Math.max(yTop, yBot), edge)
     }
+    vLine(bx, yTop, Math.max(yTop, yBot), edge)
+    vLine(bx + bodyW - 1, yTop, Math.max(yTop, yBot), edge)
   })
 
   const dashedLine = (value, color) => {
@@ -233,23 +263,38 @@ export function renderMt5Chart(trade, candles, motion) {
       if (((x - x0) % 14) < 9) { setPx(x, y, color); setPx(x, y + 1, color) }
     }
   }
+  // O'ng o'qdagi teglar bir-birini yopib qo'ymaydi.
+  const taken = []
   const tag = (value, bg, fg) => {
     if (!value) return
-    const y = Y(value)
-    const ty = Math.max(y0 + 2, Math.min(y1 - 22, y - 11))
+    let ty = Math.max(y0 + 2, Math.min(y1 - 22, Y(value) - 11))
+    for (let i = 0; i < 4; i++) {
+      const hit = taken.find((t) => Math.abs(t - ty) < 23)
+      if (hit === undefined) break
+      ty = hit + (ty >= hit ? 23 : -23)
+    }
+    taken.push(ty)
     fillRect(x1 + 2, ty, W - x1 - 6, 22, bg)
     drawText(fmt(value), (x1 + W) / 2, ty + 4, 2, fg, 'center')
   }
+  // SL / TP nomi va narxi chiziq ustida katta yorliq bilan.
+  const nameTag = (value, name, bg) => {
+    if (!value) return
+    const text = `${name} ${fmt(value)}`
+    const y = Math.max(y0 + 2, Math.min(y1 - 30, Y(value) - 14))
+    fillRect(x0 + 5, y, textWidth(text, 3) + 16, 29, bg)
+    drawText(text, x0 + 13, y + 4, 3, pal.white)
+  }
 
   // Daraja chiziqlari + teglar
-  dashedLine(tp, COL.tpLine)
-  dashedLine(sl, COL.slLine)
-  dashedLine(entry, COL.entryLine)
-  tag(tp, COL.tpLine, COL.white)
-  tag(sl, COL.slLine, COL.white)
-  tag(entry, [232, 232, 232], COL.black)
+  dashedLine(tp, pal.tpLine)
+  dashedLine(sl, pal.slLine)
+  dashedLine(entry, pal.entryLine)
+  tag(tp, pal.tpLine, pal.white)
+  tag(sl, pal.slLine, pal.white)
+  tag(entry, [232, 232, 232], pal.black)
   dashedLine(dotPrice, curColor)
-  tag(dotPrice, inProfit ? COL.up : COL.down, COL.white)
+  tag(dotPrice, curColor, pal.white)
   if (motion) {
     const lx = rows.length ? X(rows.length - 1) : x1 - 10
     const ly = Y(dotPrice)
@@ -265,18 +310,20 @@ export function renderMt5Chart(trade, candles, motion) {
   if (entry) {
     const label = `${side} ${numLabel(trade.volume)}`
     const labelY = Math.max(y0 + 4, Y(entry) - 30)
-    fillRect(x0 + 5, labelY - 3, textWidth(label, 2) + 8, 20, COL.bg)
-    drawText(label, x0 + 9, labelY, 2, COL.white)
+    fillRect(x0 + 5, labelY - 3, textWidth(label, 2) + 8, 20, pal.bg)
+    drawText(label, x0 + 9, labelY, 2, pal.title)
   }
+  nameTag(tp, 'TP', pal.tpLine)
+  nameTag(sl, 'SL', pal.slLine)
 
   // Holat banneri: OCHILDI (yashil) / BITIM YOPILDI (qizil) — plot pastida ajralib turadi.
   const bannerText = trade.state === 'closed' ? 'BITIM YOPILDI' : trade.state === 'open' ? 'OCHILDI' : null
   if (bannerText) {
-    const bColor = trade.state === 'closed' ? COL.downBorder : COL.upBorder
+    const bColor = trade.state === 'closed' ? loss : gain
     const bW = textWidth(bannerText, 4) + 36
     const bX = Math.round((x0 + x1) / 2 - bW / 2)
     const bY = y1 - 52
-    fillRect(bX, bY, bW, 36, [16, 16, 16])
+    fillRect(bX, bY, bW, 36, pal.banner)
     hLine(bX, bX + bW - 1, bY, bColor)
     hLine(bX, bX + bW - 1, bY + 35, bColor)
     vLine(bX, bY, bY + 35, bColor)
@@ -286,14 +333,14 @@ export function renderMt5Chart(trade, candles, motion) {
 
   // Pastki taymfreym paneli (telefondagi MT5 kabi): 1m faol
   const barY = H - 56
-  fillRect(0, barY, W, 56, COL.bar)
-  hLine(0, W - 1, barY, COL.axis)
+  fillRect(0, barY, W, 56, pal.bar)
+  hLine(0, W - 1, barY, pal.axis)
   const slotW = W / TIMEFRAMES.length
   TIMEFRAMES.forEach((label, i) => {
     const sx = Math.round(i * slotW)
     const cx = Math.round(sx + slotW / 2)
-    if (i === 0) fillRect(sx + 6, barY + 6, Math.round(slotW) - 12, 44, COL.tfOnBg)
-    drawText(label, cx, barY + 18, 3, i === 0 ? COL.white : COL.tfOff, 'center')
+    if (i === 0) fillRect(sx + 6, barY + 6, Math.round(slotW) - 12, 44, pal.tfOnBg)
+    drawText(label, cx, barY + 18, 3, i === 0 ? pal.white : pal.tfOff, 'center')
   })
 
   return PNG.sync.write(png)
