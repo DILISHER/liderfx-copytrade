@@ -1,5 +1,6 @@
 // Telegram bot yordamchilari: grafik-vijdet URLsi, inline tugmalar, callback parsing.
 // Sof funksiyalar — tarmoqqa chiqmaydi, unit test bilan tekshiriladi.
+import { timeframeOf } from '../shared/mt5-draw.mjs'
 import { COPY_MAGIC } from '../vps/copy.mjs'
 
 export function isCopyPosition(pos) {
@@ -34,7 +35,8 @@ export function cleanCandleRows(candles) {
     if (!Array.isArray(row) || row.length < 5) continue
     const [ts, o, h, l, c] = row.map(Number)
     if (![ts, o, h, l, c].every(Number.isFinite) || !(ts > 0) || !(h >= l)) continue
-    rows.push({ ts, o, h, l, c })
+    const s = Number(row[5])
+    rows.push(s > 0 ? { ts, o, h, l, c, s } : { ts, o, h, l, c })
   }
   return rows
 }
@@ -44,15 +46,16 @@ function fmtMinute(ts) {
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(11, 16) : ''
 }
 
-// Haqiqiy M1 (1 minutlik) shamlar grafigi: Yopilish chizig'i + High/Low + Entry/SL/TP.
+// Haqiqiy shamlar (M5; eski agentdan M1) grafigi: Yopilish chizig'i + High/Low + Entry/SL/TP.
 export function realChartConfig(trade, rows) {
+  const tf = `M${Math.round(timeframeOf(rows) / 60)}`
   const labels = rows.map((row) => fmtMinute(row.ts))
   const flat = (value) => rows.map(() => value)
   const datasets = [
     { label: 'High', data: rows.map((row) => row.h), borderColor: 'rgba(37,99,235,0.35)', borderWidth: 1, pointRadius: 0, fill: false },
     { label: 'Low', data: rows.map((row) => row.l), borderColor: 'rgba(37,99,235,0.35)', borderWidth: 1, pointRadius: 0, fill: false },
     {
-      label: 'Close · M1', data: rows.map((row) => row.c), borderColor: '#2563eb',
+      label: `Close · ${tf}`, data: rows.map((row) => row.c), borderColor: '#2563eb',
       backgroundColor: 'rgba(37,99,235,0.12)', fill: true, borderWidth: 2, pointRadius: 0, tension: 0,
     },
   ]
@@ -65,7 +68,7 @@ export function realChartConfig(trade, rows) {
     data: { labels, datasets },
     options: {
       plugins: {
-        title: { display: true, text: `${trade.symbol} · M1 · ${trade.side} · ${trade.volume} lot` },
+        title: { display: true, text: `${trade.symbol} · ${tf} · ${trade.side} · ${trade.volume} lot` },
         legend: { labels: { boxWidth: 12 } },
       },
       scales: { y: { title: { display: true, text: String(trade.symbol) } } },

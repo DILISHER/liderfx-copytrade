@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-24 — Skrinshot MT5 mobil ekrani bilan bir xil (push QILINMAGAN)
+- Bot/kanal rasmi: MT5 Android ko‘rinishi (holat satrisiz), “SELL…/OCHILDI/BITIM YOPILDI” yozuvlari olindi. Ilovadagi jonli grafik ham shu chizma: `shared/mt5-draw.mjs`.
+- Shamlar M1×60 → M5×100 + spred (mt5_worker.py, PC agent yangilangach; ungacha M1). Yangi: `@napi-rs/canvas`, `server/fonts/`.
+- Tekshirildi: build, backend 66, vps 24, smoke mt5 37, agent 11, namuna rasm. Render’da, haqiqiy MT5 va Telegramda sinalmagan.
+
 ## 2026-12-23 — Jonli grafik va treyderning MT5 ranglari (push QILINMAGAN)
 - Interaktiv grafik arxivda: `arxiv/`, tag `arxiv/interaktiv-grafik`. Ilovada endi harakatsiz jonli M1 grafik, SL/TP yorliqlari bilan (shamlar yana 60 ta).
 - Treyder kartasida “Grafik ko‘rinishi” (4 ko‘rinish yoki o‘z ranglari) → `mt5_accounts.chart_theme`; bot/kanal skrinshotlari va nusxalovchi grafigi shu ranglarda.
@@ -89,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-23 — XM hali ulanmayapti; C disk hisoboti olindi
 - XM nusxasi /config ni o‘qiydi, tarmoqqa urinmaydi; asosiy MT5 `servers.dat` o‘zgarmagan (XM qo‘shilmagan yoki saqlanmagan). Keyingi: asosiy MT5 da XM Global brokerini qidirib, oynani yopish → `servers.dat` ni XM nusxaga ko‘chirish.
 - C hisoboti (D:\LiderFX\C-hisobot.txt): 96/99 GB band; hiberfil 4,7, VS Packages 4,3, MetaQuotes ML 4,2 GB. Hech narsa o‘chirilmadi.
-
-## 2026-12-23 — Push+deploy 5e9cac5, PC yangilandi, C tozalash boshlandi
-- Agent PC da yangilandi, nusxalar D:\LiderFX\terminals da; 3 hisob ulandi. XM ulanmadi: /config o‘qildi, lekin tarmoq urinishi yo‘q (ehtimol XM serveri MT5 ro‘yxatida yo‘q).
-- Downloads: 9 o‘rnatish fayli Korzinaga (bo‘shatilmaydi, foydalanuvchi talabi). 2 video ko‘chmadi (kesib-qo‘yish ishlamadi).
-- Keyingi: foydalanuvchi asosiy MT5 da XM brokerini qidiradi, keyin servers.dat nusxaga ko‘chiriladi; `D:\LiderFX\C-hisobot.bat` (faqat o‘qiydi) natijasini tahlil qilish.

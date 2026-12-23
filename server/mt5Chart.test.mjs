@@ -18,25 +18,21 @@ function sampleCandles() {
 
 const TRADE = { symbol: 'EURUSD', side: 'BUY', volume: 0.2, entry: 1.085, current: 1.099, sl: 1.08, tp: 1.095 }
 
-test('MT5 grafik: PNG imzosi, o‘lchami va sham ranglari bor', () => {
+test('MT5 grafik: PNG imzosi, telefon o‘lchami, qora fon va sham ranglari', () => {
   const buf = renderMt5Chart(TRADE, sampleCandles())
   assert.equal(buf[0], 0x89)
   assert.equal(buf.toString('ascii', 1, 4), 'PNG')
   const png = PNG.sync.read(buf)
-  assert.equal(png.width, 648)
-  assert.equal(png.height, 1152)
-  let green = 0
-  let red = 0
-  let dark = 0
-  for (let i = 0; i < png.data.length; i += 4) {
-    const r = png.data[i]; const g = png.data[i + 1]; const b = png.data[i + 2]
-    if (g > 140 && r < 110 && b < 110) green++
-    if (r > 170 && g < 130 && b < 130) red++
-    if (r < 30 && g < 30 && b < 30) dark++
+  assert.equal(png.width, 1080)
+  assert.equal(png.height, 2166)
+  const count = (rgb) => {
+    let n = 0
+    for (let i = 0; i < png.data.length; i += 4) if (png.data[i] === rgb[0] && png.data[i + 1] === rgb[1] && png.data[i + 2] === rgb[2]) n++
+    return n
   }
-  assert.ok(green > 500, `green=${green}`)
-  assert.ok(red > 50, `red=${red}`)
-  assert.ok(dark > 100000, `dark=${dark}`)
+  assert.ok(count([0x26, 0xa6, 0x9a]) > 500)
+  assert.ok(count([0xef, 0x53, 0x50]) > 100)
+  assert.ok(count([0, 0, 0]) > 1500000)
 })
 
 test('shamsiz ham darajalar chiziladi; maʼlumot bo‘lmasa xato', () => {
@@ -62,7 +58,9 @@ test('treyder ko‘rinishi: fon va sham ranglari skrinshotda qo‘llanadi; yaroq
     if (r === 255 && g === 255 && b === 255) white++
     if (r === 30 && g === 136 && b === 255) blue++
   }
-  assert.ok(white > 400000, `white=${white}`)
+  assert.ok(white > 1500000, `white=${white}`)
   assert.ok(blue > 500, `blue=${blue}`)
-  assert.deepEqual(renderMt5Chart({ ...TRADE, theme: { bg: 'red' } }, []), renderMt5Chart(TRADE, []))
+  const realNow = Date.now
+  Date.now = () => 1766500000000
+  try { assert.deepEqual(renderMt5Chart({ ...TRADE, theme: { bg: 'red' } }, []), renderMt5Chart(TRADE, [])) } finally { Date.now = realNow }
 })

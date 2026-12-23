@@ -943,7 +943,8 @@ function cleanCandles(input) {
       if (!Array.isArray(row) || row.length < 5) continue
       const nums = row.slice(0, 5).map(Number)
       if (!nums.every(Number.isFinite) || !(nums[0] > 0) || nums[2] < nums[3]) continue
-      rows.push(nums)
+      const spread = Number(row[5])
+      rows.push(spread > 0 ? [...nums, spread] : nums)
     }
     if (rows.length) out[symbol] = rows
   }
@@ -2610,7 +2611,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, accounts, savedPasswords, agentConfigured: Boolean(MT5_AGENT_TOKEN) || tokenInfo.hasToken })
     }
 
-    // Ilova ichidagi jonli grafik: bitim + uning simvoli M1 shamlar (agent yuborgan).
+    // Ilova ichidagi jonli grafik: bitim + uning simvoli shamlari (agent yuborgan).
     const chartMatch = url.pathname.match(/^\/api\/mt5\/accounts\/([A-Za-z0-9-]+)\/positions\/(\d+)\/chart$/)
     if (req.method === 'GET' && chartMatch) {
       const account = await findAccountForUser(chartMatch[1], userId)

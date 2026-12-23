@@ -4,8 +4,8 @@ import { setMt5ChartTheme, type ChartTheme, type Mt5Account } from '../backend'
 // Treyder o'z MT5 grafigi ko'rinishini tanlaydi: skrinshotlar va ilovadagi grafik shu ranglarda chiqadi.
 // MT5 ranglari telefonda saqlanadi, serverdan o'qib bo'lmaydi.
 const PRESETS: { key: string; name: string; theme: ChartTheme }[] = [
-  { key: 'day', name: 'Kunduzgi', theme: { bg: '#ffffff', up: '#1e88ff', upBody: '#1e88ff', down: '#f0453a', downBody: '#f0453a' } },
-  { key: 'night', name: 'Tungi', theme: { bg: '#000000', up: '#2f86f6', upBody: '#2f86f6', down: '#ef4a41', downBody: '#ef4a41' } },
+  { key: 'day', name: 'Kunduzgi', theme: { bg: '#ffffff', up: '#26a69a', upBody: '#26a69a', down: '#ef5350', downBody: '#ef5350' } },
+  { key: 'night', name: 'Tungi', theme: { bg: '#000000', up: '#26a69a', upBody: '#26a69a', down: '#ef5350', downBody: '#ef5350' } },
   { key: 'green', name: 'Yashil-qora', theme: { bg: '#000000', up: '#00ff00', upBody: '#000000', down: '#00ff00', downBody: '#ffffff' } },
   { key: 'mono', name: 'Oq-qora', theme: { bg: '#ffffff', up: '#000000', upBody: '#ffffff', down: '#000000', downBody: '#000000' } },
 ]

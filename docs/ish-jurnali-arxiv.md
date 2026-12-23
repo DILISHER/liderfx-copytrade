@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Push+deploy 5e9cac5, PC yangilandi, C tozalash boshlandi
+- Agent PC da yangilandi, nusxalar D:\LiderFX\terminals da; 3 hisob ulandi. XM ulanmadi: /config o‘qildi, lekin tarmoq urinishi yo‘q (ehtimol XM serveri MT5 ro‘yxatida yo‘q).
+- Downloads: 9 o‘rnatish fayli Korzinaga (bo‘shatilmaydi, foydalanuvchi talabi). 2 video ko‘chmadi (kesib-qo‘yish ishlamadi).
+- Keyingi: foydalanuvchi asosiy MT5 da XM brokerini qidiradi, keyin servers.dat nusxaga ko‘chiriladi; `D:\LiderFX\C-hisobot.bat` (faqat o‘qiydi) natijasini tahlil qilish.
+
 ## 2026-12-23 — Nusxalar D diskda (lokal), C diskni tozalash kutilmoqda
 - `vps/agent.mjs`: `D:\LiderFX\terminals` mavjud bo‘lsa agent shuni ishlatadi (oldingi ko‘chirish skripti chala ishlagan). Zip yangi; Windows da sinalmagan.
 - PC ko‘rildi (faqat o‘qish): C bo‘sh 4,3 GB, D bo‘sh 130 GB. O‘chirish/ko‘chirish ro‘yxati ruxsat kutyapti; hech narsa o‘chirilmadi.

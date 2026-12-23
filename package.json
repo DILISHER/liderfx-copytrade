@@ -31,6 +31,7 @@
     "tunnel": "ssh -T -o StrictHostKeyChecking=no -R 80:localhost:5173 nokey@localhost.run"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@telegram-apps/init-data-node": "^2.0.10",
     "pg": "^8.23.1",
     "pngjs": "^7.0.0",

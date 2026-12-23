@@ -523,7 +523,7 @@ def stream_loop():
                     contract_cache[item["symbol"]] = 0.0
             item["contract"] = contract_cache[item["symbol"]]
         info = mt5.account_info()
-        # Vijet grafigi uchun M1 shamlar (har simvol uchun 15 soniyada bir yangilanadi — oqim sekinlashmasin).
+        # Vijet grafigi uchun M5 shamlar (6-ustun — spred, narxda) (har simvol uchun 15 soniyada bir yangilanadi — oqim sekinlashmasin).
         candles_out = {}
         stamp = time.time()
         for p in positions:
@@ -539,8 +539,10 @@ def stream_loop():
             if not cached or stamp - cached[0] >= 15:
                 refreshed_this_round += 1
                 try:
-                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 60)
-                    rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in rates] if rates is not None else []
+                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M5, 0, 100)
+                    info_s = mt5.symbol_info(symbol)
+                    point = float(info_s.point) if info_s else 0.0
+                    rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), round(float(r[6]) * point, 6)] for r in rates] if rates is not None else []
                 except Exception:
                     rows = cached[1] if cached else []
                 candles_cache[symbol] = (stamp, rows)
