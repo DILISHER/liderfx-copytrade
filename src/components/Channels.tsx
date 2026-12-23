@@ -23,7 +23,7 @@ export function Channels() {
   return (
     <div className="screen">
       <section className="panel">
-        <p className="st-text">Ochgan bitimlaringiz (juftlik, yo‘nalish, kirish, SL, TP) yoqilgan kanallarga o‘zi boradi. Lot, pul va hisob raqami yuborilmaydi.</p>
+        <p className="st-text">Bitimlaringiz yoqilgan kanallarga botdagidek boradi: grafik, lot, SL, TP va foyda/zarar summasi bilan. Hisob raqami yuborilmaydi.</p>
         <p className="st-text">1. <b>@LiderFX_bot</b>’ni kanalingizga admin qiling (post yozish ruxsati bilan).<br />2. Kanal o‘zi ro‘yxatga tushadi (yopiq kanal ham). Tushmasa, ochiq kanalda @username, yopiq kanalda istalgan post havolasini yozing.</p>
       </section>
 

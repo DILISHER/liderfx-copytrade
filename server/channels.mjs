@@ -1,6 +1,4 @@
 // Treyder bitimlarini uning Telegram kanallariga uzatish. query(sql, params) -> rows; tg(method, payload) -> Bot API.
-import { fmtClock, fmtPrice } from './bot.mjs'
-
 export const CHANNEL_SCHEMA = `CREATE TABLE IF NOT EXISTS trader_channels (
   user_id BIGINT NOT NULL,
   chat_id BIGINT NOT NULL,
@@ -8,26 +6,24 @@ export const CHANNEL_SCHEMA = `CREATE TABLE IF NOT EXISTS trader_channels (
   enabled INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (user_id, chat_id)
 )`
+// Kanaldagi xabar id'lari: SL/TP o'zgarsa o'sha xabar tahrirlanadi, yopilsa unga javob beriladi.
+export const CHANNEL_POST_SCHEMA = `CREATE TABLE IF NOT EXISTS channel_posts (
+  chat_id BIGINT NOT NULL,
+  account_id TEXT NOT NULL,
+  ticket BIGINT NOT NULL,
+  message_id BIGINT NOT NULL,
+  PRIMARY KEY (chat_id, account_id, ticket)
+)`
 export const MAX_CHANNELS = 10
 
-// Kanalga faqat signal ketadi: lot, pul va hisob raqami yozilmaydi.
-export function channelPost(pos) {
-  const sell = Number(pos.type) === 1
-  const level = (v) => (Number(v) > 0 ? fmtPrice(v) : 'qo‘yilmagan')
-  return [
-    `${sell ? '🔴' : '🟢'} ${pos.symbol} — ${sell ? 'SELL (sotish)' : 'BUY (sotib olish)'}`,
-    `Kirish: ${fmtPrice(pos.price_open)}`,
-    `SL: ${level(pos.sl)}`,
-    `TP: ${level(pos.tp)}`,
-    `Vaqt: ${fmtClock(Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now())}`,
-  ].join('\n')
-}
 
 const isAdmin = (m) => m?.status === 'creator' || m?.status === 'administrator'
 export const botCanPost = (m) => m?.status === 'administrator' && m.can_post_messages === true
 
-export function createChannels(query, tg) {
+// media.send(chatId, msg, replyTo) -> message_id; media.edit(chatId, messageId, msg). msg — botdagi xabarning o'zi.
+export function createChannels(query, tg, media) {
   let botId = null
+  const chains = new Map()
   const getBotId = async () => (botId ??= (await tg('getMe', {})).id)
   const owns = async (chatId, userId) => isAdmin(await tg('getChatMember', { chat_id: chatId, user_id: userId }))
 
@@ -56,21 +52,42 @@ export function createChannels(query, tg) {
     return { ok: true, title: chat.title ?? name }
   }
 
+  const savedId = async (chatId, key) => (await query('SELECT message_id FROM channel_posts WHERE chat_id = ? AND account_id = ? AND ticket = ?', [chatId, key.accountId, key.ticket]))[0]?.message_id
+  const saveId = (chatId, key, messageId) => query('INSERT INTO channel_posts (chat_id, account_id, ticket, message_id) VALUES (?, ?, ?, ?) ON CONFLICT(chat_id, account_id, ticket) DO UPDATE SET message_id = excluded.message_id', [chatId, key.accountId, key.ticket, messageId])
+
+  async function deliver(userId, kind, key, msg, fallback) {
+    for (const channel of await list(userId)) {
+      if (!channel.enabled) continue
+      const chatId = Number(channel.chatId)
+      try {
+        // Adminlikdan chiqarilgan bo'lsa, kanalga endi yubormaymiz.
+        if (!(await owns(chatId, userId))) continue
+        const prev = Number(await savedId(chatId, key)) || null
+        if (kind === 'edit' && prev) {
+          try { await media.edit(chatId, prev, msg); continue } catch (error) { console.error('[kanal] tahrirlanmadi:', error.message) }
+        }
+        const sent = await media.send(chatId, kind === 'edit' ? fallback ?? msg : msg, kind === 'close' ? prev : null)
+        if (kind !== 'close' && sent) await saveId(chatId, key, sent)
+      } catch (error) { console.error('[kanal] yuborilmadi:', error.message) }
+    }
+  }
+
+  // Bitta bitimning xabarlari tartib bilan ketadi (ochilish → tahrir → yopilish).
+  function publish(userId, kind, key, msg, fallback) {
+    const id = `${key.accountId}:${key.ticket}`
+    const run = (chains.get(id) ?? Promise.resolve()).then(() => deliver(userId, kind, key, msg, fallback))
+      .catch((error) => console.error('[kanal] xato:', error.message))
+    chains.set(id, run)
+    void run.then(() => { if (chains.get(id) === run) chains.delete(id) })
+    return run
+  }
+
   return {
     list,
     link,
+    publish,
     setEnabled: (userId, chatId, on) => query('UPDATE trader_channels SET enabled = ? WHERE user_id = ? AND chat_id = ?', [on ? 1 : 0, userId, chatId]),
     remove: (userId, chatId) => query('DELETE FROM trader_channels WHERE user_id = ? AND chat_id = ?', [userId, chatId]),
     removeChat: (chatId) => query('DELETE FROM trader_channels WHERE chat_id = ?', [chatId]),
-    async post(userId, text) {
-      for (const channel of await list(userId)) {
-        if (!channel.enabled) continue
-        try {
-          // Adminlikdan chiqarilgan bo'lsa, kanalga endi yubormaymiz.
-          if (!(await owns(Number(channel.chatId), userId))) continue
-          await tg('sendMessage', { chat_id: Number(channel.chatId), text })
-        } catch (error) { console.error('[kanal] yuborilmadi:', error.message) }
-      }
-    },
   }
 }

@@ -11,7 +11,7 @@ import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountI
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
-import { CHANNEL_SCHEMA, botCanPost, channelPost, createChannels } from './channels.mjs'
+import { CHANNEL_POST_SCHEMA, CHANNEL_SCHEMA, botCanPost, createChannels } from './channels.mjs'
 import { listWins } from './winsFeed.mjs'
 import { SUB_SCHEMAS, createSubscriptions } from './subscriptions.mjs'
 import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
@@ -315,8 +315,10 @@ async function dbQuery(sql, params = []) {
 if (pgPool) {
   await pgPool.query(CHANNEL_SCHEMA)
   await pgPool.query('ALTER TABLE trader_channels ENABLE ROW LEVEL SECURITY')
-} else db.exec(CHANNEL_SCHEMA)
-const channels = createChannels(dbQuery, (method, payload) => (method === 'sendMessage' ? enqueueBotSend(() => tgSend(method, payload)) : tgSend(method, payload)))
+  await pgPool.query(CHANNEL_POST_SCHEMA)
+  await pgPool.query('ALTER TABLE channel_posts ENABLE ROW LEVEL SECURITY')
+} else { db.exec(CHANNEL_SCHEMA); db.exec(CHANNEL_POST_SCHEMA) }
+const channels = createChannels(dbQuery, (method, payload) => tgSend(method, payload), { send: channelSend, edit: channelEdit })
 
 for (const schema of SUB_SCHEMAS) {
   if (pgPool) await pgPool.query(schema)
@@ -1504,8 +1506,30 @@ function mt5ChartBuffer(trade, candles) {
   try { return renderMt5Chart(trade, candles) } catch { return null }
 }
 
-async function sendTradeWidget(account, pos, candles) {
-  if (await botMuted(account.user_id)) return null
+// Kanalga botdagi xabarning o'zi ketadi (grafik + matn), faqat boshqaruv tugmalarisiz.
+async function channelSend(chatId, msg, replyTo) {
+  const reply = replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}
+  const parse = msg.parseMode ? { parse_mode: msg.parseMode } : {}
+  if (msg.buf) {
+    try { return (await sendPhotoQueued(chatId, msg.buf, msg.caption, null, replyTo, msg.parseMode))?.message_id ?? null }
+    catch (error) { console.error('[kanal] skrinshot yuborilmadi:', error.message) }
+  }
+  try {
+    return (await enqueueBotSend(() => tgSend('sendPhoto', { chat_id: chatId, photo: buildChartUrl(msg.trade, msg.candles), caption: msg.caption.slice(0, 1024), ...parse, ...reply })))?.message_id ?? null
+  } catch {
+    return (await enqueueBotSend(() => tgSend('sendMessage', { chat_id: chatId, text: msg.caption, disable_web_page_preview: true, ...parse, ...reply })))?.message_id ?? null
+  }
+}
+
+async function channelEdit(chatId, messageId, msg) {
+  if (msg.buf) return enqueueBotSend(() => tgEditPhotoFile(chatId, messageId, msg.buf, msg.caption, null))
+  return enqueueBotSend(() => tgSend('editMessageMedia', {
+    chat_id: chatId, message_id: messageId,
+    media: { type: 'photo', media: buildChartUrl(msg.trade, msg.candles), caption: msg.caption.slice(0, 1024) },
+  }))
+}
+
+function openMessage(account, pos, candles) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
@@ -1520,8 +1544,13 @@ async function sendTradeWidget(account, pos, candles) {
     slExpLoss: -expectedAt(Number(pos.price_open) || 0, Number(pos.sl) || 0, side, pos.volume, contract),
     origin: originEmojiFor(account, pos),
   })
+  return { caption, trade, candles, buf: mt5ChartBuffer(trade, candles) }
+}
+
+async function sendTradeWidget(account, pos, candles) {
+  if (await botMuted(account.user_id)) return null
+  const { caption, trade, buf } = openMessage(account, pos, candles)
   const keyboard = tradeKeyboard(account.id, account.role)
-  const buf = mt5ChartBuffer(trade, candles)
   if (buf) {
     try {
       const sent = await sendPhotoQueued(account.user_id, buf, caption, keyboard, null)
@@ -1558,10 +1587,12 @@ async function notifyClosedTrade(account, info, candlesMap) {
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
   const tr = tradeTrackers.get(key)
   tradeTrackers.delete(key)
-  if (await botMuted(account.user_id)) return
+  const muted = await botMuted(account.user_id)
+  const toChannel = account.role === 'trader' && !tr?.isCopy && !isCopyPosition(info)
+  if (muted && !toChannel) return
   // DB qatori dedupe belgisi sifatida qoladi (closed_notified_at), faqat xotiradan o'chadi.
   const replyTo = tr?.openMessageId ?? null
-  if (replyTo) {
+  if (replyTo && !muted) {
     // Bitim yopildi: ochilish xabaridagi SAVE/XAVFSIZ tugmalari darhol olib tashlanadi.
     await tgSend('editMessageReplyMarkup', { chat_id: account.user_id, message_id: replyTo, reply_markup: { inline_keyboard: [] } }).catch(() => {})
   }
@@ -1628,6 +1659,8 @@ async function notifyClosedTrade(account, info, candlesMap) {
     entry, current: closePrice, sl, tp, profit, state: 'closed',
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
+  if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
+  if (muted) return
   if (buf) {
     try { await sendPhotoQueued(account.user_id, buf, caption, null, replyTo, 'HTML'); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
   }
@@ -1665,7 +1698,10 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
 // SL/TP o'zgarishi: yangi xabar ketmaydi — OCHILISH xabarining o'zi tahrirlanadi.
 // Pastda "O'zgartirildi" qatori vaqt bilan chiqadi. Anchor bo'lmasa (baseline) alohida xabar ketadi.
 async function notifyModify(account, pos, candlesMap, kind) {
-  if (!account || await botMuted(account.user_id)) return
+  if (!account) return
+  const muted = await botMuted(account.user_id)
+  const toChannel = account.role === 'trader' && !isCopyPosition(pos)
+  if (muted && !toChannel) return
   const tr = tradeTrackers.get(trackerKey(account.id, pos.ticket))
   if (!tr?.openMessageId && tr?.openSendPromise) {
     try { await Promise.race([tr.openSendPromise, new Promise((resolve) => setTimeout(resolve, 10000))]) } catch {}
@@ -1691,8 +1727,14 @@ async function notifyModify(account, pos, candlesMap, kind) {
     symbol: pos.symbol, side, volume: pos.volume, entry,
     current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open',
   }
-  const keyboard = tradeKeyboard(account.id, account.role)
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
+  if (toChannel) {
+    const msg = { caption, trade, candles: candlesMap?.[pos.symbol], buf }
+    const note = buildSlChangeCaption({ symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs, origin: originEmojiFor(account, pos, tr) })
+    void channels.publish(account.user_id, 'edit', { accountId: account.id, ticket: pos.ticket }, msg, { ...msg, caption: note })
+  }
+  if (muted) return
+  const keyboard = tradeKeyboard(account.id, account.role)
   if (editId) {
     const attemptEdit = async () => {
       if (buf) {
@@ -1757,7 +1799,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       openAttempted.set(okey, Date.now())
       // Treyderning o'z bitimi uning kanallariga ham ketadi (nusxa bitimlar emas).
       if (account.role === 'trader' && !isCopyPosition(pos)) {
-        void channels.post(account.user_id, channelPost(pos)).catch((error) => console.error('[kanal] xato:', error.message))
+        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol]))
       }
       try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
@@ -1831,7 +1873,7 @@ async function handleChatMember({ chat, from, new_chat_member: member }) {
   if (member.status === 'left' || member.status === 'kicked') return channels.removeChat(chat.id)
   if (!botCanPost(member)) return
   const result = await channels.link(from.id, String(chat.id))
-  const text = result.ok ? `📣 «${result.title}» kanali ulandi. Treyder hisobingizda ochilgan bitimlar shu kanalga yuboriladi. O‘chirish: Mini App → Profil → Kanallarim.` : result.error
+  const text = result.ok ? `📣 «${result.title}» kanali ulandi. Treyder hisobingizdagi bitimlar botdagidek (grafik, lot, foyda/zarar bilan) shu kanalga yuboriladi. O‘chirish: Mini App → Profil → Kanallarim.` : result.error
   await tgSend('sendMessage', { chat_id: from.id, text }).catch(() => {})
 }
 
