@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — XM parol oynasi: haqiqiy sabab (PC logidan), faqat lokal
+- Logda: parolsiz qolgan eski MT5 oynasi nusxa papkasini band qilgan, har yangi ochilish 1 s da yopilgan (kod 0). Ehtimol Python nusxani /config siz o‘zi ochib yuborgan.
+- `vps/agent.mjs`: ochishdan oldin shu nusxadagi eski MT5 yopiladi; Python tekshiruvi 12 s kechroq; IPC timeout bo‘lsa qayta ochiladi; uninstall.exe/temp ham olib tashlandi. Zip yangi, testlar 63/63, soxta MT5 da sinaldi; Windows/XM da sinalmagan.
+- PC: agent hozir C: dan ishlayapti; D:\LiderFX da eski nusxa va log qolgan (o‘chirilmadi).
+
 ## 2026-12-23 — 4-hisob (XM): qayta-qayta ochilish va parol oynasi (faqat lokal, push yo‘q)
 - Sabab (kod + DB `IPC timeout`): 55 s javob bo‘lmasa agent oynani yopib, nusxani o‘chirib qayta ochardi. Endi oyna va nusxa qoladi, birinchi tekshiruv 180 s; kirmagan terminalga worker `mt5.login` qiladi.
 - Kichraytirish: nusxaga MetaEditor/Tester kirmaydi, `MaxBars=5000`, yangiliklar o‘chiq, har ishga tushishda tarix keshi tozalanadi. Zip yangilandi.

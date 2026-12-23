@@ -74,6 +74,8 @@ const lastAttempt = new Map() // accountId -> timestamp (qayta urinish cooldown)
 const launchFailures = new Map() // accountId -> tasdiqlanmasdan yopilgan ochishlar soni
 // Yangi nusxa birinchi marta sekin ochiladi (fayllarni yangilaydi) — uzoqroq kutamiz.
 const FIRST_CHECK_SEC = Number(process.env.LIDERFX_FIRST_CHECK_SEC || 180)
+// Terminal o'z parolini olib ulgurmasdan Python uni parolsiz qayta ochib yubormasin.
+const SETTLE_SEC = Number(process.env.LIDERFX_SETTLE_SEC || 12)
 const LOCK_FILE = path.join(path.dirname(envFile), 'agent.lock')
 
 function processAlive(pid) {
@@ -258,7 +260,7 @@ const SMALL_COPY_SETTINGS = [
 ]
 
 // Nusxada kerak bo'lmagan dasturlar (MetaEditor ochilsa, har nusxada qayta kompilyatsiya qiladi).
-const UNUSED_BINARIES = new Set(['metaeditor64.exe', 'metatester64.exe'])
+const UNUSED_BINARIES = new Set(['metaeditor64.exe', 'metatester64.exe', 'uninstall.exe'])
 
 function prepareCommonIni(dataDir) {
   if (!dataDir) return
@@ -272,6 +274,20 @@ function killAllTerminals() {
   if (process.platform !== 'win32') return
   try {
     spawnSync('taskkill', ['/F', '/IM', 'terminal64.exe'], { stdio: 'ignore', windowsHide: true })
+  } catch {}
+}
+
+// Faqat shu nusxa papkasidan ochilgan MT5 ni yopamiz. Parolsiz qolgan eski oyna
+// papkani band qilsa, yangi (parolli) ochilish 1 soniyada o'zi yopilib ketadi.
+function killTerminalAt(exe) {
+  if (process.platform !== 'win32') return
+  const script = 'Get-CimInstance Win32_Process -Filter "Name=\'terminal64.exe\'" | ' +
+    'Where-Object { $_.ExecutablePath -eq $env:LFX_EXE } | ' +
+    'ForEach-Object { Stop-Process -Id $_.ProcessId -Force; Wait-Process -Id $_.ProcessId -Timeout 10 -ErrorAction SilentlyContinue }'
+  try {
+    spawnSync('powershell', ['-NoProfile', '-Command', script], {
+      env: { ...process.env, LFX_EXE: exe }, stdio: 'ignore', windowsHide: true, timeout: 30000,
+    })
   } catch {}
 }
 
@@ -470,6 +486,7 @@ function pruneTerminalCopies() {
     const dir = path.join(TERMINALS_DIR, name)
     for (const file of list(dir)) if (UNUSED_BINARIES.has(file.toLowerCase())) remove(path.join(dir, file))
     remove(path.join(dir, 'Logs'))
+    remove(path.join(dir, 'temp'))
     for (const server of list(path.join(dir, 'Bases'))) {
       for (const sub of ['history', 'ticks', 'news', 'mail']) remove(path.join(dir, 'Bases', server, sub))
     }
@@ -517,6 +534,12 @@ function prepareTerminal(account) {
 }
 
 function launch(account) {
+  if (!DRY) {
+    // Eski worker yoki egasiz oyna qolmasin.
+    try { workers.get(account.id)?.child?.kill() } catch {}
+    workers.delete(account.id)
+    killTerminalAt(terminalExe(path.join(TERMINALS_DIR, account.id)))
+  }
   const exe = DRY ? terminalExe(path.join(TERMINALS_DIR, account.id)) : prepareTerminal(account)
   const configFile = writeLoginConfig(path.dirname(exe), account)
   const argv = [
@@ -850,6 +873,14 @@ function launchDirect(account) {
 // Tekshiruv natijasini backendga yozadi. Xato bo'lsa oyna YOPILMAYDI va nusxa
 // O'CHIRILMAYDI: MT5 yuklanib ulguradi, keyingi siklda shu oynaning o'zi qayta tekshiriladi.
 async function checkTerminal(account, handle) {
+  const isCopy = handle.portable === '1'
+  if (!handle.checks) await new Promise((resolve) => setTimeout(resolve, SETTLE_SEC * 1000))
+  // Biz ochgan nusxa yopilib qolgan bo'lsa, tekshirmaymiz: Python uni parolsiz ochib qo'yadi.
+  if (isCopy && handle.child && (handle.child.exitCode !== null || handle.child.signalCode !== null)) {
+    reopenCopy(account, handle)
+    await reportStatus(account.id, 'error', 'MT5 oynasi yopildi, parol bilan qayta ochiladi')
+    return
+  }
   const check = await runPythonAccountCheck(account, handle.terminalPath, handle.portable, handle.checks ? 45 : FIRST_CHECK_SEC)
   handle.checks = (handle.checks || 0) + 1
   if (!check) {
@@ -873,9 +904,21 @@ async function checkTerminal(account, handle) {
   const message = detail ? `${base} · ${detail}` : base
   await reportStatus(account.id, 'error', `MT5: ${message}`.slice(0, 300))
   log(`  ${account.login}: ${message}`)
+  // Nusxa javob bermayapti (parol oynasida qotgan): yopib, keyingi safar parol bilan qayta ochamiz.
+  if (isCopy && /IPC|-10005|javob bermadi/i.test(base)) {
+    reopenCopy(account, handle)
+    return
+  }
   // Noto'g'ri parolni brokerga tez-tez yubormaymiz.
   const rejected = /rad etildi|authorization/i.test(message)
   handle.nextCheckAt = Date.now() + (rejected || handle.checks >= 5 ? 300000 : 30000)
+}
+
+// Nusxani to'liq yopadi; keyingi sikl uni /config (parol) bilan qayta ochadi.
+function reopenCopy(account, handle) {
+  try { handle.child?.kill() } catch {}
+  killTerminalAt(handle.terminalPath)
+  running.delete(account.id)
 }
 
 // Telefonda login/parol/server o'zgarsa, terminal qaytadan ochiladi.
