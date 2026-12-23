@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
-import { backendGetState, backendPutState, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
+import { backendGetState, backendPutState, forgetMt5Password, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
 import { loadSaved, mergeSaved, savedId, storeSaved, type SavedAccount } from '../utils/savedAccounts'
 
 // Broker (MT5 hisob) ulash ekrani. Ulangan hisoblar Portfelda boshqariladi; bu yerda eslab qolingan
-// ro'yxat turadi (nom berish, qayta ulashda server va loginni to'ldirish). Parol saqlanmaydi.
+// ro'yxat turadi (nom berish, qayta ulash). Parol serverda shifrlangan saqlanadi, telefonga qaytmaydi.
 export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
   const [session, setSession] = useState(() => getBackendSession())
   const [agentConfigured, setAgentConfigured] = useState(false)
@@ -12,6 +12,8 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<SavedAccount[]>(loadSaved)
   const [connected, setConnected] = useState<string[]>([])
+  const [withPassword, setWithPassword] = useState<string[]>([])
+  const [roles, setRoles] = useState<Record<string, 'trader' | 'copier'>>({})
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [form, setForm] = useState({
     login: '',
@@ -41,6 +43,8 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
       ])
       setAgentConfigured(data.agentConfigured)
       setConnected(data.accounts.map(savedId))
+      setRoles(Object.fromEntries(data.accounts.map((item) => [savedId(item), item.role])))
+      setWithPassword(data.savedPasswords.map(savedId))
       // Serverdagi ro'yxat o'qilmagan bo'lsa, uni ustidan yozib yubormaymiz.
       persist(mergeSaved(loadSaved(), remote, data.accounts), remote !== undefined)
     } catch (err) {
@@ -79,12 +83,12 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     setError('')
     if (!/^\d{4,12}$/.test(form.login.trim())) { setError('Login 4-12 xonali raqam bo‘lishi kerak'); return }
     if (form.server.trim().length < 2) { setError('Server nomini yozing (masalan Broker-Demo)'); return }
-    if (form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
+    if (!(hasPassword && !form.password) && form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
     setBusy(true)
     try {
       const login = form.login.trim()
       const server = form.server.trim()
-      await linkMt5Account({ ...form, login, server })
+      await linkMt5Account({ ...form, role, login, server })
       const entry = { login, server, name: '' }
       const list = loadSaved()
       persist(list.some((item) => savedId(item) === savedId(entry)) ? list : [entry, ...list])
@@ -98,6 +102,23 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
   }
 
   const canSubmit = !busy
+  const hasPassword = withPassword.includes(savedId({ login: form.login.trim(), server: form.server.trim() }))
+
+  // Ulangan hisobning roli qulflangan: Treyder ↔ Nusxalovchi almashtirilmaydi.
+  const lockedRole = roles[savedId({ login: form.login.trim(), server: form.server.trim() })]
+  const role = lockedRole ?? form.role
+
+  const forget = async (item: SavedAccount) => {
+    setError('')
+    try {
+      await forgetMt5Password(item.login, item.server)
+    } catch {
+      setError('Saqlangan parol o‘chirilmadi, qayta urinib ko‘ring')
+      return
+    }
+    persist(saved.filter((x) => savedId(x) !== savedId(item)))
+    setWithPassword((list) => list.filter((id) => id !== savedId(item)))
+  }
 
   const saveName = () => {
     if (!editing) return
@@ -135,13 +156,13 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
                       </>
                     ) : (
                       <>
-                        <button type="button" className="saved-main" onClick={() => setForm({ ...form, login: item.login, server: item.server })}>
+                        <button type="button" className="saved-main" onClick={() => setForm({ ...form, login: item.login, server: item.server, password: '' })}>
                           <strong>{title}</strong>
                           <small>{item.server}</small>
                         </button>
                         <button type="button" className="saved-btn text" onClick={() => setEditing({ id, name: item.name })}>{item.name ? 'Nomni o‘zgartirish' : 'Nom berish'}</button>
                         {!connected.includes(id) && (
-                          <button type="button" className="saved-btn" aria-label={`${title} — ro‘yxatdan olib tashlash`} onClick={() => persist(saved.filter((x) => savedId(x) !== id))}>×</button>
+                          <button type="button" className="saved-btn" aria-label={`${title} — ro‘yxatdan olib tashlash`} onClick={() => void forget(item)}>×</button>
                         )}
                       </>
                     )}
@@ -154,15 +175,15 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
           <section className="panel">
             <div className="cfx-label">Hisob roli</div>
             <div className="seg" role="radiogroup" aria-label="Hisob roli">
-              <button type="button" role="radio" aria-checked={form.role === 'trader'} className={form.role === 'trader' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'trader' })}>
+              <button type="button" role="radio" aria-checked={role === 'trader'} className={role === 'trader' ? 'active' : ''} disabled={Boolean(lockedRole)} onClick={() => setForm({ ...form, role: 'trader' })}>
                 Treyder
               </button>
-              <button type="button" role="radio" aria-checked={form.role === 'copier'} className={form.role === 'copier' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'copier' })}>
+              <button type="button" role="radio" aria-checked={role === 'copier'} className={role === 'copier' ? 'active' : ''} disabled={Boolean(lockedRole)} onClick={() => setForm({ ...form, role: 'copier' })}>
                 Nusxalovchi
               </button>
             </div>
             <p className="cfx-hint">
-              {form.role === 'copier' ? 'Nusxalovchi: bitimlar shu hisobda nusxalanadi.' : 'Treyder: bu hisobning bitimlari signal manbasi bo‘ladi.'}
+              {lockedRole ? 'Bu hisob ulangan, roli o‘zgarmaydi.' : role === 'copier' ? 'Nusxalovchi: bitimlar shu hisobda nusxalanadi.' : 'Treyder: bu hisobning bitimlari signal manbasi bo‘ladi.'}
             </p>
           </section>
 
@@ -177,8 +198,9 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
             </label>
             <label className="cfx-field">
               <span>MT5 parol</span>
-              <input type="password" autoComplete="new-password" name="mt5-password" placeholder="••••••••" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <input type="password" autoComplete="new-password" name="mt5-password" placeholder={hasPassword ? 'Saqlangan parol ishlatiladi' : '••••••••'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </label>
+            {hasPassword && <p className="cfx-hint" style={{ margin: '-4px 0 12px' }}>Parol saqlangan. Yangisini yozsangiz, almashadi.</p>}
 
             <button className="btn-primary block" type="button" disabled={!canSubmit} onClick={submit}>
               <Icon name={busy ? 'layers' : 'plus'} size={16} /> {busy ? 'Yuborilmoqda…' : 'Hisobni ulash'}

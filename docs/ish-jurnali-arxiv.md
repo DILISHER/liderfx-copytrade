@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Bo'sh marja, ikonkalar, mavzu tugmasi, agent zip
+- Bo'sh marja kapital kartasi ichida; Statistika/Broker hisobi/Xavfsizlik markazi ikonkalari; mavzu tugmasi (oy/quyosh) tepa o'ngda.
+- Render backend: ADMIN_TELEGRAM_ID o'rnatildi (prop tasdiqlovchi — egasi).
+- Agent zip'ga vps/history.py qo'shildi (usiz worker ishga tushmasdi). Push, main va deploy qilindi (40b798b, live). Keyingi qadam: PC'da LiderFX-ornatish.bat qayta bosiladi, agent tekshiriladi.
+
 ## 2026-12-22 — Deploy (eb32239); ko'zcha, 21 kun
 - eb32239 push + main + Render deploy (frontend va backend live).
 - Keyin (push + deploy 7ed49ea): balansni yashirish (Asosiy kapital + menyu Hisob holati), "24 kun"→"21 kun", "Kuzatilayotgan treyderlar" faqat ro'yxatdan o'tgan copy-traderga. Build va brauzerda tekshirildi.

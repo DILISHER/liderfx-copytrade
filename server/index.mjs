@@ -299,13 +299,16 @@ const devices = createDeviceStore(async (sql, params) => {
 const pinCodes = createPinCodes()
 
 const STATS_SCHEMA = 'CREATE TABLE IF NOT EXISTS trader_stats (account_id TEXT PRIMARY KEY, stats TEXT NOT NULL, updated_at TEXT NOT NULL)'
-for (const schema of [PROP_SCHEMA, STATS_SCHEMA]) {
+// Eslab qolingan MT5 parollari (shifrlangan). Hisob uzilsa ham qoladi, foydalanuvchi «×» bilan o'chiradi.
+const SECRET_SCHEMA = 'CREATE TABLE IF NOT EXISTS mt5_saved_secrets (user_id BIGINT NOT NULL, login TEXT NOT NULL, server TEXT NOT NULL, secret TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, login, server))'
+for (const schema of [PROP_SCHEMA, STATS_SCHEMA, SECRET_SCHEMA]) {
   if (pgPool) await pgPool.query(schema)
   else db.exec(schema)
 }
 if (pgPool) {
   await pgPool.query('ALTER TABLE prop_proofs ENABLE ROW LEVEL SECURITY')
   await pgPool.query('ALTER TABLE trader_stats ENABLE ROW LEVEL SECURITY')
+  await pgPool.query('ALTER TABLE mt5_saved_secrets ENABLE ROW LEVEL SECURITY')
 }
 async function dbQuery(sql, params = []) {
   if (!pgPool) return db.prepare(sql).all(...params)
@@ -657,7 +660,35 @@ async function saveMt5Account(userId, value) {
   return db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM mt5_accounts WHERE user_id = ? AND login = ? AND server = ?`).get(userId, value.login, value.server)
 }
 
+async function rememberSecret(userId, login, server, secret) {
+  await dbQuery(
+    `INSERT INTO mt5_saved_secrets (user_id, login, server, secret, updated_at) VALUES (?,?,?,?,?)
+     ON CONFLICT (user_id, login, server) DO UPDATE SET secret = excluded.secret, updated_at = excluded.updated_at`,
+    [userId, login, server, secret, new Date().toISOString()],
+  )
+}
+
+// Saqlangan yoki hozir ulangan hisobning paroli (faqat shu foydalanuvchiniki).
+async function findSecret(userId, login, server) {
+  for (const table of ['mt5_saved_secrets', 'mt5_accounts']) {
+    const row = (await dbQuery(`SELECT secret FROM ${table} WHERE user_id = ? AND login = ? AND server = ?`, [userId, login, server]))[0]
+    if (row) return row.secret
+  }
+  return null
+}
+
+// Telefonga faqat qaysi hisobning paroli borligi qaytadi, parolning o'zi emas.
+async function listSavedPasswords(userId) {
+  return dbQuery(
+    'SELECT login, server FROM mt5_saved_secrets WHERE user_id = ? UNION SELECT login, server FROM mt5_accounts WHERE user_id = ?',
+    [userId, userId],
+  )
+}
+
 async function deleteMt5Account(userId, id) {
+  // Uzishdan oldin parolni eslab qolamiz (qayta ulashda yozmaslik uchun).
+  const row = (await dbQuery('SELECT login, server, secret FROM mt5_accounts WHERE id = ? AND user_id = ?', [id, userId]))[0]
+  if (row) await rememberSecret(userId, row.login, row.server, row.secret)
   if (pgPool) {
     const result = await pgPool.query('DELETE FROM mt5_accounts WHERE id = $1 AND user_id = $2', [id, userId])
     if (result.rowCount > 0) await pgPool.query('DELETE FROM mt5_positions WHERE account_id = $1', [id])
@@ -2538,7 +2569,8 @@ const server = http.createServer(async (req, res) => {
       const positionsMap = await getPositionsMap(rows.map((row) => row.id))
       const accounts = rows.map((row) => publicAccount(row, positionsMap.get(row.id)))
       const tokenInfo = await getUserAgentTokenInfo(userId).catch(() => ({ hasToken: false }))
-      return send(res, 200, { ok: true, accounts, agentConfigured: Boolean(MT5_AGENT_TOKEN) || tokenInfo.hasToken })
+      const savedPasswords = await listSavedPasswords(userId)
+      return send(res, 200, { ok: true, accounts, savedPasswords, agentConfigured: Boolean(MT5_AGENT_TOKEN) || tokenInfo.hasToken })
     }
 
     // Ilova ichidagi jonli grafik: bitim + uning simvoli M1 shamlar (agent yuborgan).
@@ -2667,10 +2699,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/mt5/accounts') {
       if (!ACCOUNT_KEY) return send(res, 503, { ok: false, error: 'SESSION_SECRET sozlanmagan' })
       const body = await readJson(req)
+      // Parol yozilmagan bo'lsa, eslab qolingani ishlatiladi.
+      if (!body.password) {
+        const secret = await findSecret(userId, String(body.login ?? '').trim(), String(body.server ?? '').trim())
+        if (secret) body.password = decryptText(secret, ACCOUNT_KEY)
+      }
       const checked = validateAccountInput(body)
       if (!checked.ok) return send(res, 400, { ok: false, error: checked.error })
+      // Ulangan hisobni qayta kiritish rolini o'zgartirmaydi.
+      const existing = (await dbQuery('SELECT role FROM mt5_accounts WHERE user_id = ? AND login = ? AND server = ?', [userId, checked.value.login, checked.value.server]))[0]
+      if (existing) checked.value.role = existing.role
       const row = await saveMt5Account(userId, checked.value)
+      await rememberSecret(userId, checked.value.login, checked.value.server, encryptText(checked.value.password, ACCOUNT_KEY))
       return send(res, 201, { ok: true, account: publicAccount(row) })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/mt5/saved/forget') {
+      const body = await readJson(req)
+      await dbQuery('DELETE FROM mt5_saved_secrets WHERE user_id = ? AND login = ? AND server = ?', [userId, String(body.login ?? ''), String(body.server ?? '')])
+      return send(res, 200, { ok: true })
     }
 
     const mt5AccountMatch = url.pathname.match(/^\/api\/mt5\/accounts\/([A-Za-z0-9-]+)$/)

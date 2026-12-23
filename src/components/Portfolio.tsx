@@ -5,7 +5,7 @@ import { RiskGuide } from './RiskGuide'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { LiveChart } from './LiveChart'
-import { getBackendSession, getMt5Command, listMt5Accounts, normalizeBalance, sendMt5Command, setMt5AccountRole, unlinkMt5Account, waitForBackendSession, type Mt5Account } from '../backend'
+import { getBackendSession, getMt5Command, listMt5Accounts, normalizeBalance, sendMt5Command, unlinkMt5Account, waitForBackendSession, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
 import { useCountUp } from '../hooks/useCountUp'
@@ -44,18 +44,6 @@ export function Portfolio() {
       setReloadKey((value) => value + 1)
     } catch {
       setConfirmDelete(null)
-    } finally {
-      setAccountBusy(false)
-    }
-  }
-
-  const toggleRole = async (account: Mt5Account) => {
-    setAccountBusy(true)
-    try {
-      await setMt5AccountRole(account.id, account.role === 'trader' ? 'copier' : 'trader')
-      setReloadKey((value) => value + 1)
-    } catch {
-      // Holat keyingi yangilanishda ko'rinadi.
     } finally {
       setAccountBusy(false)
     }
@@ -227,10 +215,7 @@ export function Portfolio() {
             {!(registeredTrader && isTrader) && (<>
               <div className="acct-row">
                 <span className="acct-row-label">Hisob roli</span>
-                <div className="seg seg-sm" role="radiogroup" aria-label="Hisob roli">
-                  <button type="button" role="radio" aria-checked={isTrader} className={isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (!isTrader) void toggleRole(account) }}>Treyder</button>
-                  <button type="button" role="radio" aria-checked={!isTrader} className={!isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (isTrader) void toggleRole(account) }}>Nusxalovchi</button>
-                </div>
+                <strong>{isTrader ? 'Treyder' : 'Nusxalovchi'}</strong>
               </div>
               <p className="cfx-hint" style={{ marginTop: 6 }}>
                 {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Nusxalovchi: bitimlar shu hisobda nusxalanadi.'}

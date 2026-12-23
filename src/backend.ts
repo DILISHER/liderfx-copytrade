@@ -215,11 +215,13 @@ function authHeaders(): Record<string, string> {
   return { 'Content-Type': 'application/json', Authorization: `Bearer ${currentSession}` }
 }
 
-export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean }> {
+export const forgetMt5Password = (login: string, server: string) => call('/api/mt5/saved/forget', 'POST', { login, server })
+
+export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agentConfigured: boolean; savedPasswords: { login: string; server: string }[] }> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, { headers: authHeaders() })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisoblar olinmadi')
-  return { accounts: data.accounts ?? [], agentConfigured: Boolean(data.agentConfigured) }
+  return { accounts: data.accounts ?? [], agentConfigured: Boolean(data.agentConfigured), savedPasswords: data.savedPasswords ?? [] }
 }
 
 export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop'; confirmLive?: boolean }): Promise<Mt5Account> {

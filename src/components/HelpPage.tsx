@@ -16,12 +16,13 @@ const BROKER_HELP: { title: string; items: string[] }[] = [
   { title: 'Hisob rollari', items: [
     'Treyder: bu hisobdagi bitimlar signal manbasi bo‘ladi, nusxalovchilarga o‘tadi.',
     'Nusxalovchi: tanlangan treyderlarning bitimlari shu hisobda nusxalanadi.',
+    'Rol hisob ulanayotganda tanlanadi. Ulangan hisobning roli o‘zgarmaydi.',
   ] },
   { title: 'Saqlangan hisoblar', items: [
     'Ulangan hisob «Broker ulash» oynasida kichik panel bo‘lib eslab qolinadi.',
     '«Nom berish» orqali o‘zingizga qulay nom qo‘ying. Panelda nom va server ko‘rinadi.',
-    'Panelni bossangiz, server va login to‘ldiriladi. Parol eslab qolinmaydi, uni qayta yozasiz.',
-    'Hisobni uzish Portfelda qilinadi. Uzilgan hisobni ro‘yxatdan «×» bilan olib tashlash mumkin.',
+    'Panelni bossangiz, server va login to‘ldiriladi. Parol ham eslab qolinadi: maydonni bo‘sh qoldirib «Hisobni ulash» ni bosing.',
+    'Hisobni uzish Portfelda qilinadi. Uzilgan hisobni «×» bilan olib tashlasangiz, saqlangan parol ham o‘chadi.',
   ] },
   { title: 'Xavfsizlik', items: [
     'Parol serverda AES-256-GCM bilan shifrlanadi va telefonga qaytmaydi. MT5 ga kirish uchun faqat LiderFX agenti ishlatadi.',

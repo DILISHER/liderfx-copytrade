@@ -110,9 +110,10 @@ try {
   const relink = await api('/api/mt5/accounts', {
     method: 'POST',
     session,
-    body: { login: '51234567', server: 'Broker-Demo', password: NEW_PASSWORD, role: 'trader', accountType: 'demo' },
+    body: { login: '51234567', server: 'Broker-Demo', password: NEW_PASSWORD, role: 'copier', accountType: 'demo' },
   })
   ok('relink: yangi parol, pending', relink.status === 201 && relink.data.account.status === 'pending', relink.data)
+  ok('relink: rol o‘zgarmaydi', relink.data.account.role === 'trader', relink.data)
   const agent2 = await api('/api/agent/accounts', { agent: AGENT_TOKEN })
   ok('relink: agent yangi parolni oladi', agent2.data.accounts?.[0]?.password === NEW_PASSWORD, agent2.data.accounts?.[0])
   ok('relink: bitta yozuv', agent2.data.accounts.length === 1, agent2.data.accounts.length)
@@ -121,6 +122,18 @@ try {
   ok('delete: o‘chirildi', removed.status === 200, removed.data)
   const empty = await api('/api/mt5/accounts', { session })
   ok('delete: ro‘yxat bo‘sh', empty.data.accounts.length === 0, empty.data)
+
+  // Eslab qolingan parol: uzilgandan keyin parolsiz qayta ulash, keyin unutish.
+  ok('saved: parol borligi qaytadi, parolsiz', empty.data.savedPasswords?.length === 1 && !JSON.stringify(empty.data).includes(NEW_PASSWORD), empty.data)
+  const input = { login: '51234567', server: 'Broker-Demo', password: '', role: 'trader', accountType: 'demo' }
+  const again = await api('/api/mt5/accounts', { method: 'POST', session, body: input })
+  ok('saved: parolsiz qayta ulandi', again.status === 201, again.data)
+  const agent3 = await api('/api/agent/accounts', { agent: AGENT_TOKEN })
+  ok('saved: agent eslab qolingan parolni oladi', agent3.data.accounts?.[0]?.password === NEW_PASSWORD)
+  await api(`/api/mt5/accounts/${again.data.account.id}`, { method: 'DELETE', session })
+  await api('/api/mt5/saved/forget', { method: 'POST', session, body: input })
+  const forgotten = await api('/api/mt5/accounts', { method: 'POST', session, body: input })
+  ok('saved: unutilgach parolsiz ulanmaydi', forgotten.status === 400, forgotten.data)
 
   // Parol bazada ochiq matnda bo‘lmasligi kerak (sqlite + wal + shm).
   for (const suffix of ['', '-wal', '-shm']) {
