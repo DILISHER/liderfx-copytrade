@@ -796,3 +796,7 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .rg-risk .rg-note summary::after { content: none; }
 .rg-note summary i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font: 700 8px/1 system-ui; }
 .rg-note > div { margin-top: 5px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+
+/* holat yorliqlari: oq yozuv, to‘q yashil / qizil fon */
+.cp-chips .badge.ok { color: #fff; background: #17835a; }
+.cp-chips .cp-chip.off { color: #fff; background: #c9363b; }

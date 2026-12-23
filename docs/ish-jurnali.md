@@ -5,6 +5,9 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Holat yorliqlari oq yozuvda
+- «Ishlayabdi/Ishlamayabdi»: oq yozuv, to‘q yashil/qizil fon (copyfx.css). Build o‘tdi, preview ko‘rildi. Push qilinmadi.
+
 ## 2026-12-23 — Kichik holat yorliqlari, ixcham «Risk menejment»
 - Qilindi: «Ishlayabdi/Ishlamayabdi» kichraytirildi, nuqta olib tashlandi; Risk menejment Lot/Sinov/Narx bo‘limlariga ajratildi, maydonlar kichik panelcha, izohlar «Izoh» ostida, nisbat jadvali o‘rniga tugmalar.
 - Fayllar: RiskGuide, LotCalc, PriceCalc, RgNote (yangi), copyfx.css.
@@ -91,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Sabab: terminal yangi pozitsiyani 2 s dan kech yuborsa agent ochishni qayta yuborardi. Foydalanuvchi talabi: kutishsiz; worker order oldidan nusxa bor-yo‘qligini tekshiradi (`mt5_worker.py`), zip yangilandi.
 - Testlar o‘tdi; haqiqiy MT5 da sinalmagan, PC logi o‘qilmadi.
 - Keyingi: deploy, PC da `LiderFX-ornatish.bat` bilan agentni yangilash.
-
-## 2026-12-23 — Kanalga botdagidek xabar (push + deploy 7ed49ea)
-- Treyder kanaliga grafik+lot+pul bilan ochilish, SL/TP tahriri, yopilish javobi ketadi (tugmalarsiz). Yangi jadval `channel_posts`.
-- Fayllar: `server/channels.mjs`, `server/index.mjs`, `Channels.tsx`. Testlar o‘tdi, soxta Telegram bilan sinaldi.
-- Keyingi: ruxsat bo‘lsa push (branch+main) va sayt deploy.

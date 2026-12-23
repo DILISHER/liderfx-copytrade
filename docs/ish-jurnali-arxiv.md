@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Kanalga botdagidek xabar (push + deploy 7ed49ea)
+- Treyder kanaliga grafik+lot+pul bilan ochilish, SL/TP tahriri, yopilish javobi ketadi (tugmalarsiz). Yangi jadval `channel_posts`.
+- Fayllar: `server/channels.mjs`, `server/index.mjs`, `Channels.tsx`. Testlar o‘tdi, soxta Telegram bilan sinaldi.
+- Keyingi: ruxsat bo‘lsa push (branch+main) va sayt deploy.
+
 ## 2026-12-23 — Statistika sahifasi (branch push + sayt deploy a84451f; main ham push 7d01f7e, backend live)
 - Soat bo‘yicha grafik olib tashlandi; simvollar qayta chizildi; ochilish vaqti, kunlik bitim soni, lot statistikasi qo‘shildi.
 - Fayllar: `src/components/TradeStats.tsx`, `TradingPages.tsx`, CSS. Build va namunada tekshirildi.
