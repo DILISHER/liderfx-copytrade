@@ -103,7 +103,7 @@ export function Dashboard({
   }, [history, visible])
 
   // Nusxalanayotgan treyder(lar) bo'yicha panel: har bir follower hisob uchun.
-  // followTraderIds bo'sh bo'lsa, agent hamma treyderni nusxalaydi.
+  // followTraderIds bo'sh bo'lsa, hech kim nusxalanmaydi.
   const panels = useMemo(() => {
     const nameOf = (id: string): string => {
       const own = accounts.find((a) => a.id === id)
@@ -114,7 +114,7 @@ export function Dashboard({
     }
     return accounts.filter((a) => a.role === 'copier').map((a) => {
       const ids = a.followTraderIds ?? []
-      const names = ids.length ? ids.map((id) => nameOf(id)) : accounts.filter((x) => x.role === 'trader').map((x) => nameOf(x.id))
+      const names = ids.map((id) => nameOf(id))
       const trades = history
         .filter((t) => t.accountId === a.id)
         .sort((x, y) => (x.closeTime ?? 0) - (y.closeTime ?? 0))
@@ -162,7 +162,7 @@ export function Dashboard({
             <div className="cfx-follow-head">
               <span className="ico"><Icon name="copy" size={17} /></span>
               <div style={{ minWidth: 0 }}>
-                <strong>{names.length ? names.join(', ') : 'Barcha treyderlar'}</strong>
+                <strong>{names.length ? names.join(', ') : 'Treyder tanlanmagan'}</strong>
                 <small>{a.loginMasked} · {a.server}</small>
               </div>
               <span className={`badge ${a.paused ? '' : a.status === 'deployed' ? 'ok' : 'warn'}`}>

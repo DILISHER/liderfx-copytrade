@@ -9,7 +9,7 @@ import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
 import { loadSaved, mergeSaved, savedId } from '../utils/savedAccounts'
 
-// Portfel = ulangan MT5 hisoblar va har birining boshqaruvi. Umumiy balans faqat o'z hisoblariga nusxalaganda chiqadi.
+// Portfel = ulangan MT5 hisoblar. Nusxalovchi kartasi: kimdan nusxalayotgani, o'z hisobi, lot va risk.
 // Pul ilovada emas, brokerda turadi: depozit va yechish faqat broker kabinetida.
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
@@ -133,34 +133,13 @@ export function Portfolio() {
   }, [reloadKey])
 
   const copierAccounts = accounts.filter((account) => account.role === 'copier')
-  // O'z hisobiga nusxalash: nusxalovchi o'z treyder hisobini kuzatsa (yoki hali hech kimni tanlamagan bo'lsa).
   const ownTraders = accounts.filter((account) => account.role === 'trader')
-  const followsOwn = (copier: Mt5Account, id: string) => !copier.followTraderIds?.length || copier.followTraderIds.includes(id)
-  const selfCopiers = copierAccounts.filter((c) => ownTraders.some((t) => followsOwn(c, t.id)))
-  const selfAccounts = selfCopiers.length ? [...ownTraders.filter((t) => selfCopiers.some((c) => followsOwn(c, t.id))), ...selfCopiers] : []
-  const bothLive = selfAccounts.some((a) => a.role === 'trader' && a.status === 'deployed') &&
-    selfCopiers.some((account) => account.status === 'deployed')
-  const sum = (pick: (a: Mt5Account) => number | null | undefined) =>
-    selfAccounts.reduce((total, a) => total + (normalizeBalance(pick(a), a.currency) || 0), 0)
-  const selfProfit = sum((a) => a.profit ?? 0)
 
   // Risk paneli hisobga bog‘liq emas: hisob o‘chirilsa ham joyida qoladi.
   const riskAccount = copierAccounts[0] ?? accounts[0]
 
   return (
     <div className="screen pf2">
-      {selfAccounts.length > 0 && (
-        <section className="pf-mini">
-          <span className="pf-mini-ico"><Icon name="copy" size={16} /></span>
-          <div>
-            <small>O‘z hisoblaringiz · {selfAccounts.length} ta</small>
-            <b>{usd(sum((a) => a.balance))}</b>
-            <span>Equity {usd(sum((a) => a.equity ?? a.balance))}</span>
-          </div>
-          <div className={`pf-chip ${selfProfit >= 0 ? 'up' : 'down'}`}>Ochiq P&amp;L<b>{signed(selfProfit)}</b></div>
-        </section>
-      )}
-
       <p className="pf-safe">
         <Icon name="shield" size={16} />
         <span>Pul ilovada saqlanmaydi, u brokerdagi hisobingizda turadi. Depozit va yechishni broker kabinetida qiling. CopyFX pul yechish huquqini hech qachon so‘ramaydi.</span>
@@ -193,43 +172,50 @@ export function Portfolio() {
           const pub = directory.find((t) => t.id === id)
           return pub ? pub.ownerName || pub.loginMasked : 'Treyder'
         })
-        // Lot hisobi uchun: kuzatilayotgan o'z treyder hisobi.
-        const ownSource = isTrader ? undefined : ownTraders.find((t) => followsOwn(account, t.id))
+        const source = chosenNames.join(', ')
         return (
           <section className={`panel acct ${isTrader ? 'is-trader' : 'is-copier'}`} key={account.id}>
-            <div className="acct-head">
-              <span className="ico"><Icon name={isTrader ? 'trophy' : 'copy'} size={17} /></span>
-              <div className="acct-id">
-                <strong>{nameOf(account)}</strong>
+            {isTrader ? (<>
+              <div className="acct-head">
+                <span className="ico"><Icon name="trophy" size={17} /></span>
+                <div className="acct-id">
+                  <strong>{nameOf(account)}</strong>
+                  <small>{account.server} · {account.loginMasked}</small>
+                </div>
+              </div>
+              <div className="acct-tags">
+                <span className="acct-role">Treyder</span>
+                <span className={`badge ${account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>{STATUS_LABEL[account.status]}</span>
+              </div>
+              <div className="acct-money">
+                <div>
+                  <small>Equity</small>
+                  <b>{usd(eq)}</b>
+                  <span>Balans {usd(bal)}</span>
+                </div>
+                <div className={`pf-chip ${open >= 0 ? 'up' : 'down'}`}>Ochiq P&amp;L<b>{signed(open)}</b></div>
+              </div>
+            </>) : (<>
+              <div className="cp-head">
+                <span className="cp-avatar">{source ? source.slice(0, 2).toUpperCase() : '?'}</span>
+                <div className="acct-id">
+                  <strong>{source || 'Treyder tanlanmagan'}</strong>
+                  <small>{!source ? 'Hech kimni nusxalamayapsiz' : account.paused ? `${source}dan nusxalash to‘xtatilgan` : `${source}dan nusxalayapsiz`}</small>
+                </div>
+                {source && (
+                  <input type="checkbox" className="sw sw-sm" checked={!account.paused} disabled={accountBusy} onChange={() => void togglePause(account)} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
+                )}
+              </div>
+              <div className="cp-me">
+                <div className="cp-me-top">
+                  <strong>{nameOf(account)}</strong>
+                  <span className="acct-role">Nusxalovchi</span>
+                  <span className={`badge ${account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>{STATUS_LABEL[account.status]}</span>
+                </div>
                 <small>{account.server} · {account.loginMasked}</small>
               </div>
-              {!isTrader && (
-                <input type="checkbox" className="sw" checked={!account.paused} disabled={accountBusy} onChange={() => void togglePause(account)} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
-              )}
-            </div>
-            <div className="acct-tags">
-              <span className="acct-role">{isTrader ? 'Treyder' : 'Nusxalovchi'}</span>
-              <span className={`badge ${account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>{STATUS_LABEL[account.status]}</span>
-              {!isTrader && <span className="acct-copy-state">{account.paused ? 'Nusxalash to‘xtatilgan' : 'Nusxalash yoqilgan'}</span>}
-            </div>
-            {!isTrader && (
-              <p className="acct-chosen">
-                {chosenIds.length
-                  ? <><Icon name="lock" size={12} /> Tanlangan treyder: <b>{chosenNames.join(', ')}</b></>
-                  : ownSource
-                    ? <>Treyder: <b>{nameOf(ownSource)}</b> (o‘z hisobingiz)</>
-                    : 'Treyder tanlanmagan. Treyderlar bo‘limida tanlang.'}
-              </p>
-            )}
-
-            <div className="acct-money">
-              <div>
-                <small>Equity</small>
-                <b>{usd(eq)}</b>
-                <span>Balans {usd(bal)}</span>
-              </div>
-              <div className={`pf-chip ${open >= 0 ? 'up' : 'down'}`}>Ochiq P&amp;L<b>{signed(open)}</b></div>
-            </div>
+              {!source && <p className="acct-chosen">Treyderlar bo‘limida treyderni tanlang.</p>}
+            </>)}
             {account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
 
             {positions.length > 0 && (
@@ -292,8 +278,6 @@ export function Portfolio() {
               <CopySettings
                 key={account.id}
                 account={account}
-                traderBalance={ownSource?.balance ?? null}
-                traderCurrency={ownSource?.currency ?? null}
                 traderAccounts={ownTraders}
                 onSaved={() => setReloadKey((value) => value + 1)}
               />
@@ -316,9 +300,6 @@ export function Portfolio() {
 
       {accounts.length > 0 && copierAccounts.length === 0 && !registeredTrader && (
         <p className="mt5-error">Nusxalovchi hisobi ulanmagan — nusxa qabul qiluvchi hisob kerak.</p>
-      )}
-      {selfCopiers.length > 0 && !bothLive && (
-        <p className="mt5-note">Ikkala hisob ham “Ishlayabdi” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.</p>
       )}
 
       {!loading && (

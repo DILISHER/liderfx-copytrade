@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Nusxalash paneli, tanlanmagan hisob (push qilinmagan, ruxsat kutmoqda)
+- Balans paneli olib tashlandi; nusxalovchi kartasi: treyder nomi, «X dan nusxalayapsiz», o‘z hisobi, kichik on/off, «Lot va riskni sozlash». Treyder kartasi o‘zgarmadi.
+- Treyder tanlanmagan hisob hech kimni nusxalamaydi (o‘z treyderini ham). O‘z treyderi Treyderlar ro‘yxatida ko‘rinadi va tanlash tugmasi bor.
+- DIQQAT: push’dan keyin tanlanmagan nusxalovchilar to‘xtaydi, ochiq nusxalar avtomatik yopilmaydi — bitim yo‘q paytda push qilib, treyderni tanlash kerak. Build, 63/63, smoke 30/30; haqiqiy serverda sinalmagan.
+
 ## 2026-12-23 — Portfel kartalari va treyder tanlash (push qilinmagan, ruxsat kutmoqda)
 - Jami balans o‘rniga kichik panel faqat o‘z hisobiga nusxalaganda; kartada nom, rol, on/off; o‘chirish — savatcha; lot paneli ostida izoh.
 - Treyder faqat Treyderlar bo‘limida tanlanadi va o‘zgarmaydi (server 409). Tanlamagan nusxalovchi endi faqat o‘z treyderidan nusxalaydi (avval hammasidan). PC agent yangilash shart emas.
@@ -89,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - server/channels.mjs (+test), index.mjs, Channels.tsx, Profil → Kanallarim. Treyder bitim ochsa, yoqilgan kanallarga (10 tagacha) juftlik/yo'nalish/kirish/SL/TP ketadi.
 - Bot kanalga admin qilinsa o'zi ulanadi; faqat o'zi admin bo'lgan kanal. Build, 62 test, namuna o'tdi; haqiqiy kanalda sinalmagan.
 - Keyingi qadam: egasi botni kanalga qayta admin qiladi va demo hisobda bitim ochib sinaydi.
-
-## 2026-12-23 — Biznes reja va AI agent muhokamasi (kod o'zgarmadi)
-- Claude Doc: "LiderFX: pul ishlash yo'llari va biznes reja".
-- AI agent taklifi: asos AI'siz (lot/risk hisobi, tayyor javoblar, spam filtr), qolgan savollarga Gemini tekin varianti. Egasi hali "boshla" demagan.
-- Keyingi qadam: rozilik bo'lsa, AI'siz qismini qilib namunada ko'rsatish.

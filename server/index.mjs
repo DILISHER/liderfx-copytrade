@@ -796,13 +796,10 @@ async function listAccountsForAgent(agentUserId = null) {
       : db.prepare('SELECT id, first_name, username FROM users').all()
     names = new Map(users.map((u) => [Number(u.id), u.first_name || u.username || null]))
   } catch {}
-  // Treyder tanlamagan nusxalovchi faqat egasining o'z treyder hisobidan nusxalaydi;
-  // boshqalarnikini Treyderlar bo'limida tanlash kerak. Bo'sh ro'yxat agentda "hammasi" degani, shu sabab 'none'.
+  // Treyder tanlamagan nusxalovchi hech kimni nusxalamaydi. Bo'sh ro'yxat agentda "hammasi" degani, shu sabab 'none'.
   const effectiveFollow = (row) => {
     const list = parseIdList(row.follow_trader_ids)
-    if (row.role !== 'copier' || list.length) return list
-    const own = rows.filter((x) => x.role === 'trader' && Number(x.user_id) === Number(row.user_id)).map((x) => x.id)
-    return own.length ? own : ['none']
+    return row.role !== 'copier' || list.length ? list : ['none']
   }
   const mapRow = (row, password, positionsOnly) => ({
     id: row.id,

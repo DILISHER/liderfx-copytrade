@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Biznes reja va AI agent muhokamasi (kod o'zgarmadi)
+- Claude Doc: "LiderFX: pul ishlash yo'llari va biznes reja".
+- AI agent taklifi: asos AI'siz (lot/risk hisobi, tayyor javoblar, spam filtr), qolgan savollarga Gemini tekin varianti. Egasi hali "boshla" demagan.
+- Keyingi qadam: rozilik bo'lsa, AI'siz qismini qilib namunada ko'rsatish.
+
 ## 2026-12-22 — Agent yangilandi va tekshirildi
 - PC'da bat qayta bosildi: 3 demo hisob ulangan, treyder statistikasi (45 bitim) serverga keldi.
 - Treyder hisobi egasi hali "Treyder" sifatida ro'yxatdan o'tmagan, shuning uchun Treyderlar ro'yxatida yo'q.

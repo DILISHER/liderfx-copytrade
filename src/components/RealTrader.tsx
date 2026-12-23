@@ -37,7 +37,7 @@ export function RealTraders({ mine = false, query = '', risk = 'all', onCount }:
       if (!getBackendSession()) await waitForBackendSession(8000)
       const items = getBackendSession() ? await listPublicTraders().catch(() => []) : []
       if (cancelled) return
-      const shown = items.filter((t) => (mine ? t.own : t.listed)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      const shown = items.filter((t) => (mine ? t.own : t.listed || t.own)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
       setList(shown)
       if (mine && shown.length === 1) open(shown[0].id)
       if (!mine) for (const t of shown) getTraderProfile(t.id).then((p) => { if (!cancelled) setStats((x) => ({ ...x, [t.id]: p })) }).catch(() => {})
@@ -84,7 +84,7 @@ function RealCard({ t, p, onOpen }: { t: PublicTrader; p?: TraderProfile; onOpen
         <div className="avatar" style={{ width: 42, height: 42 }}><span>{name.slice(0, 2).toUpperCase()}</span></div>
         <div className="tc-id">
           <div className="tc-name">{name}</div>
-          <div className="tc-handle">{[s ? STYLE[s.style] : null, p?.tradeMode === 'demo' ? 'DEMO' : p?.tradeMode === 'live' ? 'REAL' : null].filter(Boolean).join(' · ') || t.server}</div>
+          <div className="tc-handle">{[t.own ? `Sizning hisobingiz ${t.loginMasked}` : null, s ? STYLE[s.style] : null, p?.tradeMode === 'demo' ? 'DEMO' : p?.tradeMode === 'live' ? 'REAL' : null].filter(Boolean).join(' · ') || t.server}</div>
         </div>
         <div className="cfx-roi">
           <strong className={roi == null || roi >= 0 ? 'up' : 'down'}>{roi == null ? '—' : `${roi > 0 ? '+' : ''}${roi}%`}</strong>

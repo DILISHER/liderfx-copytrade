@@ -110,7 +110,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
     <div className="cs2">
       <details className="cs2-details">
         <summary>
-          <span>Nusxa hajmi va risk</span>
+          <span>Lot va riskni sozlash</span>
           <small>{MODE_LABEL[mode]}{mode !== 'proportional' ? ` · ${value}${mode === 'percent' ? '%' : ' lot'}` : ''}</small>
         </summary>
 

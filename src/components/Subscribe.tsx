@@ -12,11 +12,10 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
   const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
-    if (p.own) return
     listMt5Accounts()
       .then((data) => setChosen(data.accounts.some((a) => a.role === 'copier' && a.followTraderIds?.includes(p.id))))
       .catch(() => {})
-  }, [p.id, p.own])
+  }, [p.id])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true); setError(''); setMessage('')
@@ -37,15 +36,33 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
     setMessage('Nusxalash yoqildi. Lot sozlamalari: Portfel.')
   })
 
+  const copyControls = chosen ? (
+    <button type="button" className="btn-outline block" disabled><Icon name="check" size={15} /> Tanlangan treyder</button>
+  ) : confirming ? (
+    <>
+      <p className="st-text">Tanlangan treyderni keyin o‘zgartirib bo‘lmaydi. Davom etasizmi?</p>
+      <button type="button" className="btn-primary block" disabled={busy} onClick={() => { setConfirming(false); void follow() }}>Ha, nusxalash</button>
+      <button type="button" className="btn-outline block" onClick={() => setConfirming(false)}>Bekor qilish</button>
+    </>
+  ) : (
+    <button type="button" className="btn-primary block" disabled={busy} onClick={() => setConfirming(true)}>Nusxalashni boshlash</button>
+  )
+
   if (p.own) {
     return (
+      <>
       <div className="panel">
         <h3 className="st-title">Obuna narxi</h3>
         <label className="cfx-field"><span>30 kun uchun, $. 0 — bepul</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="30" /></label>
         <button type="button" className="btn-primary block" disabled={busy || price === ''} onClick={() => void run(async () => { await setTraderPrice(p.id, Number(price)); setMessage('Saqlandi'); onChanged() })}>Narxni saqlash</button>
         {message && <p className="mt5-ok">{message}</p>}
+      </div>
+      <div className="panel">
+        <p className="st-text">Bu sizning treyder hisobingiz. Undan o‘z nusxalovchi hisobingizga nusxalashingiz mumkin.</p>
+        {copyControls}
         {error && <p className="mt5-error">{error}</p>}
       </div>
+      </>
     )
   }
 
@@ -60,17 +77,7 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
       ) : (
         <>
           {p.paidUntil && p.price ? <p className="st-text">Obuna {new Date(p.paidUntil).toLocaleDateString('ru-RU')} gacha faol.</p> : null}
-          {chosen ? (
-            <button type="button" className="btn-outline block" disabled><Icon name="check" size={15} /> Tanlangan treyder</button>
-          ) : confirming ? (
-            <>
-              <p className="st-text">Tanlangan treyderni keyin o‘zgartirib bo‘lmaydi. Davom etasizmi?</p>
-              <button type="button" className="btn-primary block" disabled={busy} onClick={() => { setConfirming(false); void follow() }}>Ha, nusxalash</button>
-              <button type="button" className="btn-outline block" onClick={() => setConfirming(false)}>Bekor qilish</button>
-            </>
-          ) : (
-            <button type="button" className="btn-primary block" disabled={busy} onClick={() => setConfirming(true)}>Nusxalashni boshlash</button>
-          )}
+          {copyControls}
         </>
       )}
       {message && <p className="mt5-ok">{message}</p>}

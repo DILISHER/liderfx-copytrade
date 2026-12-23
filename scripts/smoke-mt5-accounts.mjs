@@ -135,13 +135,13 @@ try {
   const forgotten = await api('/api/mt5/accounts', { method: 'POST', session, body: input })
   ok('saved: unutilgach parolsiz ulanmaydi', forgotten.status === 400, forgotten.data)
 
-  // Treyder tanlash: tanlanmaguncha faqat o'z treyderi; tanlangach o'zgarmaydi.
+  // Treyder tanlash: tanlanmaguncha hech kim; tanlangach o'zgarmaydi.
   const add = (login, role) => api('/api/mt5/accounts', { method: 'POST', session, body: { login, server: 'Broker-Demo', password: PASSWORD, role, accountType: 'demo' } })
   const copier = (await add('60000001', 'copier')).data.account
   const agentFollow = async () => (await api('/api/agent/accounts', { agent: AGENT_TOKEN })).data.accounts.find((x) => x.id === copier.id).followTraderIds
   ok('follow: treyder yo‘q — hech kim', (await agentFollow()).join() === 'none')
   const own = (await add('60000002', 'trader')).data.account
-  ok('follow: tanlanmagan — faqat o‘z treyderi', (await agentFollow()).join() === own.id)
+  ok('follow: o‘z treyderi bor, tanlanmagan — hech kim', (await agentFollow()).join() === 'none')
   const other = (await add('60000003', 'trader')).data.account
   const pick = (ids) => api(`/api/mt5/accounts/${copier.id}`, { method: 'PATCH', session, body: { followTraderIds: ids } })
   ok('follow: birinchi tanlov', (await pick([own.id])).status === 200)
