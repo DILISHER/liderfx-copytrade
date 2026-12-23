@@ -5,10 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-23 — Kanallarga signal uzatish (push QILINMAGAN)
+## 2026-12-23 — Kanallarga signal uzatish (push, main, deploy: 986c43e live)
 - server/channels.mjs (+test), index.mjs, Channels.tsx, Profil → Kanallarim. Treyder bitim ochsa, yoqilgan kanallarga (10 tagacha) juftlik/yo'nalish/kirish/SL/TP ketadi.
 - Bot kanalga admin qilinsa o'zi ulanadi; faqat o'zi admin bo'lgan kanal. Build, 62 test, namuna o'tdi; haqiqiy kanalda sinalmagan.
-- Keyingi qadam: egasi ruxsati → push/main/deploy; keyin kanalda sinov.
+- Keyingi qadam: egasi botni kanalga qayta admin qiladi va demo hisobda bitim ochib sinaydi.
 
 ## 2026-12-23 — Biznes reja va AI agent muhokamasi (kod o'zgarmadi)
 - Claude Doc: "LiderFX: pul ishlash yo'llari va biznes reja".
