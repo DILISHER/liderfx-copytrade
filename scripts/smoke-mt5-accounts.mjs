@@ -149,11 +149,11 @@ try {
   ok('follow: bo‘shatib bo‘lmaydi', (await pick([])).status === 409)
   ok('follow: tanlov saqlandi', (await agentFollow()).join() === own.id)
 
-  // Avto lot: agentga balansga qarab hisoblangan fix lot boradi.
+  // O‘suvchi lot: agentga balansga qarab hisoblangan fix lot boradi.
   await api(`/api/mt5/accounts/${copier.id}`, { method: 'PATCH', session, body: { lotMode: 'step', lotValue: 500, maxLot: 5 } })
   await api(`/api/agent/accounts/${copier.id}/positions`, { method: 'POST', agent: AGENT_TOKEN, body: { positions: [], balance: 1750, equity: 1750 } })
   const lotted = (await api('/api/agent/accounts', { agent: AGENT_TOKEN })).data.accounts.find((x) => x.id === copier.id)
-  ok('avto lot: agentga 0.03 fix', lotted.lotMode === 'fixed' && lotted.lotValue === 0.03, lotted)
+  ok('o‘suvchi lot: agentga 0.03 fix', lotted.lotMode === 'fixed' && lotted.lotValue === 0.03, lotted)
 
   // Parol bazada ochiq matnda bo‘lmasligi kerak (sqlite + wal + shm).
   for (const suffix of ['', '-wal', '-shm']) {

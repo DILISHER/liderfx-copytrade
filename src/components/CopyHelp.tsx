@@ -7,11 +7,11 @@ export function CopyHelp() {
       <details className="cs2-details rg">
         <summary>
           <span>Nusxa hajmi qanday ishlaydi?</span>
-          <small>Fix lot va Avto lot</small>
+          <small>Fix lot va O‘suvchi lot</small>
         </summary>
         <div className="cs2-body">
           <p className="cfx-hint"><b>Fix lot</b>: treyder qancha lot ochsa ham, sizda har bir bitim siz belgilagan lot bilan ochiladi.</p>
-          <p className="cfx-hint"><b>Avto lot</b>: lot balansingizga qarab o‘zi o‘zgaradi. Har $500 ga 0.01 qo‘yilsa: $1 000 da 0.02, $2 000 da 0.04. Balans tushsa lot ham kamayadi.</p>
+          <p className="cfx-hint"><b>O‘suvchi lot</b>: lot balansingizga qarab o‘zi o‘zgaradi. Har $500 ga 0.01 qo‘yilsa: $1 000 da 0.02, $2 000 da 0.04. Balans tushsa lot ham kamayadi.</p>
           <ul className="rg-list">
             <li><b>Eng kichik lot 0.01</b> (ba’zi juftlikda broker kattaroq talab qiladi).</li>
             <li><b>Treyder</b> Treyderlar bo‘limida tanlanadi. Tanlanmasa, hech kim nusxalanmaydi.</li>

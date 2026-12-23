@@ -186,7 +186,7 @@ export function Portfolio() {
           ? accountProblem(account)
           : !source ? 'Treyder tanlanmagan. Treyderlar bo‘limida tanlang.'
           : account.paused ? 'Nusxalash o‘chirilgan. Tepadagi tugma bilan yoqing.'
-          : accountProblem(account) ?? (ownSource && accountProblem(ownSource) ? `Treyder hisobi (${nameOf(ownSource)}) hozir faol emas.` : null)
+          : accountProblem(account) ?? (ownSource && accountProblem(ownSource) ? `Treyder hisobi (${nameOf(ownSource)}) hozir ishlamayapti.` : null)
         const chips = (
           <div className="cp-chips">
             <button type="button" className={isTrader ? 'cp-chip role' : 'cp-chip role copy'} aria-expanded={info?.id === account.id && info.kind === 'role'} onClick={() => toggleInfo(account.id, 'role')}>
@@ -194,7 +194,7 @@ export function Portfolio() {
             </button>
             {problem ? (
               <button type="button" className="cp-chip off" aria-expanded={info?.id === account.id && info.kind === 'status'} onClick={() => toggleInfo(account.id, 'status')}>
-                Faol emas<i aria-hidden="true">i</i>
+                Ishlamayabdi<i aria-hidden="true">i</i>
               </button>
             ) : <span className="badge ok">Ishlayabdi</span>}
           </div>
@@ -207,7 +207,7 @@ export function Portfolio() {
                 : source
                   ? `«${nameOf(account)}» hisobiga ${source} bitimlari nusxalanadi.`
                   : `«${nameOf(account)}» hisobiga hali hech kimning bitimi nusxalanmaydi.`
-              : `Faol emas: ${problem}`}
+              : `Ishlamayabdi: ${problem}`}
             {info.kind === 'status' && (
               <span>{isTrader
                 ? 'Qachon ishlaydi: hisob ulangan bo‘lsa.'

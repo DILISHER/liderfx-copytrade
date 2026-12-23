@@ -584,7 +584,7 @@ function parsePositionsJson(raw) {
   try { const value = JSON.parse(raw); return Array.isArray(value) ? value : [] } catch { return [] }
 }
 
-// Nusxa hajmi: fix lot yoki avto lot (step); eski proporsional/foiz sozlamalari 0.01 lot deb olinadi.
+// Nusxa hajmi: fix lot yoki o‘suvchi lot (step); eski proporsional/foiz sozlamalari 0.01 lot deb olinadi.
 function fixedLot(row) {
   const value = Number(row.lot_value)
   if (row.lot_mode === 'step' && value > 0) return { lotMode: 'step', lotValue: value }
