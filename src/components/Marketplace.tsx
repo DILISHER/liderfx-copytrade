@@ -90,14 +90,14 @@ export function Marketplace({
             </select>
           </div>
 
-          <div className="result-count">{list.length + (risk === 'all' ? realCount : 0)} {tr('tradersFound')}</div>
+          <div className="result-count">{list.length + realCount} {tr('tradersFound')}</div>
 
           <div className="card-list">
-            {risk === 'all' && <RealTraders query={query} onCount={setRealCount} />}
+            <RealTraders query={query} risk={risk} onCount={setRealCount} />
             {list.map((t) => (
               <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
             ))}
-            {list.length + (risk === 'all' ? realCount : 0) === 0 && <div className="empty">{tr('notFound')}</div>}
+            {list.length + realCount === 0 && <div className="empty">{tr('notFound')}</div>}
           </div>
         </>
       )}

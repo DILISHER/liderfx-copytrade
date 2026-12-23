@@ -20,7 +20,7 @@ function Avatar({ t, size = 42 }: { t: Trader; size?: number }) {
 }
 
 // Risk darajasi: 3 ta ustun (past 1, o'rtacha 2, yuqori 3). Yangi raqam o'ylab topilmaydi, faqat mavjud daraja.
-function RiskMeter({ level }: { level: Trader['risk'] }) {
+export function RiskMeter({ level }: { level: Trader['risk'] }) {
   const n = level === 'low' ? 1 : level === 'medium' ? 2 : 3
   return (
     <span className={`rk3 ${level}`} aria-hidden="true">

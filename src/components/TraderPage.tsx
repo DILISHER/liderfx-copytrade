@@ -21,7 +21,6 @@ export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack:
   const s = p.stats
   const [view, setView] = useState<'overview' | 'dna' | 'trades'>('overview')
   const [period, setPeriod] = useState<number>(30)
-  const [amount, setAmount] = useState('100')
 
   // Tanlangan davrdagi egri: davr boshidagi qiymatga nisbatan foiz.
   const curve = s?.curve ?? []
@@ -30,7 +29,6 @@ export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack:
   const values = [0, ...curve.filter(([t]) => t >= since).map(([, v]) => ((1 + v / 100) / (1 + before / 100) - 1) * 100)]
   const change = values[values.length - 1]
   if (values.length === 1) values.push(0)
-  const final = (Number(amount) || 0) * (1 + change / 100)
 
   // DNA namunaviy profildagi formulaning o'zi bilan, faqat haqiqiy tarixdan.
   const dnaInput = s && ({
@@ -70,7 +68,7 @@ export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack:
       {!s ? <div className="panel"><p className="st-text">Broker tarixi hali tahlil qilinmagan.</p></div> : (
         <>
           <div className="stats-strip">
-            <div><small>Umumiy daromad<InfoTip term="roi" /></small><strong className={s.returnPct >= 0 ? 'up' : 'down'}>{signed(s.returnPct)}</strong></div>
+            <div><small>Umumiy ROI<InfoTip term="roi" /></small><strong className={s.returnPct >= 0 ? 'up' : 'down'}>{signed(s.returnPct)}</strong></div>
             <div><small>G‘alaba<InfoTip term="win" /></small><strong>{s.winRate}%</strong></div>
             <div><small>Maks. pasayish<InfoTip term="drawdown" /></small><strong className="down">-{s.maxDrawdown}%</strong></div>
           </div>
@@ -145,16 +143,6 @@ export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack:
                   {counts.map(([sym, n], i) => <div className="tp-leg" key={sym}><i style={{ background: COLORS[i] }} /><span>{sym}</span><b>{Math.round((n / countSum) * 100)}%</b></div>)}
                 </div>
               )}
-
-              <div className="whatif-card">
-                <div className="whatif-head"><Icon name="chart" size={16} /> What-if simulyatsiyasi<InfoTip term="whatif" /></div>
-                <div className="whatif-controls"><span>Tanlangan davrda</span><div className="whatif-amount"><span>$</span><input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} /></div></div>
-                <div className="whatif-result">
-                  <div><small>Yakuniy qiymat</small><strong>${final.toFixed(2)}</strong></div>
-                  <div><small>Foyda</small><strong className={change >= 0 ? 'up' : 'down'}>{signed(Math.round(change * 100) / 100)}</strong></div>
-                </div>
-                <p className="whatif-note">Treyderning o‘tgan natijalari asosida — kelajak uchun kafolat emas.</p>
-              </div>
 
               {p.fee != null && <div className="copy-info"><div><small>Performance fee<InfoTip term="fee" /></small><strong>{p.fee}%</strong></div></div>}
             </>

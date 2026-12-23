@@ -2,13 +2,25 @@ import { useEffect, useState } from 'react'
 import { getBackendSession, getTraderProfile, listPublicTraders, waitForBackendSession, type PublicTrader, type TraderProfile } from '../backend'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
+import { RiskMeter } from './TraderCard'
+import { useT } from '../i18n'
+import type { RiskLevel } from '../types'
 import { TraderPage } from './TraderPage'
 
 const STYLE = { scalper: 'Skalper', day: 'Day treyder', swing: 'Swing treyder' }
 const pc = (v: number | null) => (v == null ? '—' : `${v}%`)
 
+// Namunaviy kartalar bilan bir xil ko'rsatkichlar: oxirgi 30 kun ROI va risk darajasi (pasayishdan).
+function roi30(curve: [number, number][] | undefined) {
+  if (!curve?.length) return null
+  const since = Date.now() / 1000 - 30 * 86400
+  const before = [...curve].reverse().find(([t]) => t < since)?.[1] ?? 0
+  return Math.round(((1 + curve[curve.length - 1][1] / 100) / (1 + before / 100) - 1) * 1000) / 10
+}
+const riskOf = (drawdown: number): RiskLevel => (drawdown < 8 ? 'low' : drawdown < 20 ? 'medium' : 'high')
+
 // mine: profildagi "Mening treyder sahifam"; aks holda Treyderlar bo'limida ro'yxatdan o'tgan treyderlar.
-export function RealTraders({ mine = false, query = '', onCount }: { mine?: boolean; query?: string; onCount?: (n: number) => void }) {
+export function RealTraders({ mine = false, query = '', risk = 'all', onCount }: { mine?: boolean; query?: string; risk?: RiskLevel | 'all'; onCount?: (n: number) => void }) {
   const [stats, setStats] = useState<Record<string, TraderProfile>>({})
   const [list, setList] = useState<PublicTrader[] | null>(null)
   const [profile, setProfile] = useState<TraderProfile | null>(null)
@@ -35,6 +47,7 @@ export function RealTraders({ mine = false, query = '', onCount }: { mine?: bool
 
   const q = query.trim().toLowerCase()
   const found = (list ?? []).filter((t) => !q || (t.ownerName || t.loginMasked).toLowerCase().includes(q))
+    .filter((t) => risk === 'all' || (stats[t.id]?.stats && riskOf(stats[t.id].stats!.maxDrawdown) === risk))
   useEffect(() => { onCount?.(found.length) }, [found.length, onCount])
 
   if (profile) return <TraderPage p={profile} onBack={() => setProfile(null)} onChanged={() => open(profile.id)} />
@@ -60,7 +73,10 @@ export function RealTraders({ mine = false, query = '', onCount }: { mine?: bool
 
 // Treyderlar ro'yxatidagi karta: namunaviy treyderlar kartasi bilan bir xil ko'rinish.
 function RealCard({ t, p, onOpen }: { t: PublicTrader; p?: TraderProfile; onOpen: () => void }) {
+  const tr = useT()
   const s = p?.stats
+  const roi = roi30(s?.curve)
+  const level = s ? riskOf(s.maxDrawdown) : null
   const name = t.ownerName || t.loginMasked
   return (
     <div className="trader-card cfx-card">
@@ -71,14 +87,17 @@ function RealCard({ t, p, onOpen }: { t: PublicTrader; p?: TraderProfile; onOpen
           <div className="tc-handle">{[s ? STYLE[s.style] : null, p?.tradeMode === 'demo' ? 'DEMO' : p?.tradeMode === 'live' ? 'REAL' : null].filter(Boolean).join(' · ') || t.server}</div>
         </div>
         <div className="cfx-roi">
-          <strong className={!s || s.returnPct >= 0 ? 'up' : 'down'}>{s ? `${s.returnPct > 0 ? '+' : ''}${s.returnPct}%` : '—'}</strong>
-          <small>Daromad</small>
+          <strong className={roi == null || roi >= 0 ? 'up' : 'down'}>{roi == null ? '—' : `${roi > 0 ? '+' : ''}${roi}%`}</strong>
+          <small>ROI 30k</small>
         </div>
       </button>
       <div className="cfx-metrics">
         <div><small>Drawdown<InfoTip term="drawdown" /></small><b>{pc(s?.maxDrawdown ?? null)}</b></div>
         <div><small>G‘alaba<InfoTip term="win" /></small><b>{pc(s?.winRate ?? null)}</b></div>
-        <div><small>Reyting</small><b>{t.score || '—'}</b></div>
+        <div>
+          <small>Risk<InfoTip term="risk" /></small>
+          {level ? <span className="risk-line"><RiskMeter level={level} /><b>{tr(level)}</b></span> : <b>—</b>}
+        </div>
       </div>
       <button type="button" className="btn-primary block" onClick={onOpen}>Profilni ochish</button>
     </div>
