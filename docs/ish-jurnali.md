@@ -5,10 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-23 — Kanal, ro'yxatdan o'tish, portfel, treyder kartasi (push QILINMAGAN)
+## 2026-12-23 — Kanal, ro'yxatdan o'tish, portfel, treyder kartasi (deploy 1c766a5 live)
 - Yopiq kanal: t.me/c/... post havolasi bilan qo'shiladi. Ro'yxatdan o'tish: "To'g'ri" yozuvi olindi, saqlagach Profilga qaytadi.
 - Treyderda Portfel kapitaliga hamma hisob kiradi, rol tugmasi yashirin. Treyderlar: haqiqiy treyder ham karta ko'rinishida.
-- Build, 63 test, namuna o'tdi. Keyingi qadam: egasi ruxsati → push/main/deploy.
+- Build, 63 test, namuna o'tdi. Keyingi qadam: egasi ilovada tekshiradi, kanalga signal sinovi.
 
 ## 2026-12-23 — Kanallarga signal uzatish (push, main, deploy: 986c43e live)
 - server/channels.mjs (+test), index.mjs, Channels.tsx, Profil → Kanallarim. Treyder bitim ochsa, yoqilgan kanallarga (10 tagacha) juftlik/yo'nalish/kirish/SL/TP ketadi.
