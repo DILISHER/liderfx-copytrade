@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Nusxalar D diskda (lokal), C diskni tozalash kutilmoqda
+- `vps/agent.mjs`: `D:\LiderFX\terminals` mavjud bo‘lsa agent shuni ishlatadi (oldingi ko‘chirish skripti chala ishlagan). Zip yangi; Windows da sinalmagan.
+- PC ko‘rildi (faqat o‘qish): C bo‘sh 4,3 GB, D bo‘sh 130 GB. O‘chirish/ko‘chirish ro‘yxati ruxsat kutyapti; hech narsa o‘chirilmadi.
+
 ## 2026-12-23 — XM parol oynasi: haqiqiy sabab (PC logidan), faqat lokal
 - Logda: parolsiz qolgan eski MT5 oynasi nusxa papkasini band qilgan, har yangi ochilish 1 s da yopilgan (kod 0). Ehtimol Python nusxani /config siz o‘zi ochib yuborgan.
 - `vps/agent.mjs`: ochishdan oldin shu nusxadagi eski MT5 yopiladi; Python tekshiruvi 12 s kechroq; IPC timeout bo‘lsa qayta ochiladi; uninstall.exe/temp ham olib tashlandi. Zip yangi, testlar 63/63, soxta MT5 da sinaldi; Windows/XM da sinalmagan.

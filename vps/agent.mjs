@@ -66,8 +66,11 @@ const COPY_LOT = {
   fixedLot: Number(process.env.MT5_COPY_FIXED_LOT || 0),
   multiplier: Number(process.env.MT5_COPY_MULT || 0),
 }
+// D:\LiderFX\terminals mavjud bo'lsa (nusxalar D diskka ko'chirilgan), o'sha ishlatiladi.
+const D_TERMINALS = 'D:\\LiderFX\\terminals'
 const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
-  path.join(process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir(), 'LiderFX', 'terminals')
+  (process.platform === 'win32' && fs.existsSync(D_TERMINALS) ? D_TERMINALS
+    : path.join(process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir(), 'LiderFX', 'terminals'))
 
 const running = new Map() // accountId -> { child, login, startedAt }
 const lastAttempt = new Map() // accountId -> timestamp (qayta urinish cooldown)
