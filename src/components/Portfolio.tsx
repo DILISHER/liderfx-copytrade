@@ -189,14 +189,14 @@ export function Portfolio() {
           : accountProblem(account) ?? (ownSource && accountProblem(ownSource) ? `Treyder hisobi (${nameOf(ownSource)}) hozir faol emas.` : null)
         const chips = (
           <div className="cp-chips">
-            <button type="button" className="cp-chip role" aria-expanded={info?.id === account.id && info.kind === 'role'} onClick={() => toggleInfo(account.id, 'role')}>
+            <button type="button" className={isTrader ? 'cp-chip role' : 'cp-chip role copy'} aria-expanded={info?.id === account.id && info.kind === 'role'} onClick={() => toggleInfo(account.id, 'role')}>
               {isTrader ? 'Treyder' : 'Nusxalanayotgan hisob'}<i aria-hidden="true">i</i>
             </button>
             {problem ? (
               <button type="button" className="cp-chip off" aria-expanded={info?.id === account.id && info.kind === 'status'} onClick={() => toggleInfo(account.id, 'status')}>
                 Faol emas<i aria-hidden="true">i</i>
               </button>
-            ) : <span className="cp-chip on">Faol</span>}
+            ) : <span className="badge ok">Ishlayabdi</span>}
           </div>
         )
         const explain = info?.id === account.id && (info.kind === 'role' || problem) && (

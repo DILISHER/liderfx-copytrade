@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
-import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights } from './mt5-accounts.mjs'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
@@ -17,7 +17,7 @@ import { SUB_SCHEMAS, createSubscriptions } from './subscriptions.mjs'
 import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
 import { PROP_SCHEMA, PHASES, validateProof, parseReviewCallback } from './propProof.mjs'
 import { DEVICE_SCHEMA, createDeviceStore, createPinCodes, deviceLabel } from './security.mjs'
-import { traderTicketFromComment } from '../vps/copy.mjs'
+import { traderTicketFromComment, normalizeBalance } from '../vps/copy.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const BOT_TOKEN = process.env.BOT_TOKEN
@@ -584,9 +584,10 @@ function parsePositionsJson(raw) {
   try { const value = JSON.parse(raw); return Array.isArray(value) ? value : [] } catch { return [] }
 }
 
-// Nusxa hajmi hozircha faqat fix lot; eski proporsional/foiz sozlamalari 0.01 lot deb olinadi.
+// Nusxa hajmi: fix lot yoki avto lot (step); eski proporsional/foiz sozlamalari 0.01 lot deb olinadi.
 function fixedLot(row) {
   const value = Number(row.lot_value)
+  if (row.lot_mode === 'step' && value > 0) return { lotMode: 'step', lotValue: value }
   return { lotMode: 'fixed', lotValue: row.lot_mode === 'fixed' && value > 0 ? value : 0.01 }
 }
 
@@ -806,6 +807,13 @@ async function listAccountsForAgent(agentUserId = null) {
     const list = parseIdList(row.follow_trader_ids)
     return row.role !== 'copier' || list.length ? list : ['none']
   }
+  const balances = await getPositionsMap(rows.map((row) => row.id))
+  const agentLot = (row) => {
+    const lot = fixedLot(row)
+    if (lot.lotMode !== 'step') return lot
+    const balance = normalizeBalance(balances.get(row.id)?.balance ?? row.balance ?? 0, row.currency)
+    return { lotMode: 'fixed', lotValue: stepLot(balance, lot.lotValue) }
+  }
   const mapRow = (row, password, positionsOnly) => ({
     id: row.id,
     userId: row.user_id,
@@ -816,7 +824,7 @@ async function listAccountsForAgent(agentUserId = null) {
     accountType: row.account_type,
     status: row.status,
     statusMessage: row.status_message ?? null,
-    ...fixedLot(row),
+    ...agentLot(row),
     maxLot: Number(row.max_lot ?? 5),
     balance: row.balance == null ? null : Number(row.balance),
     currency: row.currency ?? null,

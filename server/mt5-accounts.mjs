@@ -54,15 +54,26 @@ export function validateAccountInput(body = {}) {
   return { ok: true, value: { login, server, password, role, accountType } }
 }
 
+// Avto lot: har `step` dollar balansga 0.01 lot (butun qismi), eng kami 0.01.
+export function stepLot(balanceUsd, step) {
+  if (!(balanceUsd > 0) || !(step > 0)) return 0.01
+  return Math.max(0.01, Math.floor(balanceUsd / step + 1e-9) / 100)
+}
+
 export function validateCopySettings(body = {}) {
   const lotMode = String(body.lotMode ?? 'proportional').trim().toLowerCase()
   const lotValue = Number(body.lotValue ?? 0)
   const maxLot = Number(body.maxLot ?? 5)
 
-  if (!['proportional', 'fixed', 'percent'].includes(lotMode)) {
-    return { ok: false, error: 'lotMode: proportional, fixed yoki percent' }
+  if (!['proportional', 'fixed', 'percent', 'step'].includes(lotMode)) {
+    return { ok: false, error: 'lotMode: proportional, fixed, percent yoki step' }
   }
-  if (!Number.isFinite(lotValue) || lotValue < 0 || lotValue > 500) {
+  if (lotMode === 'step') {
+    // "Avto lot": lotValue — necha dollar balansga 0.01 lot.
+    if (!Number.isFinite(lotValue) || lotValue < 50 || lotValue > 1000000) {
+      return { ok: false, error: 'Qadam 50 dan 1 000 000 gacha bo‘lishi kerak' }
+    }
+  } else if (!Number.isFinite(lotValue) || lotValue < 0 || lotValue > 500) {
     return { ok: false, error: 'lotValue 0-500 oralig‘ida bo‘lishi kerak' }
   }
   if (!Number.isFinite(maxLot) || maxLot < 0.01 || maxLot > 1000) {

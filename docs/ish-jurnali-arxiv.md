@@ -1,5 +1,12 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push + deploy 7ed49ea)
+- DNA savollari va "sizga moslik" foizi butunlay olib tashlandi (radar qoldi).
+- What-if olib tashlandi; haqiqiy treyder kartasi ham "ROI 30k" va "Risk" ko'rsatadi (risk: pasayish <8% past, <20% o'rtacha).
+- Menyu hisob holatida treyder hisobi ko'rinadi; Portfelda katta raqam balans; obuna bloki eng pastda; ijtimoiy tarmoqlar yopildi.
+- Haqiqiy treyder sahifasi: egri, oylik, g'alaba halqasi, risk, juftliklar, DNA, bitimlar. traderStats yangi maydonlari agent tarix yuborgach (soatlik) chiqadi.
+- Build, 63 test, namuna o'tdi. Keyingi qadam: egasi ruxsati → push/main/deploy.
+
 ## 2026-12-23 — Kanal, ro'yxatdan o'tish, portfel, treyder kartasi (deploy 1c766a5 live)
 - Yopiq kanal: t.me/c/... post havolasi bilan qo'shiladi. Ro'yxatdan o'tish: "To'g'ri" yozuvi olindi, saqlagach Profilga qaytadi.
 - Treyderda Portfel kapitaliga hamma hisob kiradi, rol tugmasi yashirin. Treyderlar: haqiqiy treyder ham karta ko'rinishida.

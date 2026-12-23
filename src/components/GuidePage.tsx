@@ -15,7 +15,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
   { title: '3. Nusxalovchi uchun', items: [
     'Treyderlar bo‘limida treyder profilini ochib, «Nusxalashni boshlash» ni bosing. Pullik treyderga avval obuna bo‘ling.',
     'Tanlangan treyder keyin o‘zgartirilmaydi. Tanlamaguningizcha hech kim nusxalanmaydi. O‘z treyder hisobingiz ham Treyderlar bo‘limidan tanlanadi.',
-    'Hajm: fix lot, har bir bitim siz belgilagan lot bilan ochiladi.',
+    'Hajm: fix lot (doim bir xil) yoki avto lot (balans o‘ssa lot ham o‘sadi).',
     'Pauza: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.',
     'Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi.',
   ] },

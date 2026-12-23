@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList } from './mt5-accounts.mjs'
+import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, stepLot } from './mt5-accounts.mjs'
 
 const KEY = deriveAccountKey('test-session-secret-0123456789')
 
@@ -70,4 +70,10 @@ test('live hisob tasdiq (confirmLive) talab qiladi', () => {
   assert.equal(validateAccountInput({ ...base, confirmLive: true }).ok, true)
   assert.equal(validateAccountInput({ ...base, accountType: 'prop' }).ok, false)
   assert.equal(validateAccountInput({ ...base, accountType: 'demo', confirmLive: false }).ok, true)
+})
+
+test('avto lot: har qadamga 0.01, eng kami 0.01', () => {
+  assert.deepEqual([0, 499, 500, 1750, 5000].map((b) => stepLot(b, 500)), [0.01, 0.01, 0.01, 0.03, 0.1])
+  assert.equal(validateCopySettings({ lotMode: 'step', lotValue: 1000 }).ok, true)
+  assert.equal(validateCopySettings({ lotMode: 'step', lotValue: 10 }).ok, false)
 })
