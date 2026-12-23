@@ -605,7 +605,7 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .sec-row small { display: block; color: var(--muted); font-size: 12px; }
 .sec-dot { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--surface-2); color: var(--muted); }
 .sec-dot.ok { color: #2ebd85; }
-.lock { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); color: var(--text); }
+.lock { min-height: calc(100vh / .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); color: var(--text); }
 .lock > .cfx-field, .lock > .block { width: 100%; max-width: 280px; }
 .pin-input { text-align: center; font-size: 22px; letter-spacing: 8px; }
 

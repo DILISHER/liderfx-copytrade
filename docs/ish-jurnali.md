@@ -5,12 +5,16 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-23 — Followerda ikki marta ochilish (push QILINMAGAN)
+## 2026-12-23 — Interfeys bir o‘lcham kichik (push QILINMAGAN)
+- `html { zoom: .92 }` (`src/index.css`, `.lock` `copyfx.css`). Namunada tekshirildi.
+- Keyingi: ruxsat bo‘lsa push+deploy. Agentni PC da `LiderFX-ornatish.bat` bilan yangilash kerak.
+
+## 2026-12-23 — Followerda ikki marta ochilish (push + deploy 7ed49ea)
 - Sabab: terminal yangi pozitsiyani 2 s dan kech yuborsa agent ochishni qayta yuborardi. Foydalanuvchi talabi: kutishsiz; worker order oldidan nusxa bor-yo‘qligini tekshiradi (`mt5_worker.py`), zip yangilandi.
 - Testlar o‘tdi; haqiqiy MT5 da sinalmagan, PC logi o‘qilmadi.
 - Keyingi: deploy, PC da `LiderFX-ornatish.bat` bilan agentni yangilash.
 
-## 2026-12-23 — Kanalga botdagidek xabar (push QILINMAGAN)
+## 2026-12-23 — Kanalga botdagidek xabar (push + deploy 7ed49ea)
 - Treyder kanaliga grafik+lot+pul bilan ochilish, SL/TP tahriri, yopilish javobi ketadi (tugmalarsiz). Yangi jadval `channel_posts`.
 - Fayllar: `server/channels.mjs`, `server/index.mjs`, `Channels.tsx`. Testlar o‘tdi, soxta Telegram bilan sinaldi.
 - Keyingi: ruxsat bo‘lsa push (branch+main) va sayt deploy.
@@ -21,7 +25,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Keyin simvol, ochilish vaqti va lot panellari bosib ochiladigan qilindi.
 - Keyingi: foydalanuvchi ko‘rib ruxsat bersa push + deploy.
 
-## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push QILINMAGAN)
+## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push + deploy 7ed49ea)
 - DNA savollari va "sizga moslik" foizi butunlay olib tashlandi (radar qoldi).
 - What-if olib tashlandi; haqiqiy treyder kartasi ham "ROI 30k" va "Risk" ko'rsatadi (risk: pasayish <8% past, <20% o'rtacha).
 - Menyu hisob holatida treyder hisobi ko'rinadi; Portfelda katta raqam balans; obuna bloki eng pastda; ijtimoiy tarmoqlar yopildi.
@@ -54,7 +58,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ## 2026-12-22 — Deploy (eb32239); ko'zcha, 21 kun
 - eb32239 push + main + Render deploy (frontend va backend live).
-- Keyin (push QILINMAGAN): balansni yashirish (Asosiy kapital + menyu Hisob holati), "24 kun"→"21 kun", "Kuzatilayotgan treyderlar" faqat ro'yxatdan o'tgan copy-traderga. Build va brauzerda tekshirildi.
+- Keyin (push + deploy 7ed49ea): balansni yashirish (Asosiy kapital + menyu Hisob holati), "24 kun"→"21 kun", "Kuzatilayotgan treyderlar" faqat ro'yxatdan o'tgan copy-traderga. Build va brauzerda tekshirildi.
 
 ## 2026-12-22 — Prop tasdiqlash ro'yxatdan o'tishda, "Broker hisobi"
 - Prop tasdiqlash endi Ro'yxatdan o'tish → "Treyder" ichida (alohida oyna va Profil qatori yo'q).

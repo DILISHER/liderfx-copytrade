@@ -47,7 +47,9 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: none; background: none; }
 input, select { outline: none; }
 
-.app { min-height: 100dvh; display: flex; flex-direction: column; }
+/* Butun interfeys bir o'lcham kichik. */
+html { zoom: .92; }
+.app { min-height: calc(100dvh / .92); display: flex; flex-direction: column; }
 
 .content {
   flex: 1;
