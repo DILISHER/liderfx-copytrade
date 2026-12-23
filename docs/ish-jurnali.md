@@ -5,7 +5,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-23 — Interfeys bir o‘lcham kichik (push QILINMAGAN)
+## 2026-12-23 — Interfeys bir o‘lcham kichik (push + sayt deploy)
 - `html { zoom: .92 }` (`src/index.css`, `.lock` `copyfx.css`). Namunada tekshirildi.
 - Keyingi: ruxsat bo‘lsa push+deploy. Agentni PC da `LiderFX-ornatish.bat` bilan yangilash kerak.
 
