@@ -1,6 +1,6 @@
 import { DNA_AXES } from '../utils/dna'
 
-export function DnaRadar({ trader, you, color = '#4a9eff' }: { trader: number[]; you?: number[]; color?: string }) {
+export function DnaRadar({ trader, color = '#4a9eff' }: { trader: number[]; color?: string }) {
   const cx = 150
   const cy = 98
   const r = 66
@@ -27,7 +27,6 @@ export function DnaRadar({ trader, you, color = '#4a9eff' }: { trader: number[];
         )
       })}
       <polygon points={shape(trader)} fill={color} fillOpacity="0.22" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-      {you && <polygon points={shape(you)} fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="4 4" strokeLinejoin="round" />}
     </svg>
   )
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Icon } from './Icons'
 import { Sparkline } from './Sparkline'
-import { DnaMatch } from './DnaMatch'
+import { DnaRadar } from './DnaRadar'
 import { MarketDataPanel } from './MarketDataPanel'
 import { InfoTip, type Term } from './InfoTip'
 import { compact, money, pct } from '../utils/format'
+import { traderAxes } from '../utils/dna'
 import { dnaType, traderDna, whatIf, type Period } from '../utils/analytics'
 import { useT } from '../i18n'
 import { EXCHANGES } from '../data/mockData'
@@ -27,6 +28,7 @@ export function TraderDetail({ trader, copy, onBack, onStop }: Props) {
   const [whatIfAmount, setWhatIfAmount] = useState(String(trader.minCopy))
   const sim = whatIf(trader, Number(whatIfAmount) || trader.minCopy, period)
   const dna = traderDna(trader)
+  const axes = traderAxes(trader)
   const type = dnaType(trader)
 
   return (
@@ -136,7 +138,7 @@ export function TraderDetail({ trader, copy, onBack, onStop }: Props) {
           <div className="dna-type">{type.emoji} {type.name}</div>
           <p>{type.desc}</p>
         </div>
-        <DnaMatch trader={trader} />
+        {axes && <div className="dna-match"><DnaRadar trader={axes} color={trader.color} /></div>}
         <div className="dna-body">
           <div className="dna-list">
             {dna.map((m) => (

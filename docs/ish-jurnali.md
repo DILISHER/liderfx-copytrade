@@ -6,7 +6,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ---
 
 ## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push QILINMAGAN)
-- DNA savollari "Menga mos keladimi?" tugmasi ostiga yashirildi.
+- DNA savollari va "sizga moslik" foizi butunlay olib tashlandi (radar qoldi).
 - Menyu hisob holatida treyder hisobi ko'rinadi; Portfelda katta raqam balans; obuna bloki eng pastda; ijtimoiy tarmoqlar yopildi.
 - Haqiqiy treyder sahifasi: egri, oylik, g'alaba halqasi, risk, juftliklar, DNA, bitimlar. traderStats yangi maydonlari agent tarix yuborgach (soatlik) chiqadi.
 - Build, 63 test, namuna o'tdi. Keyingi qadam: egasi ruxsati → push/main/deploy.

@@ -3,7 +3,7 @@ import type { TraderProfile } from '../backend'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { Sparkline } from './Sparkline'
-import { DnaMatch } from './DnaMatch'
+import { DnaRadar } from './DnaRadar'
 import { Subscribe } from './Subscribe'
 import { traderAxes, DNA_AXES } from '../utils/dna'
 import type { Trader } from '../types'
@@ -160,10 +160,10 @@ export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack:
             </>
           )}
 
-          {view === 'dna' && axes && dnaInput && (
+          {view === 'dna' && axes && (
             <div className="dna-card">
               <div className="dna-head"><small>Trader DNA · savdo uslubi barmoq izi<InfoTip term="dna" /></small><div className="dna-type">{STYLE[s.style]}</div></div>
-              <DnaMatch trader={dnaInput} />
+              <div className="dna-match"><DnaRadar trader={axes} /></div>
               <div className="dna-list">
                 {DNA_AXES.map((label, i) => (
                   <div className="dna-row" key={label}><div><span>{label}</span><strong>{axes[i]}</strong></div><div className="dna-track"><i style={{ width: `${axes[i]}%`, background: '#4a9eff' }} /></div></div>
