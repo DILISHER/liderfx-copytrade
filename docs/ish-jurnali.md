@@ -5,6 +5,9 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Risk menejment maydonlari (A variant) kattaroq
+- Foydalanuvchi A variantni tanladi. Panelchalar biroz kattalashdi; tor ekranda «Narx» 2 ustun. Build o‘tdi, preview 390/340px. Push qilinmadi.
+
 ## 2026-12-23 — Holat yorliqlari oq yozuvda
 - «Ishlayabdi/Ishlamayabdi»: oq yozuv, to‘q yashil/qizil fon (copyfx.css). Build o‘tdi, preview ko‘rildi. Push qilinmadi.
 

@@ -59,7 +59,7 @@ export function PriceCalc({ balance, cent, riskPct }: {
         <button type="button" className={side === 'buy' ? 'active' : ''} onClick={() => setSide('buy')}>Sotib olish (BUY)</button>
         <button type="button" className={side === 'sell' ? 'active' : ''} onClick={() => setSide('sell')}>Sotish (SELL)</button>
       </div>
-      <div className="cfx-grid rg-grid">
+      <div className="cfx-grid rg-grid rg-price">
         <label className="cfx-field">
           <span>Juftlik</span>
           <select value={symbol} onChange={(ev) => { setSymbol(ev.target.value); setEntry(''); setTarget(''); setStop(''); setCross(''); setLotInput('') }}>

@@ -800,3 +800,10 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 /* holat yorliqlari: oq yozuv, to‘q yashil / qizil fon */
 .cp-chips .badge.ok { color: #fff; background: #17835a; }
 .cp-chips .cp-chip.off { color: #fff; background: #c9363b; }
+
+/* A variant: maydonlar biroz kattaroq */
+.rg-risk .cfx-field { padding: 7px 10px 6px; border-radius: 12px; }
+.rg-risk .cfx-field > span { font-size: 11px; }
+.rg-risk .cfx-field input, .rg-risk .cfx-field select { height: 28px; font-size: 16px; }
+.rg-risk .cfx-grid.rg-grid { gap: 7px; }
+@media (max-width: 385px) { .rg-risk .cfx-grid.rg-price { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
