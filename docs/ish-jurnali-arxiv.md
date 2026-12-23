@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Followerda ikki marta ochilish (push + deploy 7ed49ea)
+- Sabab: terminal yangi pozitsiyani 2 s dan kech yuborsa agent ochishni qayta yuborardi. Foydalanuvchi talabi: kutishsiz; worker order oldidan nusxa bor-yo‘qligini tekshiradi (`mt5_worker.py`), zip yangilandi.
+- Testlar o‘tdi; haqiqiy MT5 da sinalmagan, PC logi o‘qilmadi.
+- Keyingi: deploy, PC da `LiderFX-ornatish.bat` bilan agentni yangilash.
+
 ## 2026-12-23 — Kanalga botdagidek xabar (push + deploy 7ed49ea)
 - Treyder kanaliga grafik+lot+pul bilan ochilish, SL/TP tahriri, yopilish javobi ketadi (tugmalarsiz). Yangi jadval `channel_posts`.
 - Fayllar: `server/channels.mjs`, `server/index.mjs`, `Channels.tsx`. Testlar o‘tdi, soxta Telegram bilan sinaldi.

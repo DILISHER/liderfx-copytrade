@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Push + deploy (ruxsat bilan, branch + main)
+- Shu kungi portfel/lot/risk o‘zgarishlari push qilindi. Oldin bazada tekshirildi: ochiq bitim yo‘q.
+- Treyder tanlamagan nusxalovchilar endi nusxalamaydi — Treyderlar bo‘limida tanlash kerak.
+
 ## 2026-12-23 — Risk menejment maydonlari (A variant) kattaroq
 - Foydalanuvchi A variantni tanladi. Panelchalar biroz kattalashdi; tor ekranda «Narx» 2 ustun. Build o‘tdi, preview 390/340px. Push qilinmadi.
 
@@ -92,8 +96,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-23 — Interfeys bir o‘lcham kichik (push + sayt deploy)
 - `html { zoom: .92 }` (`src/index.css`, `.lock` `copyfx.css`). Namunada tekshirildi.
 - Keyingi: ruxsat bo‘lsa push+deploy. Agentni PC da `LiderFX-ornatish.bat` bilan yangilash kerak.
-
-## 2026-12-23 — Followerda ikki marta ochilish (push + deploy 7ed49ea)
-- Sabab: terminal yangi pozitsiyani 2 s dan kech yuborsa agent ochishni qayta yuborardi. Foydalanuvchi talabi: kutishsiz; worker order oldidan nusxa bor-yo‘qligini tekshiradi (`mt5_worker.py`), zip yangilandi.
-- Testlar o‘tdi; haqiqiy MT5 da sinalmagan, PC logi o‘qilmadi.
-- Keyingi: deploy, PC da `LiderFX-ornatish.bat` bilan agentni yangilash.
