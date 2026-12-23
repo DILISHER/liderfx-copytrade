@@ -1,5 +1,9 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Broker rad etsa parol oynasi qayta ochilmaydi (push qilinmagan)
+- ForexClub demo 500148410: server topildi, broker “Invalid account” qaytardi. `vps/agent.mjs`: rad etilsa nusxa yopiladi, 1 soat yoki ilovada qayta ulangunicha ochilmaydi; server topilmasa aniq xabar. Test 63/63, soxta MT5 sinovi o‘tdi. Push/main ruxsat kutmoqda.
+- Visual Studio 2026 Installer orqali o‘chirildi.
+
 ## 2026-12-23 — XM ulandi; C tozalash fayli tayyor
 - 4 hisobning hammasi ishlayapti (XM tasdiqlandi). D:\LiderFX\C-tozalash.bat qo‘yildi (eski nusxalar, MetaQuotes ML, puccinialin, hiberfil; Codex so‘rab). Foydalanuvchi hali ishga tushirmagan; natija: tozalash-natija.txt.
 

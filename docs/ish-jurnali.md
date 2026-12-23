@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-24 — SL/TP yozuvidan narx olib tashlandi (push QILINMAGAN)
+- Grafikda chiziq ustida faqat `SL −$…` / `TP +$…`; o‘ng chetdagi narx teglari qoldi (`shared/mt5-draw.mjs`).
+- Tekshirildi: build, backend testlari, namuna rasm.
+
 ## 2026-12-24 — PC agent yangilandi; zip eskirib qolgani topildi (bu qism push QILINMAGAN)
 - a4eb21e da `downloads/liderfx-mt5-windows.zip` qayta yig‘ilmagan edi. PC’ga agent.mjs, copy.mjs, mt5_worker.py to‘g‘ridan-to‘g‘ri yozildi, agent qayta yoqildi (D:\LiderFX\LiderFX-agent-qayta-yoqish.bat).
 - Lokal: zip qayta yig‘ildi; o‘rnatuvchi band `app` papkasida to‘xtamaydi (`windows/LiderFX-ornatish.bat`).
@@ -93,7 +97,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-23 — Push (branch + main), PC yangilandi
 - 5e49806 jonli (Render), PC agent yangilandi, 4 hisob tasdiqlandi. 500148410 ilovadan o‘chirilgan; “server topilmayapti” xabari logda chiqdi, “rad etdi” yo‘li PC da sinalmagan.
 - Yangilash 1-urinishda “app papkasi band” (eski oyna/jarayon) deb yiqildi, 2-sida o‘tdi. Keyingi: o‘rnatgich qolgan python/cmd jarayonlarini ham yopsin.
-
-## 2026-12-23 — Broker rad etsa parol oynasi qayta ochilmaydi (push qilinmagan)
-- ForexClub demo 500148410: server topildi, broker “Invalid account” qaytardi. `vps/agent.mjs`: rad etilsa nusxa yopiladi, 1 soat yoki ilovada qayta ulangunicha ochilmaydi; server topilmasa aniq xabar. Test 63/63, soxta MT5 sinovi o‘tdi. Push/main ruxsat kutmoqda.
-- Visual Studio 2026 Installer orqali o‘chirildi.

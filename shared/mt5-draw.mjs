@@ -193,7 +193,7 @@ export function drawMt5Chart(ctx, o) {
     if (!v) return
     const y = Math.round(Y(v))
     dash(0, y, stroke)
-    const value = [`${name} ${fmt(v)}`, moneyText(money, o.currency)].filter(Boolean).join('   ')
+    const value = [name, moneyText(money, o.currency)].filter(Boolean).join('   ')
     text(value, 11, y - 10, 34, stroke, 700)
     font(34, 700)
     labels.push({ x: 11, w: ctx.measureText(value).width, y: y - 10 })
