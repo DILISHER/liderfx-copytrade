@@ -75,6 +75,8 @@ const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
 const running = new Map() // accountId -> { child, login, startedAt }
 const lastAttempt = new Map() // accountId -> timestamp (qayta urinish cooldown)
 const launchFailures = new Map() // accountId -> tasdiqlanmasdan yopilgan ochishlar soni
+const rejectedLogins = new Map() // accountId -> { key, at }: broker rad etgan kirish ma’lumoti
+const REJECT_RETRY_MS = Number(process.env.MT5_REJECT_RETRY_MS) || 3600000
 // Yangi nusxa birinchi marta sekin ochiladi (fayllarni yangilaydi) — uzoqroq kutamiz.
 const FIRST_CHECK_SEC = Number(process.env.LIDERFX_FIRST_CHECK_SEC || 180)
 // Terminal o'z parolini olib ulgurmasdan Python uni parolsiz qayta ochib yubormasin.
@@ -693,6 +695,15 @@ async function sync() {
       log(`  ${account.login}: allaqachon ishlayapti`)
       continue
     }
+    // Broker rad etgan bo'lsa, parol oynasini qayta-qayta ochmaymiz. Ilovada qayta ulansa
+    // (status 'pending' yoki yangi ma'lumot) darhol, aks holda bir soatdan keyin urinamiz.
+    const rejection = rejectedLogins.get(account.id)
+    if (rejection) {
+      if (account.status !== 'pending' && rejection.key === credentialsKey(account) && Date.now() - rejection.at < REJECT_RETRY_MS) continue
+      rejectedLogins.delete(account.id)
+      launchFailures.delete(account.id)
+      lastAttempt.delete(account.id)
+    }
     // Terminal yopilib qolgan bo'lsa, qayta ochamiz (lekin tez-tez emas).
     const last = lastAttempt.get(account.id) || 0
     const wait = Math.min(600000, 60000 * 2 ** Math.max(0, (launchFailures.get(account.id) || 0) - 1))
@@ -873,6 +884,19 @@ function launchDirect(account) {
   return { child, login: account.login, startedAt: Date.now() }
 }
 
+// Bugungi jurnalda shu login bo'yicha tarmoq yozuvi yo'qligini tekshiradi.
+function neverConnected(dataDir, login) {
+  const file = dataDir ? latestLogFile(dataDir) : null
+  if (!file) return false
+  try {
+    const buf = fs.readFileSync(file)
+    const text = buf.includes(0) ? buf.toString('utf16le') : buf.toString('utf8')
+    return !text.includes(`Network\t'${login}'`)
+  } catch {
+    return false
+  }
+}
+
 // Tekshiruv natijasini backendga yozadi. Xato bo'lsa oyna YOPILMAYDI va nusxa
 // O'CHIRILMAYDI: MT5 yuklanib ulguradi, keyingi siklda shu oynaning o'zi qayta tekshiriladi.
 async function checkTerminal(account, handle) {
@@ -902,8 +926,21 @@ async function checkTerminal(account, handle) {
     startWorker(account, handle.terminalPath, handle.portable)
     return
   }
-  const detail = explainTerminal(handle.dataDir)
   const base = check.error || 'terminal tasdiqlanmadi'
+  // Broker rad etdi: nusxa oynasini yopamiz, aks holda u parol so'rab turaveradi.
+  if (isCopy && /\(-6,|authorization failed/i.test(base)) {
+    rejectedLogins.set(account.id, { key: credentialsKey(account), at: Date.now() })
+    reopenCopy(account, handle)
+    await reportStatus(account.id, 'error',
+      `Broker rad etdi: login, parol yoki server (Demo/Real) noto‘g‘ri. Server: ${account.server}. Ilovada hisobni qayta ulang.`.slice(0, 300))
+    log(`  ${account.login}: broker rad etdi, oyna yopildi (${base})`)
+    return
+  }
+  let detail = explainTerminal(handle.dataDir)
+  // Jurnalda tarmoqqa urinish umuman yo'q: MT5 bu broker serverining manzilini bilmaydi.
+  if (isCopy && /IPC|-10005/i.test(base) && neverConnected(handle.dataDir, account.login)) {
+    detail = `MT5 “${account.server}” serverini topa olmayapti. Asosiy MT5 da Файл → Открыть счет → broker nomini qidiring, so‘ng MT5 ni yoping`
+  }
   const message = detail ? `${base} · ${detail}` : base
   await reportStatus(account.id, 'error', `MT5: ${message}`.slice(0, 300))
   log(`  ${account.login}: ${message}`)

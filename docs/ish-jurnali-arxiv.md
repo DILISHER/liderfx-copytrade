@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Obuna qulfi (to'lovsiz)
+- Pullik treyderda username, ijtimoiy tarmoq va nusxalash obunasiz yopiq (server ham tekshiradi: `server/subscriptions.mjs`; agent `lockedTraderIds`). Namuna profillar ham yopiq. Narx 0 bo'lsa ochiq.
+- Telegram Stars rad etildi: o'z to'lov usulimiz treyder bilan hamkorlikda ishlab chiqiladi. Hozir hech kim to'lay olmaydi; tasdiqlangan to'lov `subs.record()` ga ulanadi.
+- Push qilinmadi.
+
 ## 2026-12-22 — Treyder bo'limlari va reyting balli
 - "Ulangan treyderlar" ro'yxatiga faqat "Treyder" bo'lib ro'yxatdan o'tganlar chiqadi; o'z hisoblari Profil → "Mening treyder sahifam".
 - Prop tasdiqlash faqat treyder roliga; "majburiy emas, reytingga ta'sir qiladi" ogohlantirishi (`TraderTip.tsx`). Reyting balli `ratingScore` (0–100), ro'yxat tartibi shu bo'yicha.

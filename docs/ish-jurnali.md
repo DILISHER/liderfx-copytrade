@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Broker rad etsa parol oynasi qayta ochilmaydi (push qilinmagan)
+- ForexClub demo 500148410: server topildi, broker “Invalid account” qaytardi. `vps/agent.mjs`: rad etilsa nusxa yopiladi, 1 soat yoki ilovada qayta ulangunicha ochilmaydi; server topilmasa aniq xabar. Test 63/63, soxta MT5 sinovi o‘tdi. Push/main ruxsat kutmoqda.
+- Visual Studio 2026 Installer orqali o‘chirildi.
+
 ## 2026-12-23 — XM ulandi; C tozalash fayli tayyor
 - 4 hisobning hammasi ishlayapti (XM tasdiqlandi). D:\LiderFX\C-tozalash.bat qo‘yildi (eski nusxalar, MetaQuotes ML, puccinialin, hiberfil; Codex so‘rab). Foydalanuvchi hali ishga tushirmagan; natija: tozalash-natija.txt.
 
@@ -90,9 +94,4 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-22 — Prop tasdiqlash ro'yxatdan o'tishda, "Broker hisobi"
 - Prop tasdiqlash endi Ro'yxatdan o'tish → "Treyder" ichida (alohida oyna va Profil qatori yo'q).
 - Profil: "Broker hisobi" va "To'lov usullari" (hozircha bo'sh oyna). To'lov usuli hali o'ylanmoqda. Push qilinmadi.
-
-## 2026-12-22 — Obuna qulfi (to'lovsiz)
-- Pullik treyderda username, ijtimoiy tarmoq va nusxalash obunasiz yopiq (server ham tekshiradi: `server/subscriptions.mjs`; agent `lockedTraderIds`). Namuna profillar ham yopiq. Narx 0 bo'lsa ochiq.
-- Telegram Stars rad etildi: o'z to'lov usulimiz treyder bilan hamkorlikda ishlab chiqiladi. Hozir hech kim to'lay olmaydi; tasdiqlangan to'lov `subs.record()` ga ulanadi.
-- Push qilinmadi.
 
