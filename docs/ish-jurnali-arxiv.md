@@ -1,5 +1,23 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Push + statik sayt deploy (ruxsat bilan)
+- `copyfx-dizayn-2` push qilindi; Render statik sayt `c404a34` da live, haqiqiy narx lentasi tekshirildi.
+- `main` (backend) deploy QILINMAGAN: chat, foydali lenta, ro'yxatdan o'tishni serverga saqlash shundan keyin ishlaydi (alohida ruxsat kerak).
+
+## 2026-12-22 — Portfel dizayni yangilandi
+- `Portfolio.tsx` + `.pf2` stillari: gradient equity kartasi, follower hisoblar taqsimoti, rol rangli hisob kartalari. Funksiyalar o'zgarmadi.
+- Tekshirildi: build, 390px. Push qilinmadi.
+
+## 2026-12-22 — Lentada nusxalaganlar paneli
+- Har bitim tagida nusxalagan followerlar: ism + foiz (balansga nisbatan, `open_balance`; zarar ham) yoki "ochiq"; profilga o'tish yo'q. G'alaba foizi qo'shilmadi (profilda bor).
+- Ochiq savol: ism va foizlar hammaga ko'rinadi — follower roziligi/yashirish tugmasi tavsiya qilindi.
+- Tekshirildi: build, 53/53, 390px. Push qilinmadi.
+
+## 2026-12-22 — Chat qoidalari o'zgardi + "Foydali bitimlar" lentasi
+- Chat faqat ochiq bitimda; follower faqat o'z va treyder xabarini ko'radi; 15 xabar/daqiqa; yopilgach faqat shaxsiy izoh.
+- `server/winsFeed.mjs`, `GET /api/wins`, `WinsFeed.tsx` (Menyu): foydali/TP yopilgan treyder bitimlari, barcha foydalanuvchiga; $ va lot ko'rsatilmaydi.
+- Tekshirildi: build, 53/53 test, 390px namuna. Postgres/Telegram sinalmagan. Push qilinmadi (backend `main` deploy kerak).
+
 ## 2026-12-22 — Jurnal izohi → bitim chati (treyder + followerlar)
 - `server/tradeChat.mjs` (+test), `trade_comments` jadvali, `trade_trackers.source_ticket`; `TradeChat.tsx` (TradeCard ichida, 5 s yangilanadi). Eski shaxsiy izohlar ochilmaydi, faqat egasiga ko'rinadi.
 - CORS'ga PATCH, DELETE qo'shildi (onrender saytidan sozlamalar/o'chirish so'rovlari o'tmasdi).
