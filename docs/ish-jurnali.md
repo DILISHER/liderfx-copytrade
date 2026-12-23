@@ -5,7 +5,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-23 — Statistika sahifasi (branch push + sayt deploy a84451f; main/backend ruxsat kutilmoqda)
+## 2026-12-23 — Statistika sahifasi (branch push + sayt deploy a84451f; main ham push 7d01f7e, backend live)
 - Soat bo‘yicha grafik olib tashlandi; simvollar qayta chizildi; ochilish vaqti, kunlik bitim soni, lot statistikasi qo‘shildi.
 - Fayllar: `src/components/TradeStats.tsx`, `TradingPages.tsx`, CSS. Build va namunada tekshirildi.
 - Keyin simvol, ochilish vaqti va lot panellari bosib ochiladigan qilindi.
