@@ -148,4 +148,4 @@ export interface NotificationSettings {
   enabled?: boolean
 }
 
-export type Tab = 'connect' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'security' | 'language' | 'devices' | 'following' | 'payments' | 'mypage' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support' | 'risk' | 'guide' | 'wins'
+export type Tab = 'connect' | 'dashboard' | 'market' | 'portfolio' | 'leaderboard' | 'notifications' | 'profile' | 'security' | 'language' | 'devices' | 'following' | 'channels' | 'payments' | 'mypage' | 'register' | 'results' | 'journal' | 'analytics' | 'calendar' | 'markets' | 'terminal' | 'signals' | 'bots' | 'groups' | 'subscription' | 'billing' | 'support' | 'risk' | 'guide' | 'wins'

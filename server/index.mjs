@@ -11,6 +11,7 @@ import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountI
 import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
+import { CHANNEL_SCHEMA, botCanPost, channelPost, createChannels } from './channels.mjs'
 import { listWins } from './winsFeed.mjs'
 import { SUB_SCHEMAS, createSubscriptions } from './subscriptions.mjs'
 import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
@@ -310,6 +311,12 @@ async function dbQuery(sql, params = []) {
   let n = 0
   return (await pgPool.query(sql.replace(/\?/g, () => `$${++n}`), params)).rows
 }
+
+if (pgPool) {
+  await pgPool.query(CHANNEL_SCHEMA)
+  await pgPool.query('ALTER TABLE trader_channels ENABLE ROW LEVEL SECURITY')
+} else db.exec(CHANNEL_SCHEMA)
+const channels = createChannels(dbQuery, (method, payload) => (method === 'sendMessage' ? enqueueBotSend(() => tgSend(method, payload)) : tgSend(method, payload)))
 
 for (const schema of SUB_SCHEMAS) {
   if (pgPool) await pgPool.query(schema)
@@ -1742,6 +1749,10 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       if (Date.now() - lastTry < 3600000) continue
       openInFlight.add(okey)
       openAttempted.set(okey, Date.now())
+      // Treyderning o'z bitimi uning kanallariga ham ketadi (nusxa bitimlar emas).
+      if (account.role === 'trader' && !isCopyPosition(pos)) {
+        void channels.post(account.user_id, channelPost(pos)).catch((error) => console.error('[kanal] xato:', error.message))
+      }
       try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
       const sendPromise = sendTradeWidget(account, pos, candlesMap?.[pos.symbol]).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
@@ -1808,7 +1819,18 @@ async function handleBotMessage(message) {
   }).catch(() => {})
 }
 
+// Bot kanalga admin qilinganda o'sha kanal qo'shgan odamga o'zi ulanadi (yopiq kanallar ham).
+async function handleChatMember({ chat, from, new_chat_member: member }) {
+  if (chat?.type !== 'channel') return
+  if (member.status === 'left' || member.status === 'kicked') return channels.removeChat(chat.id)
+  if (!botCanPost(member)) return
+  const result = await channels.link(from.id, String(chat.id))
+  const text = result.ok ? `📣 «${result.title}» kanali ulandi. Treyder hisobingizda ochilgan bitimlar shu kanalga yuboriladi. O‘chirish: Mini App → Profil → Kanallarim.` : result.error
+  await tgSend('sendMessage', { chat_id: from.id, text }).catch(() => {})
+}
+
 async function handleBotUpdate(update) {
+  if (update.my_chat_member) return handleChatMember(update.my_chat_member)
   if (update.callback_query) return handleBotCallback(update.callback_query)
   if (update.message) return handleBotMessage(update.message)
   return undefined
@@ -1817,7 +1839,7 @@ async function handleBotUpdate(update) {
 async function botPollLoop() {
   while (true) {
     try {
-      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message'] }, 40000)
+      const updates = await tgSend('getUpdates', { offset: botOffset, timeout: 25, allowed_updates: ['callback_query', 'message', 'my_chat_member'] }, 40000)
       for (const update of updates ?? []) {
         botOffset = update.update_id + 1
         await handleBotUpdate(update).catch((error) => console.error('[bot] update xato:', error.message))
@@ -2368,6 +2390,20 @@ const server = http.createServer(async (req, res) => {
       if (!account || Number(account.user_id) !== Number(userId)) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
       const body = await readJson(req)
       if (!(await subs.setPrice(account.id, body.price))) return send(res, 400, { ok: false, error: 'Narx 0 dan 10000 gacha butun son bo‘lsin' })
+      return send(res, 200, { ok: true })
+    }
+
+    if (url.pathname === '/api/channels' && req.method === 'GET') {
+      return send(res, 200, { ok: true, channels: await channels.list(userId) })
+    }
+    if (url.pathname === '/api/channels' && req.method === 'POST') {
+      const result = await channels.link(userId, (await readJson(req)).channel)
+      return send(res, result.ok ? 201 : 400, result)
+    }
+    const channelMatch = url.pathname.match(/^\/api\/channels\/(-\d{1,19})$/)
+    if (channelMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+      if (req.method === 'DELETE') await channels.remove(userId, channelMatch[1])
+      else await channels.setEnabled(userId, channelMatch[1], (await readJson(req)).enabled === true)
       return send(res, 200, { ok: true })
     }
 

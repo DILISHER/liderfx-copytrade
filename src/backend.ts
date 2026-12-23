@@ -83,6 +83,11 @@ export interface TraderProfile {
   proofs: { firm: string; phase: string; accountSize: number | null; payout: number | null }[]
 }
 export const setTraderPrice = (id: string, price: number) => call(`/api/traders/${id}/price`, 'PUT', { price })
+export interface Channel { chatId: string; title: string; enabled: boolean }
+export const listChannels = async (): Promise<Channel[]> => (await call('/api/channels')).channels ?? []
+export const addChannel = (channel: string) => call('/api/channels', 'POST', { channel })
+export const setChannelEnabled = (chatId: string, enabled: boolean) => call(`/api/channels/${chatId}`, 'PUT', { enabled })
+export const removeChannel = (chatId: string) => call(`/api/channels/${chatId}`, 'DELETE')
 export interface PropProof { id: string; firm: string; phase: string; payout: number | null; status: 'pending' | 'approved' | 'rejected' }
 export const getTraderProfile = async (id: string): Promise<TraderProfile> => (await call(`/api/traders/${id}/profile`)).profile
 export const listPropProofs = async (): Promise<PropProof[]> => (await call('/api/prop-proofs')).proofs ?? []

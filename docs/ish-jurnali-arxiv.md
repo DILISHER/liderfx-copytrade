@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Jonli kotirovka lentasi haqiqiy bozor narxiga o'tdi
+- `src/quotes.ts` (yangi): valyuta/metall biquote.io (kalitsiz; egasi va shartlari noma'lum), oltin/kumush zaxirasi gold-api.com, kripto Binance. 5 soniyada yangilanadi.
+- `QuoteTicker.tsx` rasmdagidek: `EUR/USD 1.0699 ▲`; Dashboard'dagi eski `live` prop olib tashlandi.
+- Tekshirildi: build, 390px; 4 manba onrender.com originidan javob berdi. Namuna sahifasida narxlar soxta.
+- Tekshirilmadi: Telegram ichida. Push/deploy qilinmadi (ruxsat kutilmoqda).
+
 ## 2026-12-22 — Asosiy: kapital kartasi, grafik, lenta, animatsiyalar (push qilinmagan)
 - `CapitalCard.tsx` (1/7/24/30 kun, 6 oy, 1 yil), `QuoteTicker.tsx`, `useCountUp.ts`; CSS animatsiyalar.
 - Lenta: ochiq pozitsiya narxi MT5 dan; juftliklar `/api/market` (kunlik kurs), oltin joriy.

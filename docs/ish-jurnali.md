@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Kanallarga signal uzatish (push QILINMAGAN)
+- server/channels.mjs (+test), index.mjs, Channels.tsx, Profil → Kanallarim. Treyder bitim ochsa, yoqilgan kanallarga (10 tagacha) juftlik/yo'nalish/kirish/SL/TP ketadi.
+- Bot kanalga admin qilinsa o'zi ulanadi; faqat o'zi admin bo'lgan kanal. Build, 62 test, namuna o'tdi; haqiqiy kanalda sinalmagan.
+- Keyingi qadam: egasi ruxsati → push/main/deploy; keyin kanalda sinov.
+
 ## 2026-12-23 — Biznes reja va AI agent muhokamasi (kod o'zgarmadi)
 - Claude Doc: "LiderFX: pul ishlash yo'llari va biznes reja".
 - AI agent taklifi: asos AI'siz (lot/risk hisobi, tayyor javoblar, spam filtr), qolgan savollarga Gemini tekin varianti. Egasi hali "boshla" demagan.
@@ -92,9 +97,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Ism tagida `yo'nalish · N nusxalovchi`; `TraderSocials.tsx` (bosilsa ochiladi); `DnaMatch.tsx` + `utils/dna.ts` (6 o'q, follower 6 savolga javob beradi, faqat localStorage).
 - Haqiqiy treyderlarda `socials`, `avgHoldHours`, `slPct` hali yo'q: "qo'shilmagan" / "tarix yetarli emas" chiqadi. Keyingi qadam: username'larni olish, ko'rsatkichlarni server tarixidan hisoblash.
 - Namuna sahifasi: `/home/claude/shots/preview_sample.py` (to'qima "Aziz Karimov", repo o'zgarmaydi). Build va 390px tekshirildi. Push qilinmadi.
-
-## 2026-12-22 — Jonli kotirovka lentasi haqiqiy bozor narxiga o'tdi
-- `src/quotes.ts` (yangi): valyuta/metall biquote.io (kalitsiz; egasi va shartlari noma'lum), oltin/kumush zaxirasi gold-api.com, kripto Binance. 5 soniyada yangilanadi.
-- `QuoteTicker.tsx` rasmdagidek: `EUR/USD 1.0699 ▲`; Dashboard'dagi eski `live` prop olib tashlandi.
-- Tekshirildi: build, 390px; 4 manba onrender.com originidan javob berdi. Namuna sahifasida narxlar soxta.
-- Tekshirilmadi: Telegram ichida. Push/deploy qilinmadi (ruxsat kutilmoqda).

@@ -1,3 +1,4 @@
+import { Channels } from './components/Channels'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BASKETS, SQUADS, TRADERS } from './data/mockData'
 import { useTelegram } from './hooks/useTelegram'
@@ -60,6 +61,7 @@ const TITLES: Partial<Record<Tab, string>> = {
   devices: 'Ulangan qurilmalar',
   following: 'Kuzatilayotgan treyderlar',
   payments: 'To‘lov usullari',
+  channels: 'Kanallarim',
   mypage: 'Mening treyder sahifam',
   register: 'Ro‘yxatdan o‘tish',
   support: 'Yordam',
@@ -508,6 +510,7 @@ export default function App() {
             {tab === 'devices' && <DevicesPage />}
             {tab === 'payments' && <div className="screen"><section className="panel"><p className="st-text">To‘lov usuli tayyorlanmoqda. Ulanganda shu yerda ko‘rinadi.</p></section></div>}
             {tab === 'mypage' && <div className="screen"><RealTraders mine /></div>}
+            {tab === 'channels' && <Channels />}
             {tab === 'following' && <FollowingPage onOpenMarket={() => changeTab('market')} />}
           </>
         )}
