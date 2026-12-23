@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
-import { getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
+import { backendGetState, backendPutState, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
+import { loadSaved, mergeSaved, savedId, storeSaved, type SavedAccount } from '../utils/savedAccounts'
 
-// Broker (MT5 hisob) ulash ekrani. Ulangan hisoblar Portfelda ko'rinadi va shu yerda boshqarilmaydi.
+// Broker (MT5 hisob) ulash ekrani. Ulangan hisoblar Portfelda boshqariladi; bu yerda eslab qolingan
+// ro'yxat turadi (nom berish, qayta ulashda server va loginni to'ldirish). Parol saqlanmaydi.
 export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
   const [session, setSession] = useState(() => getBackendSession())
   const [agentConfigured, setAgentConfigured] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState('')
+  const [saved, setSaved] = useState<SavedAccount[]>(loadSaved)
+  const [connected, setConnected] = useState<string[]>([])
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [form, setForm] = useState({
     login: '',
     server: '',
@@ -19,11 +23,26 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
   const [loginBusy, setLoginBusy] = useState(false)
   const [loginError, setLoginError] = useState('')
 
+  // Ro'yxat telefonda va serverda saqlanadi (boshqa qurilmada ham ko'rinadi).
+  const persist = (list: SavedAccount[], remote = true) => {
+    setSaved(list)
+    storeSaved(list)
+    const token = getBackendSession()
+    if (remote && token) void backendPutState(token, 'ct_saved_accounts_v1', list).catch(() => {})
+  }
+
   const refresh = async () => {
-    if (!getBackendSession()) return
+    const token = getBackendSession()
+    if (!token) return
     try {
-      const data = await listMt5Accounts()
+      const [data, remote] = await Promise.all([
+        listMt5Accounts(),
+        backendGetState(token, 'ct_saved_accounts_v1').catch(() => undefined),
+      ])
       setAgentConfigured(data.agentConfigured)
+      setConnected(data.accounts.map(savedId))
+      // Serverdagi ro'yxat o'qilmagan bo'lsa, uni ustidan yozib yubormaymiz.
+      persist(mergeSaved(loadSaved(), remote, data.accounts), remote !== undefined)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ma‘lumot olinmadi')
     }
@@ -58,16 +77,19 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
 
   const submit = async () => {
     setError('')
-    setDone('')
     if (!/^\d{4,12}$/.test(form.login.trim())) { setError('Login 4-12 xonali raqam bo‘lishi kerak'); return }
     if (form.server.trim().length < 2) { setError('Server nomini yozing (masalan Broker-Demo)'); return }
     if (form.password.length < 4) { setError('Parol kamida 4 belgi'); return }
     setBusy(true)
     try {
-      await linkMt5Account({ ...form, role: form.role, login: form.login.trim(), server: form.server.trim() })
+      const login = form.login.trim()
+      const server = form.server.trim()
+      await linkMt5Account({ ...form, login, server })
+      const entry = { login, server, name: '' }
+      const list = loadSaved()
+      persist(list.some((item) => savedId(item) === savedId(entry)) ? list : [entry, ...list])
       setForm({ ...form, password: '' })
-      setDone('Hisob yuborildi va shifrlandi. Agent uni avtomatik oladi — boshqa hech narsa qilish shart emas.')
-      await refresh()
+      onDone?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hisob ulanmadi')
     } finally {
@@ -77,16 +99,15 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
 
   const canSubmit = !busy
 
+  const saveName = () => {
+    if (!editing) return
+    const name = editing.name.trim()
+    persist(saved.map((item) => (savedId(item) === editing.id ? { ...item, name } : item)))
+    setEditing(null)
+  }
+
   return (
     <div className="cfx-connect">
-      <section className="panel">
-        <h3 className="cfx-h">Broker ulash</h3>
-        <p className="cfx-sub">
-          MT5 hisobingizni ulang, terminal LiderFX agentida avtomatik ochiladi. Parol AES-256-GCM bilan shifrlanadi
-          va telefonga qaytmaydi. Bu <strong>to‘liq savdo huquqi</strong>, shuning uchun faqat o‘z hisobingizni ulang.
-        </p>
-      </section>
-
       {!session ? (
         <section className="panel">
           <p className="cfx-sub" style={{ marginTop: 0 }}>
@@ -99,29 +120,60 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
         </section>
       ) : (
         <>
+          {saved.length > 0 && (
+            <section className="panel">
+              <div className="cfx-label">Saqlangan hisoblar</div>
+              {saved.map((item) => {
+                const id = savedId(item)
+                const title = item.name || `Hisob ${item.login}`
+                return (
+                  <div className="saved-acct" key={id}>
+                    {editing?.id === id ? (
+                      <>
+                        <input autoFocus maxLength={30} aria-label="Hisob nomi" placeholder="Hisobga nom bering" value={editing.name} onChange={(e) => setEditing({ id, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveName() }} />
+                        <button type="button" className="saved-btn ok" aria-label="Nomni saqlash" onClick={saveName}><Icon name="check" size={16} /></button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="saved-main" onClick={() => setForm({ ...form, login: item.login, server: item.server })}>
+                          <strong>{title}</strong>
+                          <small>{item.server}</small>
+                        </button>
+                        <button type="button" className="saved-btn text" onClick={() => setEditing({ id, name: item.name })}>{item.name ? 'Nomni o‘zgartirish' : 'Nom berish'}</button>
+                        {!connected.includes(id) && (
+                          <button type="button" className="saved-btn" aria-label={`${title} — ro‘yxatdan olib tashlash`} onClick={() => persist(saved.filter((x) => savedId(x) !== id))}>×</button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          )}
+
           <section className="panel">
             <div className="cfx-label">Hisob roli</div>
             <div className="seg" role="radiogroup" aria-label="Hisob roli">
-              <button type="button" role="radio" aria-checked={form.role === 'copier'} className={form.role === 'copier' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'copier' })}>
-                Follower
-              </button>
               <button type="button" role="radio" aria-checked={form.role === 'trader'} className={form.role === 'trader' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'trader' })}>
                 Treyder
               </button>
+              <button type="button" role="radio" aria-checked={form.role === 'copier'} className={form.role === 'copier' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'copier' })}>
+                Nusxalovchi
+              </button>
             </div>
             <p className="cfx-hint">
-              {form.role === 'copier' ? 'Follower: bitimlar shu hisobda nusxalanadi.' : 'Treyder: bu hisobning bitimlari signal manbasi bo‘ladi.'}
+              {form.role === 'copier' ? 'Nusxalovchi: bitimlar shu hisobda nusxalanadi.' : 'Treyder: bu hisobning bitimlari signal manbasi bo‘ladi.'}
             </p>
           </section>
 
           <section className="panel">
             <label className="cfx-field">
-              <span>MT5 login</span>
-              <input inputMode="numeric" autoComplete="off" placeholder="51234567" value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value.replace(/[^\d]/g, '') })} />
-            </label>
-            <label className="cfx-field">
               <span>Server</span>
               <input autoComplete="off" placeholder="Broker-Demo" value={form.server} onChange={(e) => setForm({ ...form, server: e.target.value })} />
+            </label>
+            <label className="cfx-field">
+              <span>MT5 login</span>
+              <input inputMode="numeric" autoComplete="off" placeholder="51234567" value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value.replace(/[^\d]/g, '') })} />
             </label>
             <label className="cfx-field">
               <span>MT5 parol</span>
@@ -133,12 +185,6 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
             </button>
 
             {error && <p className="mt5-error">{error}</p>}
-            {done && (
-              <>
-                <p className="mt5-ok">{done}</p>
-                {onDone && <button className="btn-outline block" type="button" style={{ marginTop: 10 }} onClick={onDone}>Portfelga o‘tish</button>}
-              </>
-            )}
           </section>
 
           {!agentConfigured && (

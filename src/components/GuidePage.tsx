@@ -4,15 +4,15 @@ const SECTIONS: { title: string; items: string[] }[] = [
   { title: '1. Boshlash', items: [
     'Ilovani Telegram botdagi tugma orqali oching.',
     'Pastdagi «Profil» bo‘limidan «Broker ulash» ni oching.',
-    'Rolni tanlang: Follower (bitim nusxalanadi) yoki Treyder (bitimlaringiz signal bo‘ladi).',
-    'MT5 login, server va parolni yozib, «Hisobni ulash» ni bosing. Avval demo hisobda sinang.',
+    'Rolni tanlang: Treyder (bitimlaringiz signal bo‘ladi) yoki Nusxalovchi (bitim nusxalanadi).',
+    'Server, MT5 login va parolni yozib, «Hisobni ulash» ni bosing. Avval demo hisobda sinang.',
   ] },
   { title: '2. Treyder uchun', items: [
     'MT5 da odatdagidek savdo qiling: ochish, yopish, SL va TP followerlarga o‘tadi.',
     'Portfeldagi SAVE hamma ochiq bitimni yopadi.',
     'XAVFSIZ Stop Lossni ochilish narxidan foyda tomonga suradi.',
   ] },
-  { title: '3. Follower uchun', items: [
+  { title: '3. Nusxalovchi uchun', items: [
     'Portfeldagi sozlamada kuzatadigan treyderni belgilang. Hech birini belgilamasangiz, HAMMA treyder nusxalanadi.',
     'Hajm: proporsional (balansga qarab), fix lot yoki treyder lotining foizi. Maksimal lotni ham qo‘ying.',
     'Bir nechta treyderni kuzatsangiz, har biri to‘liq balansingiz bo‘yicha nusxalanadi va risk ko‘payadi.',

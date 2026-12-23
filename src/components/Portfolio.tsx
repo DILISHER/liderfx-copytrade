@@ -228,12 +228,12 @@ export function Portfolio() {
               <div className="acct-row">
                 <span className="acct-row-label">Hisob roli</span>
                 <div className="seg seg-sm" role="radiogroup" aria-label="Hisob roli">
-                  <button type="button" role="radio" aria-checked={!isTrader} className={!isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (isTrader) void toggleRole(account) }}>Follower</button>
                   <button type="button" role="radio" aria-checked={isTrader} className={isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (!isTrader) void toggleRole(account) }}>Treyder</button>
+                  <button type="button" role="radio" aria-checked={!isTrader} className={!isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (isTrader) void toggleRole(account) }}>Nusxalovchi</button>
                 </div>
               </div>
               <p className="cfx-hint" style={{ marginTop: 6 }}>
-                {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Follower: bitimlar shu hisobda nusxalanadi.'}
+                {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Nusxalovchi: bitimlar shu hisobda nusxalanadi.'}
               </p>
             </>)}
 
@@ -323,7 +323,7 @@ export function Portfolio() {
         <p className="mt5-error">Treyder hisobi belgilanmagan — nusxa ochish uchun bitta hisobni Treyder qiling.</p>
       )}
       {accounts.length > 0 && copierAccounts.length === 0 && !registeredTrader && (
-        <p className="mt5-error">Follower hisobi ulanmagan — nusxa qabul qiluvchi hisob kerak.</p>
+        <p className="mt5-error">Nusxalovchi hisobi ulanmagan — nusxa qabul qiluvchi hisob kerak.</p>
       )}
       {copierAccounts.length > 0 && !bothLive && (
         <p className="mt5-note">Ikkala hisob ham “Ishlayabdi” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.</p>

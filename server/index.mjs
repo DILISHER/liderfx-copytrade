@@ -39,6 +39,7 @@ const ALLOWED_STATE_KEYS = new Set([
   'ct_settings_v1',
   'ct_trade_notes_v1',
   'ct_registration_v1',
+  'ct_saved_accounts_v1',
 ])
 
 const MT5_AGENT_TOKEN = process.env.MT5_AGENT_TOKEN

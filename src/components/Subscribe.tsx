@@ -17,7 +17,7 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
 
   const follow = () => run(async () => {
     const copiers = (await listMt5Accounts()).accounts.filter((a) => a.role === 'copier')
-    if (!copiers.length) throw new Error('Avval follower hisobini ulang: Profil → Broker ulash')
+    if (!copiers.length) throw new Error('Avval nusxalovchi hisobini ulang: Profil → Broker ulash')
     for (const a of copiers) {
       const ids = a.followTraderIds ?? []
       // Bo'sh ro'yxat — hammasini nusxalaydi, bu treyder ham ichida.

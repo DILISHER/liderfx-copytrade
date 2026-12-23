@@ -40,7 +40,7 @@ export function TradeCard({ t, note, chats, onSave }: { t: TradeView; note?: Tra
   useEffect(() => { setDraft(note?.text ?? '') }, [note?.text])
 
   const dirty = draft.trim() !== (note?.text ?? '')
-  const who = t.role === 'trader' ? 'Treyder' : t.role === 'copier' ? 'Follower' : null
+  const who = t.role === 'trader' ? 'Treyder' : t.role === 'copier' ? 'Nusxalovchi' : null
 
   const submit = () => {
     onSave(t.key, draft)

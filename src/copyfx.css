@@ -699,3 +699,16 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 @keyframes stOpen { from { opacity: 0; transform: translateY(-6px); } }
 .st-sub { margin: 14px 0 0; font-size: 12px; color: var(--muted); font-weight: 600; }
 .st-fold-title .cfx-h { margin: 0; font-size: 14px; font-weight: 700; }
+
+/* Saqlangan broker hisoblari */
+.saved-acct { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 6px 4px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.saved-acct + .saved-acct { margin-top: 8px; }
+.saved-main { flex: 1; min-width: 0; text-align: left; color: var(--text); }
+.saved-main strong, .saved-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-main strong { font-size: 13.5px; }
+.saved-main small { color: var(--muted); font-size: 11.5px; }
+.saved-btn { flex: 0 0 auto; min-width: 36px; height: 36px; border-radius: 9px; color: var(--muted); font-size: 18px; }
+.saved-btn.text { font-size: 12px; font-weight: 600; color: var(--accent); padding: 0 6px; }
+.saved-btn.ok { color: var(--up); }
+.saved-acct input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--text); font: inherit; font-size: 15px; outline: none; }
+.saved-acct:focus-within { border-color: var(--accent); }

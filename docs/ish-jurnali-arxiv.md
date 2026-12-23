@@ -1,5 +1,9 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Deploy (eb32239); ko'zcha, 21 kun
+- eb32239 push + main + Render deploy (frontend va backend live).
+- Keyin (push + deploy 7ed49ea): balansni yashirish (Asosiy kapital + menyu Hisob holati), "24 kun"→"21 kun", "Kuzatilayotgan treyderlar" faqat ro'yxatdan o'tgan copy-traderga. Build va brauzerda tekshirildi.
+
 ## 2026-12-22 — Prop tasdiqlash ro'yxatdan o'tishda, "Broker hisobi"
 - Prop tasdiqlash endi Ro'yxatdan o'tish → "Treyder" ichida (alohida oyna va Profil qatori yo'q).
 - Profil: "Broker hisobi" va "To'lov usullari" (hozircha bo'sh oyna). To'lov usuli hali o'ylanmoqda. Push qilinmadi.
