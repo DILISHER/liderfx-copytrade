@@ -159,7 +159,6 @@ if action in ("account", "check"):
 # NAS100 / USTEC / US100, GER40 / DE40 / DAX40 kabi. Quyidagi guruhlar
 # bir xil instrumentning sinonimlarini bog'laydi.
 from history import build_history
-import open_guard
 from liderfx_symbols import INDEX_ALIASES, canonical_symbol, normalize_symbol, strip_market_suffix
 
 _symbol_cache = {"at": 0.0, "names": [], "canonical": {}}
@@ -292,8 +291,9 @@ def send_result(command_id, payload):
 
 
 def do_open(command_id, command):
-    comment = str(command.get("comment", "LiderFX"))[:31]
-    if open_guard.already_open(comment, mt5.positions_get(), MAGIC):
+    # Shu treyder bitimining nusxasi terminalda bor bo'lsa, ikkinchisi ochilmaydi.
+    comment = str(command.get("comment", ""))[:31]
+    if comment.startswith("LF:") and any(p.magic == MAGIC and p.comment == comment for p in mt5.positions_get() or []):
         send_result(command_id, {"ok": True, "duplicate": True})
         return
     symbol = resolve_symbol(command.get("symbol", ""))
@@ -317,7 +317,7 @@ def do_open(command_id, command):
         "price": price,
         "deviation": deviation,
         "magic": MAGIC,
-        "comment": comment,
+        "comment": str(command.get("comment", "LiderFX"))[:31],
         "type_time": mt5.ORDER_TIME_GTC,
         "type_filling": filling_for(symbol),
     }
@@ -327,13 +327,9 @@ def do_open(command_id, command):
         request["tp"] = tp
     result = mt5.order_send(request)
     if result is None:
-        open_guard.remember(comment, unknown=True)
         send_result(command_id, {"ok": False, "error": f"order_send None: {mt5.last_error()}"})
         return
-    # 10008 PLACED, 10009 DONE, 10010 DONE_PARTIAL: order qabul qilingan. 10012 TIMEOUT: natija noma'lum.
-    ok = result.retcode in (10008, mt5.TRADE_RETCODE_DONE, 10010)
-    if ok or result.retcode == 10012:
-        open_guard.remember(comment, unknown=not ok)
+    ok = result.retcode == mt5.TRADE_RETCODE_DONE
     send_result(command_id, {
         "ok": ok,
         "ticket": result.order,

@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
-import { planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader, createOpenGuard } from './copy.mjs'
+import { planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -851,7 +851,6 @@ const failures = new Map() // key -> ketma-ket xatolar soni
 const failureAt = new Map() // key -> oxirgi xato vaqti
 const sent = new Map() // command id -> key
 const inflight = new Map() // buyruq kaliti -> yuborilgan vaqt (javob kelguncha)
-const openGuard = createOpenGuard() // bajarilgan, lekin hali oqimda ko'rinmagan ochishlar
 let lastCopyWarn = 0
 let lastTerminalRestart = 0
 let tradeFlagRestarts = 0
@@ -982,7 +981,6 @@ function startWorker(account, terminalPath, portable) {
             if (count === 3) log(`  ${account.login}: ${key} — 3 marta xato, 2 daqiqadan keyin qayta urinamiz`)
           }
         } else if (key) {
-          if (key.includes(':open:')) openGuard.done(key)
           failures.delete(key)
           failureAt.delete(key)
           const requested = Number(message.requested_volume) || 0
@@ -1028,7 +1026,6 @@ function sendCommand(accountId, command, key) {
 }
 
 function shouldSend(key) {
-  if (openGuard.blocked(key)) return false
   if ((failures.get(key) || 0) >= 3) {
     // Vaqtinchalik xato (masalan Algo Trading o‘chiq) abadiy bloklamasin.
     if (Date.now() - (failureAt.get(key) || 0) > (key.includes(':modify:') ? 30000 : 120000)) {
@@ -1186,7 +1183,6 @@ function copyTick() {
       const tt = traderTicketFromComment(p.comment)
       if (tt) currentCopy.set(tt, Number(p.ticket))
     }
-    for (const tt of currentCopy.keys()) openGuard.seen(`${copier.account.id}:open:${tt}`)
     for (const tt of prevCopy.keys()) {
       if (currentCopy.has(tt)) continue
       const bkey = `${copier.account.id}:${tt}`
