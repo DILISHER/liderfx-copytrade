@@ -12,11 +12,16 @@ import { loadSaved, mergeSaved, savedId } from '../utils/savedAccounts'
 // Portfel = ulangan MT5 hisoblar. Nusxalovchi kartasi: kimdan nusxalayotgani, o'z hisobi, lot va risk.
 // Pul ilovada emas, brokerda turadi: depozit va yechish faqat broker kabinetida.
 
-const STATUS_LABEL: Record<Mt5Account['status'], string> = {
-  pending: 'Kutilmoqda',
-  deployed: 'Ishlayabdi',
-  error: 'Xato',
-  stopped: 'To‘xtagan',
+// Agent har 15 soniyada yangilab turadi; 2 daqiqa jim bo'lsa, kompyuter bilan aloqa yo'q.
+const STALE_MS = 120_000
+
+// Hisob nega ishlamayapti (ishlayotgan bo'lsa null).
+function accountProblem(account: Mt5Account) {
+  if (account.status === 'pending') return 'Hisob MT5 ga ulanmoqda, biroz kuting.'
+  if (account.status !== 'deployed') return account.statusMessage || 'Hisob MT5 ga ulanmagan.'
+  const seen = account.positionsUpdatedAt ? Date.parse(account.positionsUpdatedAt) : NaN
+  if (Number.isFinite(seen) && Date.now() - seen > STALE_MS) return 'LiderFX kompyuteri bilan aloqa yo‘q. Kompyuter va agent yoqilganini tekshiring.'
+  return null
 }
 
 const usd = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : `$${money(v, 2)}`)
@@ -34,6 +39,9 @@ export function Portfolio() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [accountBusy, setAccountBusy] = useState(false)
   const [saved, setSaved] = useState(loadSaved)
+  // Yorliq bosilganda ochiladigan izoh.
+  const [info, setInfo] = useState<{ id: string; kind: 'role' | 'status' } | null>(null)
+  const toggleInfo = (id: string, kind: 'role' | 'status') => setInfo((prev) => (prev?.id === id && prev.kind === kind ? null : { id, kind }))
   const [directory, setDirectory] = useState<PublicTrader[]>([])
 
   // Foydalanuvchi hisoblarga bergan nomlar va treyderlar nomi.
@@ -173,6 +181,52 @@ export function Portfolio() {
           return pub ? pub.ownerName || pub.loginMasked : 'Treyder'
         })
         const source = chosenNames.join(', ')
+        const ownSource = ownTraders.find((t) => chosenIds.includes(t.id))
+        const problem = isTrader
+          ? accountProblem(account)
+          : !source ? 'Treyder tanlanmagan. Treyderlar bo‘limida tanlang.'
+          : account.paused ? 'Nusxalash o‘chirilgan. Tepadagi tugma bilan yoqing.'
+          : accountProblem(account) ?? (ownSource && accountProblem(ownSource) ? `Treyder hisobi (${nameOf(ownSource)}) hozir faol emas.` : null)
+        const chips = (
+          <div className="cp-chips">
+            <button type="button" className="cp-chip role" aria-expanded={info?.id === account.id && info.kind === 'role'} onClick={() => toggleInfo(account.id, 'role')}>
+              {isTrader ? 'Treyder' : 'Nusxalanayotgan hisob'}<i aria-hidden="true">i</i>
+            </button>
+            <button type="button" className={`cp-chip ${problem ? 'off' : 'on'}`} aria-expanded={info?.id === account.id && info.kind === 'status'} onClick={() => toggleInfo(account.id, 'status')}>
+              {problem ? 'Faolmas' : 'Faol'}<i aria-hidden="true">i</i>
+            </button>
+          </div>
+        )
+        const explain = info?.id === account.id && (
+          <p className="cp-explain" role="status">
+            {info.kind === 'role'
+              ? isTrader
+                ? `Bu treyder hisobi: undagi bitimlar uni tanlagan hisoblarga nusxalanadi.`
+                : source
+                  ? `«${nameOf(account)}» hisobiga ${source} bitimlari nusxalanadi.`
+                  : `«${nameOf(account)}» hisobiga hali hech kimning bitimi nusxalanmaydi.`
+              : problem
+                ? `Faolmas: ${problem}`
+                : isTrader
+                  ? 'Faol: hisob MT5 ga ulangan, bitimlari nusxalashga tayyor.'
+                  : `Faol: ${source} bitim ochsa, «${nameOf(account)}» hisobida ham ochiladi, yopsa yopiladi.`}
+            {info.kind === 'status' && (
+              <span>{isTrader
+                ? 'Qachon ishlaydi: hisob ulangan va LiderFX kompyuteri yoqiq bo‘lsa.'
+                : 'Qachon ishlaydi: tugma yoqilgan, treyder tanlangan, hisob ulangan va LiderFX kompyuteri yoqiq bo‘lsa.'}</span>
+            )}
+          </p>
+        )
+        const trash = (
+          <button className="acct-trash" type="button" aria-label="Hisobni o‘chirish" title="Hisobni o‘chirish" onClick={() => setConfirmDelete(account.id)}><Icon name="trash" size={18} /></button>
+        )
+        const confirmRow = (
+          <div className="acct-foot">
+            <span>Hisob o‘chirilsinmi?</span>
+            <button className="btn-small danger" type="button" disabled={accountBusy} onClick={() => void removeAccount(account.id)}>Ha, o‘chirish</button>
+            <button className="btn-small outline neutral" type="button" onClick={() => setConfirmDelete(null)}>Yo‘q</button>
+          </div>
+        )
         return (
           <section className={`panel acct ${isTrader ? 'is-trader' : 'is-copier'}`} key={account.id}>
             {isTrader ? (<>
@@ -183,10 +237,8 @@ export function Portfolio() {
                   <small>{account.server} · {account.loginMasked}</small>
                 </div>
               </div>
-              <div className="acct-tags">
-                <span className="acct-role">Treyder</span>
-                <span className={`badge ${account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>{STATUS_LABEL[account.status]}</span>
-              </div>
+              {chips}
+              {explain}
               <div className="acct-money">
                 <div>
                   <small>Equity</small>
@@ -200,23 +252,20 @@ export function Portfolio() {
                 <span className="cp-avatar">{source ? source.slice(0, 2).toUpperCase() : '?'}</span>
                 <div className="acct-id">
                   <strong>{source || 'Treyder tanlanmagan'}</strong>
-                  <small>{!source ? 'Hech kimni nusxalamayapsiz' : account.paused ? `${source}dan nusxalash to‘xtatilgan` : `${source}dan nusxalayapsiz`}</small>
+                  <small>{!source ? 'Hech kimni nusxalamayapsiz' : problem ? `${source}dan hozir nusxalanmayapti` : `${source}dan nusxalayapsiz`}</small>
                 </div>
                 {source && (
                   <input type="checkbox" className="sw sw-sm" checked={!account.paused} disabled={accountBusy} onChange={() => void togglePause(account)} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
                 )}
               </div>
               <div className="cp-me">
-                <div className="cp-me-top">
-                  <strong>{nameOf(account)}</strong>
-                  <span className="acct-role">Nusxalovchi</span>
-                  <span className={`badge ${account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>{STATUS_LABEL[account.status]}</span>
-                </div>
+                <strong>{nameOf(account)}</strong>
                 <small>{account.server} · {account.loginMasked}</small>
               </div>
-              {!source && <p className="acct-chosen">Treyderlar bo‘limida treyderni tanlang.</p>}
+              {chips}
+              {explain}
             </>)}
-            {account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
+            {account.status === 'error' && account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
 
             {positions.length > 0 && (
               <div className="acct-pos">
@@ -279,21 +328,12 @@ export function Portfolio() {
                 key={account.id}
                 account={account}
                 traderAccounts={ownTraders}
+                action={confirmDelete === account.id ? undefined : trash}
                 onSaved={() => setReloadKey((value) => value + 1)}
               />
             )}
 
-            <div className="acct-foot">
-              {confirmDelete === account.id ? (
-                <>
-                  <span>Hisob o‘chirilsinmi?</span>
-                  <button className="btn-small danger" type="button" disabled={accountBusy} onClick={() => void removeAccount(account.id)}>Ha, o‘chirish</button>
-                  <button className="btn-small outline neutral" type="button" onClick={() => setConfirmDelete(null)}>Yo‘q</button>
-                </>
-              ) : (
-                <button className="acct-trash" type="button" aria-label="Hisobni o‘chirish" title="Hisobni o‘chirish" onClick={() => setConfirmDelete(account.id)}><Icon name="trash" size={18} /></button>
-              )}
-            </div>
+            {confirmDelete === account.id ? confirmRow : isTrader && <div className="acct-foot">{trash}</div>}
           </section>
         )
       })}

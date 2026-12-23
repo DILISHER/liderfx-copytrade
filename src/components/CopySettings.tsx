@@ -1,32 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Icon } from './Icons'
 import { listPublicTraders, normalizeBalance, setMt5AccountSettings, type Mt5Account, type PublicTrader } from '../backend'
 import { BASKET_SQUAD } from '../features'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
 
 const MODE_LABEL: Record<LotMode, string> = {
-  proportional: 'Balansga mos (proporsional)',
-  fixed: 'Belgilangan lot',
-  percent: 'Treyder lotidan foiz',
+  proportional: 'Balansga mos',
+  fixed: 'Fix lot',
+  percent: 'Foiz',
 }
 
-function hintFor(mode: LotMode, value: number, balance: number | null, traderBalance: number | null, balanceCurrency?: string | null, traderCurrency?: string | null) {
+function hintFor(mode: LotMode, value: number) {
   if (mode === 'fixed') return `Har bir bitimda ${value || 0.01} lot ochiladi.`
   if (mode === 'percent') return `Har bir bitimda treyder lotining ${value || 0}% i ochiladi (100% = teng lot).`
-  const nb = normalizeBalance(balance, balanceCurrency)
-  const ntb = normalizeBalance(traderBalance, traderCurrency)
-  if (Number.isFinite(nb) && Number.isFinite(ntb) && ntb > 0) {
-    const ratio = (nb / ntb) * 100
-    return `Hajm treyder lotiga nisbatan ≈ ${ratio.toFixed(1)}% bo‘ladi (balansingiz / treyder balansi).`
-  }
-  return 'Hajm treyder loti × (sizning balansingiz / treyder balansi) qoidasi bilan hisoblanadi.'
+  return 'Lot balanslar nisbati bo‘yicha hisoblanadi.'
 }
 
-export function CopySettings({ account, traderBalance, traderCurrency, traderAccounts, onSaved }: {
+export function CopySettings({ account, traderBalance, traderCurrency, traderAccounts, action, onSaved }: {
   account: Mt5Account
   traderBalance?: number | null
   traderCurrency?: string | null
   traderAccounts?: Mt5Account[]
+  action?: ReactNode
   onSaved: () => void
 }) {
   const [mode, setMode] = useState<LotMode>(account.lotMode)
@@ -36,6 +32,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const selectedIds = account.followTraderIds ?? []
   const [weights, setWeights] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(account.followWeights ?? {}).map(([k, v]) => [k, String(v)])))
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [directory, setDirectory] = useState<PublicTrader[]>([])
@@ -106,25 +103,35 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const primaryTrader = mergedTraders.find((t) => selectedIds.includes(t.id)) || null
   const effTraderBalance = traderBalance ?? primaryTrader?.balance ?? null
   const effTraderCurrency = traderCurrency ?? primaryTrader?.currency ?? null
+  // Proporsional rejimda: treyder 1 lot ochsa, shu hisobda necha lot ochiladi.
+  const ratio = effTraderBalance != null && effTraderBalance > 0 && account.balance != null
+    ? normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)
+    : null
+
   return (
-    <div className="cs2">
-      <details className="cs2-details">
-        <summary>
-          <span>Lot va riskni sozlash</span>
-          <small>{MODE_LABEL[mode]}{mode !== 'proportional' ? ` · ${value}${mode === 'percent' ? '%' : ' lot'}` : ''}</small>
-        </summary>
+    <div className="ls">
+      <div className="ls-row">
+        <button type="button" className="ls-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="settings" size={17} />
+          <span>
+            <strong>Lot va riskni sozlash</strong>
+            <small>{MODE_LABEL[mode]}{mode !== 'proportional' ? ` ${value}${mode === 'percent' ? '%' : ''}` : ''} · eng ko‘pi {maxLot} lot</small>
+          </span>
+          <b aria-hidden="true">{open ? '−' : '+'}</b>
+        </button>
+        {action}
+      </div>
 
-        <div className="cs2-body">
-          <label className="cfx-field">
-            <span>Hajm rejimi</span>
-            <select value={mode} onChange={(e) => setMode(e.target.value as LotMode)}>
-              {(Object.keys(MODE_LABEL) as LotMode[]).map((key) => (
-                <option key={key} value={key}>{MODE_LABEL[key]}</option>
-              ))}
-            </select>
-          </label>
+      {open && (
+        <div className="ls-body">
+          <p className="cfx-hint">Treyder bitimi hisobingizda necha lot bilan ochilishini shu yerda belgilaysiz.</p>
+          <div className="seg seg-sm ls-modes" role="radiogroup" aria-label="Hajm rejimi">
+            {(Object.keys(MODE_LABEL) as LotMode[]).map((key) => (
+              <button key={key} type="button" role="radio" aria-checked={mode === key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)}>{MODE_LABEL[key]}</button>
+            ))}
+          </div>
 
-          <div className="cfx-grid" style={{ marginTop: 0 }}>
+          <div className="ls-fields">
             {mode !== 'proportional' && (
               <label className="cfx-field">
                 <span>{mode === 'fixed' ? 'Lot (har bitim)' : 'Treyder lotidan, %'}</span>
@@ -140,22 +147,16 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
               </label>
             )}
             <label className="cfx-field">
-              <span>Maksimal lot</span>
+              <span>Eng katta lot</span>
               <input type="number" inputMode="decimal" min={0.01} max={1000} step={0.01} value={maxLot} onChange={(e) => setMaxLot(e.target.value)} />
             </label>
           </div>
 
-          <p className="cfx-hint" style={{ marginTop: 0 }}>{hintFor(mode, Number(value), account.balance, effTraderBalance, account.currency, effTraderCurrency)}</p>
-
-          {mode === 'proportional' && account.balance != null && effTraderBalance != null && effTraderBalance > 0 && (
-            <div className="note info" style={{ margin: '10px 0' }}>
-              <span>⚖️</span>
-              <span>
-                Risk nisbati: <strong>{((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100).toFixed(1)}%</strong>.
-                Treyder 1 lot ochsa, sizga ≈ {Math.max(0.01, Math.round((normalizeBalance(account.balance, account.currency) / normalizeBalance(effTraderBalance, effTraderCurrency)) * 100) / 100)} lot tushadi.
-              </span>
-            </div>
-          )}
+          <p className="cfx-hint">
+            {mode === 'proportional' && ratio != null
+              ? `Treyder 1 lot ochsa, sizda ≈ ${Math.max(0.01, Math.round(ratio * 100) / 100)} lot ochiladi.`
+              : hintFor(mode, Number(value))}
+          </p>
 
           {BASKET_SQUAD && mode === 'proportional' && selectedIds.length > 1 && (
             <>
@@ -179,8 +180,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
             {busy ? 'Saqlanmoqda…' : 'Sozlamani saqlash'}
           </button>
         </div>
-      </details>
-      <p className="cfx-hint">Treyder bitimi hisobingizda qancha lot bilan ochilishini va eng katta lotni belgilaydi. O‘zgartirish uchun panelni bosing.</p>
+      )}
     </div>
   )
 }

@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Kanallarga signal uzatish (push, main, deploy: 986c43e live)
+- server/channels.mjs (+test), index.mjs, Channels.tsx, Profil → Kanallarim. Treyder bitim ochsa, yoqilgan kanallarga (10 tagacha) juftlik/yo'nalish/kirish/SL/TP ketadi.
+- Bot kanalga admin qilinsa o'zi ulanadi; faqat o'zi admin bo'lgan kanal. Build, 62 test, namuna o'tdi; haqiqiy kanalda sinalmagan.
+- Keyingi qadam: egasi botni kanalga qayta admin qiladi va demo hisobda bitim ochib sinaydi.
+
 ## 2026-12-23 — Biznes reja va AI agent muhokamasi (kod o'zgarmadi)
 - Claude Doc: "LiderFX: pul ishlash yo'llari va biznes reja".
 - AI agent taklifi: asos AI'siz (lot/risk hisobi, tayyor javoblar, spam filtr), qolgan savollarga Gemini tekin varianti. Egasi hali "boshla" demagan.
