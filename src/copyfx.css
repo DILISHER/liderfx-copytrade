@@ -646,3 +646,32 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .cap-free { color: var(--muted); font-size: 12px; margin: 2px 0; }
 .cap-free b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 4px; }
 .stats3.two { grid-template-columns: repeat(2, 1fr); }
+
+/* Haqiqiy treyder sahifasi */
+.tp .detail-title { flex: 1; min-width: 0; }
+.tp .detail-hero .avatar.lg { flex: 0 0 auto; }
+.tp .stats-strip, .tp .seg, .tp .chart-card, .tp .whatif-card, .tp .dna-card { margin: 0; }
+.tp-duo { display: grid; grid-template-columns: 1fr 1.2fr; gap: 10px; }
+.real-trader .tp-ring { align-items: center; justify-content: center; }
+.tp-ring svg { width: 96px; height: 96px; }
+.tp-ring circle { fill: none; stroke: var(--surface-2); stroke-width: 8; }
+.tp-ring circle.val { stroke: var(--up); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 40px 40px; animation: tpRing 1s ease-out; }
+.tp-ring text { fill: var(--text); font-size: 16px; font-weight: 800; text-anchor: middle; }
+.tp-ring small, .tp-nums small { color: var(--muted); font-size: 11px; }
+.tp-nums div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.real-trader .tp-nums { justify-content: space-around; }
+.tp-months { display: flex; gap: 8px; }
+.tp-months > div { flex: 1; min-width: 0; max-width: 56px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; }
+.tp-months span { height: 90px; width: 100%; display: flex; align-items: flex-end; }
+.tp-months i { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--up); transform-origin: bottom; animation: tpGrow .7s ease-out backwards; }
+.tp-months i.down { background: var(--down); }
+.tp-bar > div { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 5px; }
+.tp-bar p { height: 6px; border-radius: 6px; background: var(--surface-2); margin: 0; overflow: hidden; }
+.tp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f0a63a, #ef4d5a); transform-origin: left; animation: barFill .8s ease-out backwards; }
+.tp-split { display: flex; gap: 3px; height: 14px; border-radius: 8px; overflow: hidden; animation: barFill .8s ease-out; transform-origin: left; }
+.tp-leg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tp-leg i { width: 9px; height: 9px; border-radius: 3px; }
+.tp-leg span { flex: 1; }
+@keyframes tpRing { from { stroke-dasharray: 0 100; } }
+@keyframes tpGrow { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .tp * { animation: none !important; } }

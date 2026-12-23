@@ -137,7 +137,7 @@ export function Portfolio() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts, registeredTrader])
 
-  const shownEquity = useCountUp(totals.equity)
+  const shownBalance = useCountUp(totals.balance)
   const profitPct = totals.balance > 0 ? (totals.profit / totals.balance) * 100 : 0
   // Kapital taqsimoti: har bir follower hisobining jami equity'dagi ulushi.
   const shares = capital
@@ -151,8 +151,8 @@ export function Portfolio() {
   return (
     <div className="screen pf2">
       <section className="pf-hero">
-        <div className="pf-hero-label">Jami equity<InfoTip term="equity" /></div>
-        <div className="pf-hero-num">{loading ? '…' : totals.has ? usd(shownEquity) : '—'}</div>
+        <div className="pf-hero-label">Jami balans</div>
+        <div className="pf-hero-num">{loading ? '…' : totals.has ? usd(shownBalance) : '—'}</div>
         <div className={`pf-chip ${totals.profit >= 0 ? 'up' : 'down'}`}>
           Ochiq P&amp;L<InfoTip term="openpl" />
           <b>{loading ? '…' : `${signed(totals.profit)} · ${totals.profit >= 0 ? '+' : '−'}${Math.abs(profitPct).toFixed(2)}%`}</b>
@@ -170,7 +170,7 @@ export function Portfolio() {
           </div>
         )}
         <div className="pf-row">
-          <div><small>Balans</small><b>{loading ? '…' : totals.has ? usd(totals.balance) : '—'}</b></div>
+          <div><small>Equity<InfoTip term="equity" /></small><b>{loading ? '…' : totals.has ? usd(totals.equity) : '—'}</b></div>
           <div><small>Bo‘sh marja<InfoTip term="freemargin" /></small><b>{loading ? '…' : totals.has ? usd(totals.free) : '—'}</b></div>
           <div><small>Hisoblar</small><b>{loading ? '…' : accounts.length}</b></div>
         </div>

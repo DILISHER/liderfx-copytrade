@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Jurnal izohi → bitim chati (treyder + followerlar)
+- `server/tradeChat.mjs` (+test), `trade_comments` jadvali, `trade_trackers.source_ticket`; `TradeChat.tsx` (TradeCard ichida, 5 s yangilanadi). Eski shaxsiy izohlar ochilmaydi, faqat egasiga ko'rinadi.
+- CORS'ga PATCH, DELETE qo'shildi (onrender saytidan sozlamalar/o'chirish so'rovlari o'tmasdi).
+- Tekshirildi: build, 52/52 test, haqiqiy server + sqlite bilan yozish/o'qish/ruxsat. Postgres'da sinalmagan. Eski yopilgan nusxa bitimlarda chat bo'lmaydi.
+- Push qilinmadi. Chat ishlashi uchun backend (`main`) deploy kerak.
+
 ## 2026-12-22 — Treyder profili: yo'nalish, ijtimoiy tarmoqlar, DNA moslik
 - Ism tagida `yo'nalish · N nusxalovchi`; `TraderSocials.tsx` (bosilsa ochiladi); `DnaMatch.tsx` + `utils/dna.ts` (6 o'q, follower 6 savolga javob beradi, faqat localStorage).
 - Haqiqiy treyderlarda `socials`, `avgHoldHours`, `slPct` hali yo'q: "qo'shilmagan" / "tarix yetarli emas" chiqadi. Keyingi qadam: username'larni olish, ko'rsatkichlarni server tarixidan hisoblash.

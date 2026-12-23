@@ -18,6 +18,11 @@ test('statistika: uslub, risk, bir vaqtdagi risk, pasayish', () => {
   assert.equal(computeStats([t(1, 300, 1, 100, 1)]).style, 'day')
   assert.equal(computeStats([t(1, 3000, 1, 100, 1)]).style, 'swing')
   assert.equal(computeStats([]), null)
+  assert.equal(s.curve.length, 3)
+  assert.equal(Math.round(s.curve.at(-1)[1] * 10) / 10, s.returnPct)
+  assert.equal(s.recent[0].pct, 3)
+  assert.deepEqual(s.symbolCounts, [['EURUSD', 3]])
+  assert.equal(s.months.length, 1)
 })
 
 test('hujjat: majburiy maydonlar va fayl turi tekshiriladi', () => {

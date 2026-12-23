@@ -73,12 +73,16 @@ export interface TraderStats {
   trades: number; since: number; winRate: number; profitFactor: number | null; returnPct: number; maxDrawdown: number
   worstLoss: number; medianHoldMinutes: number; style: 'scalper' | 'day' | 'swing'; avgRisk: number | null
   maxRisk: number | null; maxOpenRisk: number | null; withSlPct: number; symbols: string[]
+  curve?: [number, number][]; months?: [string, number][]; symbolCounts?: [string, number][]
+  recent?: { symbol: string; time: number; pct: number }[]
 }
 export interface TraderProfile {
   id: string; name: string; server: string; tradeMode: 'demo' | 'live' | null; tradingSince: string | null
   socials: { telegram?: string; instagram?: string; youtube?: string }
   score?: number
   price?: number; locked?: boolean; own?: boolean; paidUntil?: number | null
+  fee?: number | null
+  positions?: { symbol: string; side: 'BUY' | 'SELL'; entry: number }[]
   stats: TraderStats | null; statsUpdatedAt: string | null
   proofs: { firm: string; phase: string; accountSize: number | null; payout: number | null }[]
 }

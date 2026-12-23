@@ -50,7 +50,22 @@ export function computeStats(history) {
   const symbols = new Map()
   for (const t of trades) symbols.set(t.symbol, (symbols.get(t.symbol) ?? 0) + 1)
 
+  // Grafiklar uchun: faqat foizlar (pul summasi yo'q).
+  const rows = trades.filter((t) => t.balance > 0).map((t) => ({ symbol: t.symbol, time: t.closeTime, r: t.profit / t.balance }))
+  let total = 1
+  const points = rows.map((x) => [x.time, round(((total *= Math.max(0, 1 + x.r)) - 1) * 100, 2)])
+  const step = Math.ceil(points.length / 300) || 1
+  const months = new Map()
+  for (const x of rows) {
+    const key = new Date(x.time * 1000).toISOString().slice(0, 7)
+    months.set(key, (months.get(key) ?? 1) * Math.max(0, 1 + x.r))
+  }
+
   return {
+    curve: points.filter((_, i) => i % step === 0 || i === points.length - 1),
+    months: [...months].slice(-6).map(([month, v]) => [month, round((v - 1) * 100, 2)]),
+    recent: rows.slice(-20).reverse().map((x) => ({ symbol: x.symbol, time: x.time, pct: round(x.r * 100, 2) })),
+    symbolCounts: [...symbols].sort((a, b) => b[1] - a[1]).slice(0, 4),
     trades: trades.length,
     since: trades.reduce((m, t) => Math.min(m, t.openTime), Infinity),
     winRate: round((wins.length / trades.length) * 100),

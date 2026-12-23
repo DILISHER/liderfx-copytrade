@@ -42,7 +42,7 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
     <div className="panel">
       {p.locked ? (
         <>
-          <p className="st-text"><Icon name="lock" size={14} /> Username, ijtimoiy tarmoqlar va nusxalash obunadan keyin ochiladi.</p>
+          <p className="st-text"><Icon name="lock" size={14} /> Username va nusxalash obunadan keyin ochiladi.</p>
           <button type="button" className="btn-primary block" onClick={() => setMessage('To‘lov usuli tayyorlanmoqda. Tez orada ochiladi.')}>Obuna bo‘lish · ${p.price} / 30 kun</button>
           <button type="button" className="btn-outline block" disabled><Icon name="lock" size={15} /> Nusxalashni boshlash</button>
         </>

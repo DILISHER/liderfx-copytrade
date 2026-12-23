@@ -2,6 +2,7 @@ import { useHideBalance } from '../hooks/useHideBalance'
 import { useEffect, useState } from 'react'
 import { getBackendSession, listMt5Accounts, normalizeBalance, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
+import { useRegRole } from '../hooks/useRegRole'
 import { Icon } from './Icons'
 import { ModeBadge, useAccountMode } from './ModeBadge'
 import type { Tab } from '../types'
@@ -50,7 +51,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  // Suzuvchi hisob paneli: ulangan follower hisoblar umumiy equity/balansi (menyu ochilganda yangilanadi).
+  // Suzuvchi hisob paneli: ulangan hisoblar umumiy equity/balansi (menyu ochilganda yangilanadi).
   const [accounts, setAccounts] = useState<Mt5Account[] | null>(null)
   useEffect(() => {
     if (!open || !getBackendSession()) return
@@ -61,11 +62,14 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
 
   const mode = useAccountMode(String(open))
   const [hidden, toggleHidden] = useHideBalance()
+  const registeredTrader = useRegRole(open) === 'trader'
 
   if (!open) return null
-  const copiers = (accounts ?? []).filter((a) => a.role === 'copier')
+  // Treyderda hamma hisoblari; boshqalarda follower hisoblar (bo'lmasa borlari).
+  const followers = (accounts ?? []).filter((a) => a.role === 'copier')
+  const shown = registeredTrader || followers.length === 0 ? accounts ?? [] : followers
   const sum = (pick: (a: Mt5Account) => number | null | undefined) =>
-    copiers.reduce((t, a) => { const v = normalizeBalance(pick(a) ?? null, a.currency); return Number.isFinite(v) ? t + v : t }, 0)
+    shown.reduce((t, a) => { const v = normalizeBalance(pick(a) ?? null, a.currency); return Number.isFinite(v) ? t + v : t }, 0)
   const equity = sum((a) => a.equity ?? a.balance)
   const balance = sum((a) => a.balance)
   const profit = sum((a) => a.profit ?? 0)
@@ -87,7 +91,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
           <span className="label-sm">Hisob holati</span>
           {accounts === null && getBackendSession()
             ? <strong>…</strong>
-            : copiers.length === 0
+            : shown.length === 0
               ? <strong style={{ fontSize: 14 }}>Hisob ulanmagan</strong>
               : (
                 <>

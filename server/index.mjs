@@ -375,8 +375,14 @@ async function traderProfile(accountId, viewerId) {
     server: account.server,
     tradeMode: account.trade_mode ?? null,
     tradingSince: registered ? reg.tradingSince || null : null,
-    // Obuna to'lanmaguncha username va havolalar serverdan umuman chiqmaydi.
-    socials: registered && unlocked ? reg.externalAccounts ?? {} : {},
+    // Ijtimoiy tarmoqlar hozircha yopiq: serverdan chiqmaydi.
+    socials: {},
+    fee: registered && Number(reg.fee) > 0 ? Number(reg.fee) : null,
+    // Ochiq bitimlar — faqat obunasi borlarga (yoki bepul treyderda).
+    positions: unlocked
+      ? parsePositionsJson((await getPositionsMap([accountId])).get(accountId)?.positions ?? '[]')
+        .map((p) => ({ symbol: p.symbol, side: Number(p.type) === 1 ? 'SELL' : 'BUY', entry: p.price_open }))
+      : [],
     price: await subs.price(accountId),
     locked: !unlocked,
     own,
