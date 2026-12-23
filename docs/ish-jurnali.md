@@ -8,6 +8,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-23 — Statistika sahifasi (push QILINMAGAN)
 - Soat bo‘yicha grafik olib tashlandi; simvollar qayta chizildi; ochilish vaqti, kunlik bitim soni, lot statistikasi qo‘shildi.
 - Fayllar: `src/components/TradeStats.tsx`, `TradingPages.tsx`, CSS. Build va namunada tekshirildi.
+- Keyin simvol, ochilish vaqti va lot panellari bosib ochiladigan qilindi.
 - Keyingi: foydalanuvchi ko‘rib ruxsat bersa push + deploy.
 
 ## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push QILINMAGAN)

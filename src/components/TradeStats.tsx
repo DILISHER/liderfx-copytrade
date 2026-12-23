@@ -1,11 +1,10 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { money } from '../utils/format'
 
 // Statistika sahifasi bloklari: simvollar, bitim ochilish vaqti, bitimlar soni va lot.
 export type StatTrade = { symbol: string; pnl: number; volume: number; openedAt: number | null }
 
 const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#94a3b8']
-const DAY_SHORT = ['Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha', 'Ya']
 const DAY_FULL = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba']
 const PARTS = [
   { label: 'Tun', range: '00:00–06:00', icon: '🌙' },
@@ -17,6 +16,20 @@ const PARTS = [
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0)
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
 const lot = (v: number) => v.toFixed(2)
+
+// Bosilganda ochiladigan panel: `preview` doim ko'rinadi, `children` ochilganda chiqadi.
+function Foldable({ title, preview, children }: { title: string; preview: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className={`panel st-fold ${open ? 'open' : ''}`}>
+      <button type="button" className="st-fold-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="st-fold-title"><span className="cfx-h">{title}</span><i aria-hidden="true">⌄</i></span>
+        {preview}
+      </button>
+      {open && <div className="st-fold-body">{children}</div>}
+    </section>
+  )
+}
 
 function SymbolBlock({ trades }: { trades: StatTrade[] }) {
   const map = new Map<string, { count: number; wins: number; pnl: number; lots: number }>()
@@ -42,19 +55,18 @@ function SymbolBlock({ trades }: { trades: StatTrade[] }) {
   const least = list[list.length - 1]
 
   return (
-    <section className="panel">
-      <h3 className="cfx-h">Simvol bo‘yicha</h3>
-      <div className="st-donut-row">
-        <div className="st-donut" style={{ background: `conic-gradient(${gradient})` }} role="img" aria-label="Bitimlar ulushi simvol bo‘yicha">
-          <div><b>{trades.length}</b><small>bitim</small></div>
-        </div>
-        <ul className="st-legend">
+    <Foldable title="Simvol bo‘yicha" preview={
+      <span className="st-donut-row">
+        <span className="st-donut" style={{ background: `conic-gradient(${gradient})` }}>
+          <span><b>{trades.length}</b><small>bitim</small></span>
+        </span>
+        <span className="st-legend">
           {slices.map((s, i) => (
-            <li key={s.name}><i style={{ background: COLORS[i] }} /><span>{s.name}</span><b>{pct(s.count, trades.length)}%</b></li>
+            <span key={s.name}><i style={{ background: COLORS[i] }} /><span>{s.name}</span><b>{pct(s.count, trades.length)}%</b></span>
           ))}
-        </ul>
-      </div>
-
+        </span>
+      </span>
+    }>
       <div className="st-duo">
         <div><small>Eng ko‘p savdo</small><b>{most[0]}</b><span>{most[1].count} bitim</span></div>
         <div><small>Eng kam savdo</small><b>{least[0]}</b><span>{least[1].count} bitim</span></div>
@@ -73,14 +85,13 @@ function SymbolBlock({ trades }: { trades: StatTrade[] }) {
           </article>
         ))}
       </div>
-    </section>
+    </Foldable>
   )
 }
 
 function TimeBlock({ trades }: { trades: StatTrade[] }) {
   const parts = [0, 0, 0, 0]
   const week = [0, 0, 0, 0, 0, 0, 0]
-  const grid = DAY_SHORT.map(() => [0, 0, 0, 0])
   let total = 0
   for (const t of trades) {
     if (!t.openedAt) continue
@@ -89,41 +100,37 @@ function TimeBlock({ trades }: { trades: StatTrade[] }) {
     const w = (d.getDay() + 6) % 7
     parts[p]++
     week[w]++
-    grid[w][p]++
     total++
   }
   if (!total) return null
   const topPart = parts.indexOf(Math.max(...parts))
   const topDay = week.indexOf(Math.max(...week))
-  const maxCell = Math.max(1, ...grid.flat())
+  const maxDay = Math.max(1, ...week)
 
   return (
-    <section className="panel">
-      <h3 className="cfx-h">Bitimlar qachon ochiladi</h3>
-      <p className="cfx-sub">Eng ko‘p: <b>{DAY_FULL[topDay]}</b> kuni va <b>{PARTS[topPart].label.toLowerCase()}</b> ({PARTS[topPart].range}).</p>
-
-      <div className="st-parts">
-        {PARTS.map((p, i) => (
-          <div key={p.label} className={i === topPart ? 'top' : ''}>
-            <span aria-hidden="true">{p.icon}</span>
-            <b>{parts[i]}</b>
-            <small>{p.label}</small>
-            <em>{pct(parts[i], total)}%</em>
-          </div>
-        ))}
-      </div>
-
-      <div className="st-heat" role="table" aria-label="Hafta kuni va vaqt bo‘yicha ochilgan bitimlar soni">
-        <span />
-        {PARTS.map((p) => <small key={p.label}>{p.range.replace(/:00/g, '')}</small>)}
-        {DAY_SHORT.map((day, w) => [
-          <small key={day} className="d">{day}</small>,
-          ...grid[w].map((n, p) => (
-            <i key={`${day}-${p}`} style={{ '--a': n ? 0.2 + (n / maxCell) * 0.8 : 0 } as CSSProperties} title={`${DAY_FULL[w]}, ${PARTS[p].range}: ${n} bitim`}>{n || ''}</i>
-          )),
-        ])}
-      </div>
-    </section>
+    <Foldable title="Bitimlar qachon ochiladi" preview={
+      <span className="st-fold-sum">
+        <span><small>Eng faol kun</small><b>{DAY_FULL[topDay]}</b></span>
+        <span><small>Eng faol vaqt</small><b>{PARTS[topPart].icon} {PARTS[topPart].label}</b></span>
+      </span>
+    }>
+      <h4 className="st-sub">Kun vaqti bo‘yicha</h4>
+      {PARTS.map((p, i) => (
+        <div className="st-lot" key={p.label}>
+          <span>{p.icon} {p.label}<small>{p.range}</small></span>
+          <div><i style={{ width: `${pct(parts[i], total)}%` }} /></div>
+          <b>{parts[i]} bitim</b>
+        </div>
+      ))}
+      <h4 className="st-sub">Hafta kuni bo‘yicha</h4>
+      {DAY_FULL.map((day, w) => (
+        <div className="st-lot" key={day}>
+          <span>{day}</span>
+          <div><i style={{ width: `${(week[w] / maxDay) * 100}%` }} /></div>
+          <b>{week[w]} bitim</b>
+        </div>
+      ))}
+    </Foldable>
   )
 }
 
@@ -169,14 +176,17 @@ function LotBlock({ trades }: { trades: StatTrade[] }) {
   const maxN = Math.max(...rows.map(([, n]) => n))
 
   return (
-    <section className="panel">
-      <h3 className="cfx-h">Lot hajmi</h3>
+    <Foldable title="Lot hajmi" preview={
+      <span className="st-fold-sum">
+        <span><small>Eng ko‘p ishlatilgan</small><b>{all[0][0]} lot</b></span>
+        <span><small>Jami hajm</small><b>{lot(total)} lot</b></span>
+      </span>
+    }>
       <div className="st-trio">
         <div><small>Eng kichik</small><b>{lot(Math.min(...volumes))}</b><span>lot</span></div>
         <div><small>O‘rtacha</small><b>{lot(total / volumes.length)}</b><span>lot</span></div>
         <div><small>Eng katta</small><b>{lot(Math.max(...volumes))}</b><span>lot</span></div>
       </div>
-      <p className="cfx-sub">Jami ochilgan hajm: <b>{lot(total)} lot</b></p>
       {rows.map(([label, n]) => (
         <div className="st-lot" key={label}>
           <span>{label}</span>
@@ -184,7 +194,7 @@ function LotBlock({ trades }: { trades: StatTrade[] }) {
           <b>{n} bitim</b>
         </div>
       ))}
-    </section>
+    </Foldable>
   )
 }
 
