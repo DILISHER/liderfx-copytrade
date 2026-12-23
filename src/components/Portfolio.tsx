@@ -7,6 +7,7 @@ import { InfoTip } from './InfoTip'
 import { LiveChart } from './LiveChart'
 import { getBackendSession, getMt5Command, listMt5Accounts, normalizeBalance, sendMt5Command, setMt5AccountRole, unlinkMt5Account, waitForBackendSession, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
+import { useRegRole } from '../hooks/useRegRole'
 import { useCountUp } from '../hooks/useCountUp'
 
 // Portfel = ulangan MT5 hisoblar: umumiy balans/equity (broker balansi) va har bir hisob boshqaruvi.
@@ -24,6 +25,7 @@ const SHARE_COLORS = ['#3d7bff', '#2fbf86', '#f0a63a', '#a76bff', '#ef6b8a']
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
 
 export function Portfolio() {
+  const registeredTrader = useRegRole() === 'trader'
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
@@ -117,10 +119,11 @@ export function Portfolio() {
   const bothLive = traderAccount?.status === 'deployed' &&
     copierAccounts.some((account) => account.status === 'deployed')
 
-  // Umumiy ko'rsatkichlar: follower (pul qo'yilgan) hisoblar, hammasi USD ga keltiriladi.
+  // Umumiy ko'rsatkichlar: treyderda hamma hisoblari, boshqalarda follower (pul qo'yilgan) hisoblar; USD da.
+  const capital = registeredTrader || copierAccounts.length === 0 ? accounts : copierAccounts
   const totals = useMemo(() => {
     let balance = 0, equity = 0, profit = 0, free = 0, has = false
-    for (const a of copierAccounts) {
+    for (const a of capital) {
       const b = normalizeBalance(a.balance, a.currency)
       if (Number.isFinite(b)) { balance += b; has = true }
       const e = normalizeBalance(a.equity ?? a.balance, a.currency)
@@ -132,12 +135,12 @@ export function Portfolio() {
     }
     return { has, balance, equity, profit, free }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts])
+  }, [accounts, registeredTrader])
 
   const shownEquity = useCountUp(totals.equity)
   const profitPct = totals.balance > 0 ? (totals.profit / totals.balance) * 100 : 0
   // Kapital taqsimoti: har bir follower hisobining jami equity'dagi ulushi.
-  const shares = copierAccounts
+  const shares = capital
     .map((a) => ({ id: a.id, name: a.loginMasked, value: Math.max(0, normalizeBalance(a.equity ?? a.balance, a.currency) || 0) }))
     .filter((x) => x.value > 0)
   const shareColor = (i: number) => SHARE_COLORS[i % SHARE_COLORS.length]
@@ -221,16 +224,18 @@ export function Portfolio() {
             </div>
             {account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
 
-            <div className="acct-row">
-              <span className="acct-row-label">Hisob roli</span>
-              <div className="seg seg-sm" role="radiogroup" aria-label="Hisob roli">
-                <button type="button" role="radio" aria-checked={!isTrader} className={!isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (isTrader) void toggleRole(account) }}>Follower</button>
-                <button type="button" role="radio" aria-checked={isTrader} className={isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (!isTrader) void toggleRole(account) }}>Treyder</button>
+            {!(registeredTrader && isTrader) && (<>
+              <div className="acct-row">
+                <span className="acct-row-label">Hisob roli</span>
+                <div className="seg seg-sm" role="radiogroup" aria-label="Hisob roli">
+                  <button type="button" role="radio" aria-checked={!isTrader} className={!isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (isTrader) void toggleRole(account) }}>Follower</button>
+                  <button type="button" role="radio" aria-checked={isTrader} className={isTrader ? 'active' : ''} disabled={accountBusy} onClick={() => { if (!isTrader) void toggleRole(account) }}>Treyder</button>
+                </div>
               </div>
-            </div>
-            <p className="cfx-hint" style={{ marginTop: 6 }}>
-              {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Follower: bitimlar shu hisobda nusxalanadi.'}
-            </p>
+              <p className="cfx-hint" style={{ marginTop: 6 }}>
+                {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Follower: bitimlar shu hisobda nusxalanadi.'}
+              </p>
+            </>)}
 
             {positions.length > 0 && (
               <div className="acct-pos">
@@ -317,7 +322,7 @@ export function Portfolio() {
       {accounts.length > 0 && !traderAccount && (
         <p className="mt5-error">Treyder hisobi belgilanmagan — nusxa ochish uchun bitta hisobni Treyder qiling.</p>
       )}
-      {accounts.length > 0 && copierAccounts.length === 0 && (
+      {accounts.length > 0 && copierAccounts.length === 0 && !registeredTrader && (
         <p className="mt5-error">Follower hisobi ulanmagan — nusxa qabul qiluvchi hisob kerak.</p>
       )}
       {copierAccounts.length > 0 && !bothLive && (

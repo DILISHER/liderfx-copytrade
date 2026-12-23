@@ -24,7 +24,7 @@ export function Channels() {
     <div className="screen">
       <section className="panel">
         <p className="st-text">Ochgan bitimlaringiz (juftlik, yo‘nalish, kirish, SL, TP) yoqilgan kanallarga o‘zi boradi. Lot, pul va hisob raqami yuborilmaydi.</p>
-        <p className="st-text">1. <b>@LiderFX_bot</b>’ni kanalingizga admin qiling (post yozish ruxsati bilan).<br />2. Kanal o‘zi ro‘yxatga tushadi. Tushmasa, @username’ini yozing.</p>
+        <p className="st-text">1. <b>@LiderFX_bot</b>’ni kanalingizga admin qiling (post yozish ruxsati bilan).<br />2. Kanal o‘zi ro‘yxatga tushadi (yopiq kanal ham). Tushmasa, ochiq kanalda @username, yopiq kanalda istalgan post havolasini yozing.</p>
       </section>
 
       {list && list.length > 0 && (
@@ -41,8 +41,8 @@ export function Channels() {
 
       <section className="panel">
         <label className="cfx-field">
-          <span>Kanal @username</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="@mening_kanalim" />
+          <span>@username yoki post havolasi</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="@kanalim yoki t.me/c/123456/7" />
         </label>
         <button type="button" className="btn-primary block" disabled={busy || !name.trim()} onClick={() => void run(async () => { await addChannel(name); setName('') })}>Kanal qo‘shish</button>
         {error && <p className="st-error">{error}</p>}

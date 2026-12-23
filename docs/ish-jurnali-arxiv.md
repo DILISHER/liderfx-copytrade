@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Treyder profili: yo'nalish, ijtimoiy tarmoqlar, DNA moslik
+- Ism tagida `yo'nalish · N nusxalovchi`; `TraderSocials.tsx` (bosilsa ochiladi); `DnaMatch.tsx` + `utils/dna.ts` (6 o'q, follower 6 savolga javob beradi, faqat localStorage).
+- Haqiqiy treyderlarda `socials`, `avgHoldHours`, `slPct` hali yo'q: "qo'shilmagan" / "tarix yetarli emas" chiqadi. Keyingi qadam: username'larni olish, ko'rsatkichlarni server tarixidan hisoblash.
+- Namuna sahifasi: `/home/claude/shots/preview_sample.py` (to'qima "Aziz Karimov", repo o'zgarmaydi). Build va 390px tekshirildi. Push qilinmadi.
+
 ## 2026-12-22 — Jonli kotirovka lentasi haqiqiy bozor narxiga o'tdi
 - `src/quotes.ts` (yangi): valyuta/metall biquote.io (kalitsiz; egasi va shartlari noma'lum), oltin/kumush zaxirasi gold-api.com, kripto Binance. 5 soniyada yangilanadi.
 - `QuoteTicker.tsx` rasmdagidek: `EUR/USD 1.0699 ▲`; Dashboard'dagi eski `live` prop olib tashlandi.

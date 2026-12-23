@@ -31,6 +31,7 @@ export function Marketplace({
   const [query, setQuery] = useState('')
   const [risk, setRisk] = useState<RiskLevel | 'all'>('all')
   const [sort, setSort] = useState<SortKey>('roi30d')
+  const [realCount, setRealCount] = useState(0)
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -64,8 +65,6 @@ export function Marketplace({
 
       {segment === 'traders' && (
         <>
-          <RealTraders />
-
           <div className="search-box">
             <Icon name="search" size={18} />
             <input
@@ -91,13 +90,14 @@ export function Marketplace({
             </select>
           </div>
 
-          <div className="result-count">{list.length} {tr('tradersFound')}</div>
+          <div className="result-count">{list.length + (risk === 'all' ? realCount : 0)} {tr('tradersFound')}</div>
 
           <div className="card-list">
+            {risk === 'all' && <RealTraders query={query} onCount={setRealCount} />}
             {list.map((t) => (
               <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
             ))}
-            {list.length === 0 && <div className="empty">{tr('notFound')}</div>}
+            {list.length + (risk === 'all' ? realCount : 0) === 0 && <div className="empty">{tr('notFound')}</div>}
           </div>
         </>
       )}

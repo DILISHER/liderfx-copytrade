@@ -36,8 +36,12 @@ export function createChannels(query, tg) {
 
   // Faqat o'zi admin bo'lgan kanalni ulash mumkin — birovning kanaliga post ketmasligi uchun.
   async function link(userId, ref) {
-    const name = String(ref ?? '').trim().replace(/^(https?:\/\/)?t\.me\//i, '@').replace(/^(?=[A-Za-z])/, '@')
-    if (!/^(@[A-Za-z0-9_]{4,32}|-100\d{5,})$/.test(name)) return { ok: false, error: 'Kanal @username’ini yozing' }
+    const raw = String(ref ?? '').trim()
+    if (/t\.me\/(\+|joinchat\/)/i.test(raw)) return { ok: false, error: 'Taklif havolasi bilan bo‘lmaydi. Botni admin qiling yoki kanaldagi post havolasini yuboring' }
+    // Yopiq kanal posti: t.me/c/<id>/<post>
+    const post = raw.match(/t\.me\/c\/(\d{5,})(\/|$)/i)
+    const name = (post ? `-100${post[1]}` : raw).replace(/^(https?:\/\/)?t\.me\//i, '@').replace(/^(?=[A-Za-z])/, '@')
+    if (!/^(@[A-Za-z0-9_]{4,32}|-100\d{5,})$/.test(name)) return { ok: false, error: 'Kanal @username’ini yoki post havolasini yozing' }
     let chat
     try {
       chat = await tg('getChat', { chat_id: name })

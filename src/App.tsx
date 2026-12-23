@@ -494,7 +494,7 @@ export default function App() {
                 onNotificationsChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
               />
             )}
-            {tab === 'register' && <Registration />}
+            {tab === 'register' && <Registration onDone={() => changeTab('profile')} />}
             {tab === 'security' && (
               <SecurityCenter
                 onClearLocalData={() => {

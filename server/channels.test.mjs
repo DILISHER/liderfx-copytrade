@@ -37,6 +37,18 @@ test('faqat o‘z kanali ulanadi, post yoqilgan kanallarga ketadi', async () => 
   assert.deepEqual(sent, [])
 })
 
+test('yopiq kanal post havolasi bilan ulanadi, taklif havolasi rad etiladi', async () => {
+  const { channels } = setup()
+  assert.match((await channels.link(1, 'https://t.me/+AbCdEf123')).error, /Taklif havolasi/)
+  const asked = []
+  const tg = async (method, p) => {
+    if (method === 'getChat') { asked.push(p.chat_id); throw new Error('yo‘q') }
+    return {}
+  }
+  await createChannels(async () => [], tg).link(1, 'https://t.me/c/1234567890/15')
+  assert.deepEqual(asked, ['-1001234567890'])
+})
+
 test('post matnida lot va pul yo‘q', () => {
   const text = channelPost({ symbol: 'XAUUSD', type: 1, price_open: 3561.2, sl: 0, tp: 3500, volume: 0.77, profit: 912, time: 1 })
   assert.match(text, /SELL/)

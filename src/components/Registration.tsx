@@ -54,13 +54,14 @@ const validate = (f: RegistrationData) => ({
     : !/^[^\s@]+@[^\s@]+\.[\p{L}]{2,}$/u.test(f.email.trim()) ? 'Email noto‘g‘ri. Masalan: ism@gmail.com' : '',
 })
 
-export function Registration() {
+export function Registration({ onDone }: { onDone: () => void }) {
   const tr = useT()
   const [form, setForm] = useState<RegistrationData>(loadSaved)
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'local'>('idle')
   const [serverError, setServerError] = useState('')
   const edited = useRef(false)
+  const [focused, setFocused] = useState('')
   const saved = status === 'saved'
   const errors = validate(form)
 
@@ -89,28 +90,31 @@ export function Registration() {
       if (!getBackendSession()) throw new Error('Telegram ichida oching')
       await backendPutState(getBackendSession(), 'ct_registration_v1', form)
       setStatus('saved')
+      // "Saqlandi" ko'rinib turgach, orqaga qaytamiz.
+      setTimeout(onDone, 700)
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Aloqa yo‘q')
       setStatus('local')
     }
   }
 
-  // Majburiy maydon: yozilganda darhol "to'g'ri" yoki xato sababi chiqadi.
+  // Majburiy maydon: xato sababi darhol chiqadi; to'g'ri bo'lsa keyingi maydonga o'tganda yashil bo'ladi.
   const required = (key: keyof ReturnType<typeof validate>, label: string, props: { type?: string; inputMode?: 'numeric' | 'email' }) => {
     const value = String(form[key])
     const show = touched[key] || value !== ''
     const error = errors[key]
     return (
-      <label className={`cfx-field ${show ? (error ? 'bad' : 'good') : ''}`}>
+      <label className={`cfx-field ${!show ? '' : error ? 'bad' : focused === key ? '' : 'good'}`}>
         <span>{label} *</span>
         <input
           {...props}
           value={value}
           aria-invalid={show && !!error}
-          onBlur={() => setTouched((x) => ({ ...x, [key]: true }))}
+          onFocus={() => setFocused(key)}
+          onBlur={() => { setFocused(''); setTouched((x) => ({ ...x, [key]: true })) }}
           onChange={(e) => update({ [key]: key === 'age' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })}
         />
-        {show && <em>{error || '✓ To‘g‘ri'}</em>}
+        {show && error && <em>{error}</em>}
       </label>
     )
   }
