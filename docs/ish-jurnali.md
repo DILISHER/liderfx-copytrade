@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-24 (yakun) — push, main va deploy ruxsati berildi; ertaga davom etiladi
+- Chiqdi: ochilgan nuqtadan strelka, to‘liq kirish chizig‘i (SELL qizil, BUY yashil), SL/TP da faqat pul, yangi agent zip, o‘rnatuvchi tuzatishi. PC agent yangi kodda.
+- Ertaga: (1) haqiqiy bitimda bot/kanal rasmi va bitta bitimni yopishni sinash; (2) ForexClub hisobi ulanmayapti (server topilmayapti), qayta ulash; (3) treyder tanlamagan nusxalovchilar treyder tanlasin, lot 0.01.
+- Keyinroq: to‘lov usuli, AI agent, yurist savollari, sent hisoblar loti, C-tozalash.bat.
+
 ## 2026-12-24 — Kirish chizig‘i rangli, butun kenglikda (push QILINMAGAN)
 - SELL — qizil, BUY — yashil; chiziq, strelka, yozuv va narx tegi bir rangda (`shared/mt5-draw.mjs`).
 - Tekshirildi: build, backend testlari, SELL va BUY namuna rasmi.
@@ -89,11 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Jami balans o‘rniga kichik panel faqat o‘z hisobiga nusxalaganda; kartada nom, rol, on/off; o‘chirish — savatcha; lot paneli ostida izoh.
 - Treyder faqat Treyderlar bo‘limida tanlanadi va o‘zgarmaydi (server 409). Tanlamagan nusxalovchi endi faqat o‘z treyderidan nusxalaydi (avval hammasidan). PC agent yangilash shart emas.
 - `Portfolio`, `CopySettings`, `Subscribe`, `GuidePage`, `server/index.mjs`, smoke test. Build, 63/63, smoke 30/30, namuna tekshirildi; haqiqiy serverda sinalmagan.
-
-## 2026-12-23 — Parol eslab qolinadi, rol almashtirilmaydi (push qilinmagan, ruxsat kutmoqda)
-- Parol serverda shifrlangan (`mt5_saved_secrets` jadvali), telefonga qaytmaydi; «×» o‘chiradi. Portfelda rol tugmasi olib tashlandi; ulangan hisobning roli serverda ham o‘zgarmaydi.
-- `server/index.mjs`, `backend.ts`, `Mt5AccountLink`, `Portfolio`, `HelpPage`, smoke test. Build, test 63/63, smoke:mt5:accounts 24/24, namuna tekshirildi; haqiqiy Supabase’da sinalmagan.
-
-## 2026-12-23 — Broker ulash ekrani (push qilinmagan, ruxsat kutmoqda)
-- Izoh Menyu → Yordam ga ko‘chdi; rol tartibi Treyder/Nusxalovchi; maydonlar server→login→parol; saqlangan hisoblar paneli (nom berish, parolsiz); ulangach Portfelga o‘tadi.
-- `Mt5AccountLink`, `HelpPage`, `utils/savedAccounts.ts`, `server/index.mjs` (yangi state kaliti). Build + test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.

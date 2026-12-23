@@ -1,5 +1,13 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Parol eslab qolinadi, rol almashtirilmaydi (push qilinmagan, ruxsat kutmoqda)
+- Parol serverda shifrlangan (`mt5_saved_secrets` jadvali), telefonga qaytmaydi; «×» o‘chiradi. Portfelda rol tugmasi olib tashlandi; ulangan hisobning roli serverda ham o‘zgarmaydi.
+- `server/index.mjs`, `backend.ts`, `Mt5AccountLink`, `Portfolio`, `HelpPage`, smoke test. Build, test 63/63, smoke:mt5:accounts 24/24, namuna tekshirildi; haqiqiy Supabase’da sinalmagan.
+
+## 2026-12-23 — Broker ulash ekrani (push qilinmagan, ruxsat kutmoqda)
+- Izoh Menyu → Yordam ga ko‘chdi; rol tartibi Treyder/Nusxalovchi; maydonlar server→login→parol; saqlangan hisoblar paneli (nom berish, parolsiz); ulangach Portfelga o‘tadi.
+- `Mt5AccountLink`, `HelpPage`, `utils/savedAccounts.ts`, `server/index.mjs` (yangi state kaliti). Build + test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.
+
 ## 2026-12-23 — Push (branch + main), PC yangilandi
 - 5e49806 jonli (Render), PC agent yangilandi, 4 hisob tasdiqlandi. 500148410 ilovadan o‘chirilgan; “server topilmayapti” xabari logda chiqdi, “rad etdi” yo‘li PC da sinalmagan.
 - Yangilash 1-urinishda “app papkasi band” (eski oyna/jarayon) deb yiqildi, 2-sida o‘tdi. Keyingi: o‘rnatgich qolgan python/cmd jarayonlarini ham yopsin.
