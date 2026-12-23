@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Treyder sahifasi, prop tasdiqlash, ogohlantirishlar
+- Haqiqiy treyder sahifasi (`RealTrader.tsx`): broker tarixidan risk/uslub (`vps/history.py`, `server/traderStats.mjs`), ijtimoiy tarmoq, tasdiqlangan prop (`propProof.mjs`, botda ✅/❌).
+- Deploy uchun: Render backend'ga `ADMIN_TELEGRAM_ID` (tasdiqlovchi), `main` ruxsati, PC agentni yangilash (`vps/` to'liq).
+- Ijtimoiy tarmoq faqat treyderga; pastdagi "yuqori xavfli" ogohlantirishlar olib tashlandi. Treyderlar ro'yxatidagi eski profillar namuna ma'lumot.
+- 58 test. Tekshirilmadi: haqiqiy MT5 tarixi, Telegramga fayl yuborish. Push qilinmadi.
+
 ## 2026-12-22 — Profil: xavfsizlik va sozlamalar
 - Profilda bo'limlar: PIN-kod, Xavfsizlik markazi, Face ID, Ulangan qurilmalar, Bildirishnomalar, Til, Tungi/Kunduzgi. `Settings.tsx` o'rniga `SecurityPages.tsx`, `LockScreen.tsx`, `utils/lock.ts`.
 - Server: `server/security.mjs` (`user_devices`, `/api/devices`, `/api/pin/*`); sessiyada qurilma id (eski tokenlar bekor, qayta kirish avtomatik).

@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Push+deploy 5e9cac5, PC yangilandi, C tozalash boshlandi
+- Agent PC da yangilandi, nusxalar D:\LiderFX\terminals da; 3 hisob ulandi. XM ulanmadi: /config o‘qildi, lekin tarmoq urinishi yo‘q (ehtimol XM serveri MT5 ro‘yxatida yo‘q).
+- Downloads: 9 o‘rnatish fayli Korzinaga (bo‘shatilmaydi, foydalanuvchi talabi). 2 video ko‘chmadi (kesib-qo‘yish ishlamadi).
+- Keyingi: foydalanuvchi asosiy MT5 da XM brokerini qidiradi, keyin servers.dat nusxaga ko‘chiriladi; `D:\LiderFX\C-hisobot.bat` (faqat o‘qiydi) natijasini tahlil qilish.
+
 ## 2026-12-23 — Nusxalar D diskda (lokal), C diskni tozalash kutilmoqda
 - `vps/agent.mjs`: `D:\LiderFX\terminals` mavjud bo‘lsa agent shuni ishlatadi (oldingi ko‘chirish skripti chala ishlagan). Zip yangi; Windows da sinalmagan.
 - PC ko‘rildi (faqat o‘qish): C bo‘sh 4,3 GB, D bo‘sh 130 GB. O‘chirish/ko‘chirish ro‘yxati ruxsat kutyapti; hech narsa o‘chirilmadi.
@@ -88,10 +93,4 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - "Ulangan treyderlar" ro'yxatiga faqat "Treyder" bo'lib ro'yxatdan o'tganlar chiqadi; o'z hisoblari Profil → "Mening treyder sahifam".
 - Prop tasdiqlash faqat treyder roliga; "majburiy emas, reytingga ta'sir qiladi" ogohlantirishi (`TraderTip.tsx`). Reyting balli `ratingScore` (0–100), ro'yxat tartibi shu bo'yicha.
 - Ochiq savol: platformani chetlab o'tishdan himoya (javob kutilmoqda). 59 test. Push qilinmadi.
-
-## 2026-12-22 — Treyder sahifasi, prop tasdiqlash, ogohlantirishlar
-- Haqiqiy treyder sahifasi (`RealTrader.tsx`): broker tarixidan risk/uslub (`vps/history.py`, `server/traderStats.mjs`), ijtimoiy tarmoq, tasdiqlangan prop (`propProof.mjs`, botda ✅/❌).
-- Deploy uchun: Render backend'ga `ADMIN_TELEGRAM_ID` (tasdiqlovchi), `main` ruxsati, PC agentni yangilash (`vps/` to'liq).
-- Ijtimoiy tarmoq faqat treyderga; pastdagi "yuqori xavfli" ogohlantirishlar olib tashlandi. Treyderlar ro'yxatidagi eski profillar namuna ma'lumot.
-- 58 test. Tekshirilmadi: haqiqiy MT5 tarixi, Telegramga fayl yuborish. Push qilinmadi.
 
