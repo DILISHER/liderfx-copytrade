@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Followerda ikki marta ochilish (push QILINMAGAN)
+- Sabab: terminal yangi pozitsiyani 2 s dan kech yuborsa agent ochishni qayta yuborardi. Himoya agentda va workerda (`vps/open_guard.py`), zip yangilandi.
+- Testlar o‘tdi; haqiqiy MT5 da sinalmagan, PC logi o‘qilmadi.
+- Keyingi: deploy, PC da `LiderFX-ornatish.bat` bilan agentni yangilash.
+
 ## 2026-12-23 — Kanalga botdagidek xabar (push QILINMAGAN)
 - Treyder kanaliga grafik+lot+pul bilan ochilish, SL/TP tahriri, yopilish javobi ketadi (tugmalarsiz). Yangi jadval `channel_posts`.
 - Fayllar: `server/channels.mjs`, `server/index.mjs`, `Channels.tsx`. Testlar o‘tdi, soxta Telegram bilan sinaldi.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader } from './copy.mjs'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader, createOpenGuard } from './copy.mjs'
 
 test('roundLot: qadam va chegaralar', () => {
   assert.equal(roundLot(0.014), 0.01)
@@ -135,4 +135,15 @@ test('followsTrader: bo‘sh ro‘yxat = hammasi, aks holda faqat tanlanganlar',
   assert.equal(followsTrader({ followTraderIds: [] }, 't1'), true)
   assert.equal(followsTrader({ followTraderIds: ['t1'] }, 't1'), true)
   assert.equal(followsTrader({ followTraderIds: ['t1'] }, 't2'), false)
+})
+
+test('ochilgan nusxa oqimda ko‘ringuncha qayta ochilmaydi', () => {
+  const guard = createOpenGuard(60000)
+  guard.done('a:open:1', 1000)
+  assert.equal(guard.blocked('a:open:1', 4000), true) // terminal kech yubordi
+  assert.equal(guard.blocked('b:open:1', 4000), false)
+  guard.seen('a:open:1')
+  assert.equal(guard.blocked('a:open:1', 4000), false)
+  guard.done('a:open:2', 1000)
+  assert.equal(guard.blocked('a:open:2', 62000), false)
 })

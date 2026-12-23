@@ -12,6 +12,17 @@ export function roundLot(volume, step = 0.01, min = 0.01, max = 5) {
   return Math.min(max, Math.max(min, Number(rounded.toFixed(2))))
 }
 
+// Ochish buyrug'i bajarilgach, nusxa pozitsiyalar oqimida ko'ringuncha qayta ochilmaydi.
+// Vaqtga (1.5-2 s) tayanish yetmaydi: sekin terminal yangi pozitsiyani kech yuborsa, ikkinchisi ochilib ketardi.
+export function createOpenGuard(holdMs = 60000) {
+  const opened = new Map()
+  return {
+    done: (key, now = Date.now()) => opened.set(key, now),
+    seen: (key) => opened.delete(key),
+    blocked: (key, now = Date.now()) => opened.has(key) && now - opened.get(key) < holdMs,
+  }
+}
+
 // Follower loti: treyder loti * (follower balansi / treyder balansi).
 // Shu bilan kichik balans kichik lot oladi, proporsiya saqlanadi.
 // lot rejimlari:
