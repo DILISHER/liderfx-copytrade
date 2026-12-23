@@ -5,6 +5,9 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — XM ulandi; C tozalash fayli tayyor
+- 4 hisobning hammasi ishlayapti (XM tasdiqlandi). D:\LiderFX\C-tozalash.bat qo‘yildi (eski nusxalar, MetaQuotes ML, puccinialin, hiberfil; Codex so‘rab). Foydalanuvchi hali ishga tushirmagan; natija: tozalash-natija.txt.
+
 ## 2026-12-23 — XM hali ulanmayapti; C disk hisoboti olindi
 - XM nusxasi /config ni o‘qiydi, tarmoqqa urinmaydi; asosiy MT5 `servers.dat` o‘zgarmagan (XM qo‘shilmagan yoki saqlanmagan). Keyingi: asosiy MT5 da XM Global brokerini qidirib, oynani yopish → `servers.dat` ni XM nusxaga ko‘chirish.
 - C hisoboti (D:\LiderFX\C-hisobot.txt): 96/99 GB band; hiberfil 4,7, VS Packages 4,3, MetaQuotes ML 4,2 GB. Hech narsa o‘chirilmadi.
@@ -92,9 +95,4 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Pullik treyderda username, ijtimoiy tarmoq va nusxalash obunasiz yopiq (server ham tekshiradi: `server/subscriptions.mjs`; agent `lockedTraderIds`). Namuna profillar ham yopiq. Narx 0 bo'lsa ochiq.
 - Telegram Stars rad etildi: o'z to'lov usulimiz treyder bilan hamkorlikda ishlab chiqiladi. Hozir hech kim to'lay olmaydi; tasdiqlangan to'lov `subs.record()` ga ulanadi.
 - Push qilinmadi.
-
-## 2026-12-22 — Treyder bo'limlari va reyting balli
-- "Ulangan treyderlar" ro'yxatiga faqat "Treyder" bo'lib ro'yxatdan o'tganlar chiqadi; o'z hisoblari Profil → "Mening treyder sahifam".
-- Prop tasdiqlash faqat treyder roliga; "majburiy emas, reytingga ta'sir qiladi" ogohlantirishi (`TraderTip.tsx`). Reyting balli `ratingScore` (0–100), ro'yxat tartibi shu bo'yicha.
-- Ochiq savol: platformani chetlab o'tishdan himoya (javob kutilmoqda). 59 test. Push qilinmadi.
 
