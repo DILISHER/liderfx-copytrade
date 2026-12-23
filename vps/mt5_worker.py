@@ -91,6 +91,19 @@ def connect_account():
             info = mt5.account_info()
             if info is not None and int(info.login) == login:
                 return info, None
+            if info is None and not tried_credentials:
+                # Terminal ochiq, lekin kirmagan (parol oynasi): parolni dastur o'zi beradi.
+                tried_credentials = True
+                if mt5.login(login, password=password, server=server, timeout=30000):
+                    info = mt5.account_info()
+                    if info is not None and int(info.login) == login:
+                        return info, None
+                else:
+                    error = mt5.last_error()
+                    if error and error[0] == -6:
+                        mt5.shutdown()
+                        return None, f"login/parol rad etildi: {error}"
+                info = None
             if info is not None and not tried_credentials:
                 tried_credentials = True
                 mt5.shutdown()

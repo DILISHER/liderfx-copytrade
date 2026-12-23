@@ -15,6 +15,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
 
@@ -70,6 +71,9 @@ const TERMINALS_DIR = process.env.MT5_TERMINALS_DIR ||
 
 const running = new Map() // accountId -> { child, login, startedAt }
 const lastAttempt = new Map() // accountId -> timestamp (qayta urinish cooldown)
+const launchFailures = new Map() // accountId -> tasdiqlanmasdan yopilgan ochishlar soni
+// Yangi nusxa birinchi marta sekin ochiladi (fayllarni yangilaydi) — uzoqroq kutamiz.
+const FIRST_CHECK_SEC = Number(process.env.LIDERFX_FIRST_CHECK_SEC || 180)
 const LOCK_FILE = path.join(path.dirname(envFile), 'agent.lock')
 
 function processAlive(pid) {
@@ -197,7 +201,7 @@ function installedDataDir() {
 // common.ini: MCP serverini o'chiramiz (127.0.0.1:22346 band bo'lmasin) va
 // Algo Trading ni yoqamiz. MT5 bu faylni har chiqishda qayta yozadi, shuning
 // uchun har ishga tushirishdan oldin qo'llanadi.
-function patchCommonIni(file) {
+function patchCommonIni(file, extra = []) {
   try {
     let text = ''
     try {
@@ -211,6 +215,7 @@ function patchCommonIni(file) {
       ['mcp.metatrader', 'Enable', '0'],
       ['mcp.metaeditor', 'Enable', '0'],
       ['experts', 'Enabled', '1'],
+      ...extra,
     ]
     for (const [section, key, value] of targets) {
       let start = -1
@@ -246,9 +251,19 @@ function patchCommonIni(file) {
   }
 }
 
+// Faqat nusxalarga: grafik tarixi va yangiliklar diskni to'ldirmasin (egasining o'z MT5 iga tegmaymiz).
+const SMALL_COPY_SETTINGS = [
+  ['charts', 'MaxBars', '5000'],
+  ['common', 'NewsEnable', '0'],
+]
+
+// Nusxada kerak bo'lmagan dasturlar (MetaEditor ochilsa, har nusxada qayta kompilyatsiya qiladi).
+const UNUSED_BINARIES = new Set(['metaeditor64.exe', 'metatester64.exe'])
+
 function prepareCommonIni(dataDir) {
   if (!dataDir) return
-  patchCommonIni(path.join(dataDir, 'config', 'common.ini'))
+  const isCopy = normalizePath(path.dirname(dataDir)) === normalizePath(TERMINALS_DIR)
+  patchCommonIni(path.join(dataDir, 'config', 'common.ini'), isCopy ? SMALL_COPY_SETTINGS : [])
 }
 
 // Barcha MT5 oynalarini yopamiz: keyingi ishga tushirishda yangi common.ini
@@ -407,6 +422,7 @@ function copyTerminalTree(sourceDir, target) {
     const lower = name.toLowerCase()
     const srcPath = path.join(sourceDir, name)
     const dstPath = path.join(target, name)
+    if (UNUSED_BINARIES.has(lower)) continue
     if (lower === 'bases' || lower === 'logs' || lower === 'temp' || lower === 'tester') {
       fs.mkdirSync(dstPath, { recursive: true })
       continue
@@ -445,21 +461,19 @@ function copyTerminalTree(sourceDir, target) {
   }
 }
 
-// Disk deyarli to'lgan bo'lsa, eski nusxalarning tarix keshini tozalaymiz (MT5 qayta yuklaydi).
-function pruneTerminalHistory() {
-  try {
-    const free = freeBytes(TERMINALS_DIR)
-    if (free > 3_000_000_000) return
-    let removed = 0
-    for (const name of fs.readdirSync(TERMINALS_DIR)) {
-      const dir = path.join(TERMINALS_DIR, name)
-      for (const sub of ['Bases', 'Logs']) {
-        const full = path.join(dir, sub)
-        if (fs.existsSync(full)) { fs.rmSync(full, { recursive: true, force: true }); removed++ }
-      }
+// Har ishga tushishda nusxalarni kichraytiramiz: narx tarixi, tiklar, jurnallar va
+// keraksiz dasturlar o'chiriladi (MT5 kerakligini o'zi qayta yuklaydi).
+function pruneTerminalCopies() {
+  const remove = (target) => { try { fs.rmSync(target, { recursive: true, force: true }) } catch {} }
+  const list = (dir) => { try { return fs.readdirSync(dir) } catch { return [] } }
+  for (const name of list(TERMINALS_DIR)) {
+    const dir = path.join(TERMINALS_DIR, name)
+    for (const file of list(dir)) if (UNUSED_BINARIES.has(file.toLowerCase())) remove(path.join(dir, file))
+    remove(path.join(dir, 'Logs'))
+    for (const server of list(path.join(dir, 'Bases'))) {
+      for (const sub of ['history', 'ticks', 'news', 'mail']) remove(path.join(dir, 'Bases', server, sub))
     }
-    if (removed) log('  disk joyi kam: eski terminal tarix keshi tozalandi')
-  } catch {}
+  }
 }
 
 function prepareTerminal(account) {
@@ -523,7 +537,7 @@ function launch(account) {
   })
   child.on('exit', (code) => {
     log(`  terminal yopildi (account ${account.login}), kod ${code}`)
-    running.delete(account.id)
+    if (running.get(account.id)?.child === child) running.delete(account.id)
   })
   child.on('error', (error) => {
     log(`  terminal ishga tushmadi (account ${account.login}):`, error.message)
@@ -625,7 +639,22 @@ async function sync() {
       await reportStatus(account.id, 'error', 'Parolni ochib bo‘lmadi (kalit o‘zgargan?)')
       continue
     }
+    const current = running.get(account.id)
+    if (current?.key && current.key !== credentialsKey(account)) {
+      log(`  ${account.login}: kirish ma’lumoti o‘zgargan, terminal qayta ochiladi`)
+      running.delete(account.id)
+      launchFailures.delete(account.id)
+      lastAttempt.delete(account.id)
+      try { workers.get(account.id)?.child?.kill() } catch {}
+      workers.delete(account.id)
+      try { current.child?.kill() } catch {}
+    }
     if (running.has(account.id)) {
+      const handle = running.get(account.id)
+      if (handle.verified === false) {
+        if (Date.now() >= (handle.nextCheckAt || 0)) await checkTerminal(account, handle)
+        continue
+      }
       if (!workers.has(account.id) && account.status === 'deployed') {
         const workerTerminal = index === 0 ? TERMINAL : terminalExe(path.join(TERMINALS_DIR, account.id))
         startWorker(account, workerTerminal, index === 0 ? '0' : '1')
@@ -640,7 +669,8 @@ async function sync() {
     }
     // Terminal yopilib qolgan bo'lsa, qayta ochamiz (lekin tez-tez emas).
     const last = lastAttempt.get(account.id) || 0
-    if (Date.now() - last < 60000) continue
+    const wait = Math.min(600000, 60000 * 2 ** Math.max(0, (launchFailures.get(account.id) || 0) - 1))
+    if (Date.now() - last < wait) continue
     lastAttempt.set(account.id, Date.now())
     log(`  ${account.login} (${account.role}, ${account.accountType}): ishga tushirilmoqda`)
     try {
@@ -656,39 +686,24 @@ async function sync() {
         handle = launch(account)
         terminalPath = handle.child ? terminalExe(path.join(TERMINALS_DIR, account.id)) : ''
       }
+      Object.assign(handle, {
+        key: credentialsKey(account),
+        verified: DRY,
+        terminalPath,
+        portable: useSingle ? '0' : '1',
+        dataDir: useSingle ? installedDataDir() : path.join(TERMINALS_DIR, account.id),
+      })
       running.set(account.id, handle)
       if (DRY) {
         await reportStatus(account.id, 'deployed', 'Sinov rejimi: terminal ochilmadi')
         continue
       }
+      // Tasdiqlanmasdan yopilsa, keyingi ochilish sekinlashib boradi (ketma-ket miltillamasin).
+      handle.child?.on('exit', () => {
+        if (!handle.verified) launchFailures.set(account.id, (launchFailures.get(account.id) || 0) + 1)
+      })
       log(`  ${account.login}: terminal tekshirilmoqda...`)
-      const check = await verifyAccount(account, terminalPath, useSingle ? '0' : '1')
-      if (check && check.ok) {
-        const info = check.account || {}
-        await reportStatus(account.id, 'deployed',
-          `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`,
-          { balance: Number(info.balance) || null, currency: info.currency || null })
-        log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
-        startWorker(account, terminalPath, useSingle ? '0' : '1')
-      } else {
-        const dataDir = useSingle ? installedDataDir() : path.join(TERMINALS_DIR, account.id)
-        const detail = explainTerminal(dataDir)
-        const base = check ? check.error || 'terminal tasdiqlanmadi' : 'Python yo‘q, tasdiqlash o‘tkazib yuborildi'
-        const message = detail ? `${base} · ${detail}` : base
-        await reportStatus(account.id, check ? 'error' : 'deployed', `MT5: ${message}`)
-        log(`  ${account.login}: ${message}`)
-        // Keyingi urinishda terminal qayta ochiladi (osilib qolgan oyna qolmasin).
-        try { handle.child?.kill() } catch {}
-        running.delete(account.id)
-        // Nusxa javob bermasa (jurnalda sabab yo‘q) — uni qayta yaratamiz.
-        const timeout = !detail || /ulanmadi|javob bermadi/i.test(message)
-        if (!useSingle && timeout) {
-          try {
-            fs.rmSync(path.join(TERMINALS_DIR, account.id), { recursive: true, force: true })
-            log(`  ${account.login}: nusxa o‘chirildi, keyingi urinishda qayta yaratiladi`)
-          } catch {}
-        }
-      }
+      await checkTerminal(account, handle)
     } catch (error) {
       log(`  ${account.login}: xato —`, error.message)
       await reportStatus(account.id, 'error', error.message.slice(0, 300))
@@ -778,7 +793,7 @@ async function runTestOrder(which) {
 }
 
 
-function runPythonAccountCheck(account, terminalPath, portable = '1') {
+function runPythonAccountCheck(account, terminalPath, portable = '1', deadlineSec = 45) {
   const python = findPython()
   if (!python) return Promise.resolve(null)
   return new Promise((resolve) => {
@@ -791,6 +806,7 @@ function runPythonAccountCheck(account, terminalPath, portable = '1') {
         MT5_TERMINAL: terminalPath || '',
         MT5_PORTABLE: portable,
         WORKER_ACTION: 'account',
+        MT5_INIT_DEADLINE: String(deadlineSec),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -798,8 +814,8 @@ function runPythonAccountCheck(account, terminalPath, portable = '1') {
     child.stdout.on('data', (chunk) => { out += chunk })
     const timer = setTimeout(() => {
       try { child.kill() } catch {}
-      resolve({ ok: false, error: 'terminal 55 soniyada javob bermadi' })
-    }, 55000)
+      resolve({ ok: false, error: `terminal ${deadlineSec + 10} soniyada javob bermadi` })
+    }, (deadlineSec + 10) * 1000)
     child.on('exit', () => {
       clearTimeout(timer)
       const lines = out.trim().split(/\r?\n/).filter(Boolean)
@@ -822,7 +838,7 @@ function launchDirect(account) {
   })
   child.on('exit', (code) => {
     log(`  terminal yopildi (account ${account.login}), kod ${code}`)
-    running.delete(account.id)
+    if (running.get(account.id)?.child === child) running.delete(account.id)
   })
   child.on('error', (error) => {
     log(`  terminal ishga tushmadi (account ${account.login}):`, error.message)
@@ -831,18 +847,41 @@ function launchDirect(account) {
   return { child, login: account.login, startedAt: Date.now() }
 }
 
-async function verifyAccount(account, terminalPath, portable = '1') {
-  let last = null
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const result = await runPythonAccountCheck(account, terminalPath, portable)
-    if (!result) return null
-    if (result.ok) return result
-    last = result
-    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 3000))
+// Tekshiruv natijasini backendga yozadi. Xato bo'lsa oyna YOPILMAYDI va nusxa
+// O'CHIRILMAYDI: MT5 yuklanib ulguradi, keyingi siklda shu oynaning o'zi qayta tekshiriladi.
+async function checkTerminal(account, handle) {
+  const check = await runPythonAccountCheck(account, handle.terminalPath, handle.portable, handle.checks ? 45 : FIRST_CHECK_SEC)
+  handle.checks = (handle.checks || 0) + 1
+  if (!check) {
+    handle.verified = true
+    await reportStatus(account.id, 'deployed', 'MT5: Python yo‘q, tasdiqlash o‘tkazib yuborildi')
+    return
   }
-  return last || { ok: false, error: 'terminal tasdiqlanmadi' }
+  if (check.ok) {
+    handle.verified = true
+    launchFailures.delete(account.id)
+    const info = check.account || {}
+    await reportStatus(account.id, 'deployed',
+      `MT5 ulandi · ${info.login} · ${info.currency} ${Math.round(Number(info.balance) || 0)}${info.trade_allowed ? '' : ' · savdo yopiq'}`,
+      { balance: Number(info.balance) || null, currency: info.currency || null })
+    log(`  ${account.login}: tasdiqlandi (${info.currency} ${info.balance}, trade_allowed=${info.trade_allowed})`)
+    startWorker(account, handle.terminalPath, handle.portable)
+    return
+  }
+  const detail = explainTerminal(handle.dataDir)
+  const base = check.error || 'terminal tasdiqlanmadi'
+  const message = detail ? `${base} · ${detail}` : base
+  await reportStatus(account.id, 'error', `MT5: ${message}`.slice(0, 300))
+  log(`  ${account.login}: ${message}`)
+  // Noto'g'ri parolni brokerga tez-tez yubormaymiz.
+  const rejected = /rad etildi|authorization/i.test(message)
+  handle.nextCheckAt = Date.now() + (rejected || handle.checks >= 5 ? 300000 : 30000)
 }
 
+// Telefonda login/parol/server o'zgarsa, terminal qaytadan ochiladi.
+function credentialsKey(account) {
+  return crypto.createHash('sha256').update(JSON.stringify([account.login, account.password, account.server])).digest('hex')
+}
 
 // ---- Copy engine: har bir hisob uchun doimiy Python worker ----
 const workers = new Map() // accountId -> { child, account, positions, balance, ready }
@@ -1298,7 +1337,7 @@ async function main() {
   if (!DRY) {
     killAllTerminals()
     await new Promise((resolve) => setTimeout(resolve, 4000))
-    pruneTerminalHistory()
+    pruneTerminalCopies()
   }
 
   let stopping = false
