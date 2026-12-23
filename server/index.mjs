@@ -1057,18 +1057,18 @@ const COMMAND_TYPES = new Set(['close_all', 'breakeven', 'close'])
 async function findAccountForUser(accountId, userId) {
   if (!accountId) return null
   if (pgPool) {
-    const result = await pgPool.query('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = $1 AND user_id = $2', [accountId, userId])
+    const result = await pgPool.query('SELECT id, user_id, role, login, server, currency FROM mt5_accounts WHERE id = $1 AND user_id = $2', [accountId, userId])
     return result.rows[0] ?? null
   }
-  return db.prepare('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = ? AND user_id = ?').get(accountId, userId) ?? null
+  return db.prepare('SELECT id, user_id, role, login, server, currency FROM mt5_accounts WHERE id = ? AND user_id = ?').get(accountId, userId) ?? null
 }
 
 async function getAccountBasic(id) {
   if (pgPool) {
-    const result = await pgPool.query('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = $1', [id])
+    const result = await pgPool.query('SELECT id, user_id, role, login, server, currency FROM mt5_accounts WHERE id = $1', [id])
     return result.rows[0] ?? null
   }
-  return db.prepare('SELECT id, user_id, role, login, server FROM mt5_accounts WHERE id = ?').get(id) ?? null
+  return db.prepare('SELECT id, user_id, role, login, server, currency FROM mt5_accounts WHERE id = ?').get(id) ?? null
 }
 
 async function createCommand(accountId, userId, type) {
@@ -1603,6 +1603,7 @@ function openMessage(account, pos, candles, theme) {
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
+    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency,
   }
   const openedAtMs = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
   const contract = contractFor(pos, pos.symbol)
@@ -1726,6 +1727,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
+    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency,
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
@@ -1795,6 +1797,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
     current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open', theme: await chartThemeFor(account.id),
+    openTime: pos.time, contract, currency: account.currency,
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
   if (toChannel) {
@@ -2627,7 +2630,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         ok: true, accountId: account.id, role: account.role,
         position: pos, candles: candlesMap?.[pos.symbol] ?? [], updatedAt: row.updated_at,
-        theme: await chartThemeFor(account.id),
+        theme: await chartThemeFor(account.id), currency: account.currency ?? null,
       })
     }
 

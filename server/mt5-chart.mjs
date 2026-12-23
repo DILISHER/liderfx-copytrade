@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { cleanCandleRows } from './bot.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
-import { chromeColors, DEFAULT_THEME, drawMt5Chart } from '../shared/mt5-draw.mjs'
+import { chromeColors, DEFAULT_THEME, drawMt5Chart, moneyAt } from '../shared/mt5-draw.mjs'
 
 // Har qalinlik alohida nom bilan: tizimdagi boshqa Roboto bilan aralashib ketmasin.
 for (const [file, family] of [['Roboto-Regular.ttf', 'LfxRegular'], ['Roboto-Bold.ttf', 'LfxBold']]) {
@@ -120,6 +120,11 @@ export function renderMt5Chart(trade, candles) {
   // MT5 grafigi bid bo'yicha; SELL bitimning joriy narxi — ask, undan spred ayriladi.
   const spread = rows.length ? rows[rows.length - 1].s || 0 : 0
 
+  const money = (level) => moneyAt({
+    symbol: trade.symbol, side, volume: Number(trade.volume) || 0, entry, level: Number(level) || 0,
+    current: price, profit: Number(trade.profit) || 0, contract: Number(trade.contract) || 0, currency: trade.currency,
+  })
+
   const canvas = createCanvas(W, H)
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = theme.bg
@@ -129,6 +134,7 @@ export function renderMt5Chart(trade, candles) {
   drawMt5Chart(ctx, {
     height: CHART_H, rows, symbol: trade.symbol, side, volume: Number(trade.volume) || 0,
     entry, sl: trade.sl, tp: trade.tp, price: side === 'SELL' ? price - spread : price, theme, font: fontOf,
+    openTime: trade.openTime, slMoney: money(trade.sl), tpMoney: money(trade.tp), currency: trade.currency,
   })
   ctx.restore()
   drawToolbar(ctx, color)

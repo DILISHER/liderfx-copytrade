@@ -29,6 +29,29 @@ export function chromeColors(theme) {
   }
 }
 
+/**
+ * Narx `level` ga yetsa bitim natijasi (hisob valyutasida). Hisoblab bo'lmasa null.
+ * Kotirovka hisob valyutasida bo'lmasa (JPY, kross juftlik) joriy foydadan kurs olinadi.
+ */
+export function moneyAt({ symbol, side, volume, entry, level, current, profit, contract, currency }) {
+  if (!(entry > 0) || !(level > 0) || !(volume > 0) || !(contract > 0)) return null
+  const dir = side === 'SELL' ? -1 : 1
+  const raw = (level - entry) * dir * volume * contract
+  const pair = String(symbol).toUpperCase()
+  const usdAccount = !currency || currency === 'USD' || currency === 'USC'
+  if (usdAccount && pair.slice(3, 6) === 'USD') return raw
+  if (usdAccount && pair.startsWith('USD')) return raw / level
+  const moved = (current - entry) * dir * volume * contract
+  return current > 0 && moved && profit && Math.sign(moved) === Math.sign(profit) ? raw * (profit / moved) : null
+}
+
+function moneyText(value, currency) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return ''
+  const sign = value < 0 ? '−' : '+'
+  const amount = Math.abs(value).toFixed(2)
+  return !currency || currency === 'USD' ? `${sign}$${amount}` : `${sign}${amount} ${currency}`
+}
+
 export function digitsFor(price) {
   const v = Math.abs(Number(price) || 0)
   if (v < 20) return 5
@@ -58,7 +81,8 @@ export function timeframeOf(rows) {
 
 /**
  * Grafik maydoni (ramka, sarlavha, shamlar, narx va vaqt o'qlari).
- * o = { height, rows: [{ts,o,h,l,c,s}], symbol, side, volume, entry, sl, tp, price, theme, now }
+ * o = { height, rows: [{ts,o,h,l,c,s}], symbol, side, volume, entry, sl, tp, price, theme, now,
+ *       openTime (bitim ochilgan vaqt, sham ts bilan bir xil soatda), slMoney, tpMoney, currency }
  * `font(size, weight)` — ixtiyoriy, server o'z shriftini beradi.
  * `price` — hozirgi bid. rows[i].s — spred (bo'lsa ask chizig'i ham chiziladi).
  */
@@ -156,20 +180,53 @@ export function drawMt5Chart(ctx, o) {
   }
   ctx.textAlign = 'left'
 
-  // Bitim darajalari: kirish, SL, TP
-  const level = (v, stroke, label) => {
-    if (!v) return
-    const y = Math.round(Y(v))
+  // Bitim darajalari: SL va TP butun kenglikda, pul hisobi bilan.
+  const dash = (from, y, stroke) => {
     ctx.strokeStyle = stroke
     ctx.lineWidth = 3
     ctx.setLineDash([18, 8, 4, 8])
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(PLOT_R, y); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(from, y); ctx.lineTo(PLOT_R, y); ctx.stroke()
     ctx.setLineDash([])
-    text(label, 11, y - 10, 34, stroke, 700)
   }
-  level(entry, color.entry, `${String(o.side || '').toUpperCase()} ${o.volume}`)
-  level(sl, color.sl, `SL ${fmt(sl)}`)
-  level(tp, color.tp, `TP ${fmt(tp)}`)
+  const labels = []
+  const level = (v, stroke, name, money) => {
+    if (!v) return
+    const y = Math.round(Y(v))
+    dash(0, y, stroke)
+    const value = [`${name} ${fmt(v)}`, moneyText(money, o.currency)].filter(Boolean).join('   ')
+    text(value, 11, y - 10, 34, stroke, 700)
+    font(34, 700)
+    labels.push({ x: 11, w: ctx.measureText(value).width, y: y - 10 })
+  }
+  level(sl, color.sl, 'SL', o.slMoney)
+  level(tp, color.tp, 'TP', o.tpMoney)
+
+  // Kirish: bitim ochilgan shamdan boshlanadi (ko'rinadigan shamlardan eski bo'lsa — chap chetdan).
+  if (entry) {
+    const y = Math.round(Y(entry))
+    const openTime = Number(o.openTime) || 0
+    let at = -1
+    for (let i = 0; i < rows.length; i++) if (rows[i].ts <= openTime) at = i
+    const x = at >= 0 ? X(at) : 0
+    dash(x, y, color.entry)
+    const sell = String(o.side).toUpperCase() === 'SELL'
+    if (at >= 0) {
+      // MT5 kabi strelka: SELL — tepadan pastga, BUY — pastdan tepaga.
+      const d = sell ? -1 : 1
+      ctx.fillStyle = sell ? color.sl : color.symbol
+      ctx.beginPath()
+      ctx.moveTo(x, y); ctx.lineTo(x - 15, y + d * 22); ctx.lineTo(x - 6, y + d * 22); ctx.lineTo(x - 6, y + d * 40)
+      ctx.lineTo(x + 6, y + d * 40); ctx.lineTo(x + 6, y + d * 22); ctx.lineTo(x + 15, y + d * 22)
+      ctx.closePath(); ctx.fill()
+    }
+    // Yozuv oxirgi shamdan o'ngdagi bo'sh joyda turadi — shamlarni yopmaydi.
+    const value = `${String(o.side || '').toUpperCase()} ${o.volume}`
+    font(34, 700)
+    const lx = LAST_X + 22
+    const w = ctx.measureText(value).width
+    const clash = (ly) => labels.some((l) => Math.abs(l.y - ly) < 34 && lx < l.x + l.w + 12 && l.x < lx + w + 12)
+    text(value, lx, clash(y - 10) ? y + 36 : y - 10, 34, color.entry, 700)
+  }
 
   // Ask va bid chiziqlari
   if (ask) rect(0, Math.round(Y(ask)) - 1, PLOT_R, 3, theme.down)

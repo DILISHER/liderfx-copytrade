@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-24 — a4eb21e push + deploy; keyin ochilish nuqtasi va SL/TP puli (bu qismi push QILINMAGAN)
+- Branch va main = a4eb21e, Render backend va static live. Push oldidan ochiq bitim yo‘q edi.
+- Yangi (lokal): grafikda kirish chizig‘i ochilgan shamdan strelka bilan, SL/TP yonida pul (`moneyAt`, shared/mt5-draw.mjs). Bot, kanal, ilova bir xil.
+- Tekshirildi: build, backend testlari, namuna rasm. Haqiqiy bitimda sinalmagan.
+
 ## 2026-12-24 — Skrinshot MT5 mobil ekrani bilan bir xil (push QILINMAGAN)
 - Bot/kanal rasmi: MT5 Android ko‘rinishi (holat satrisiz), “SELL…/OCHILDI/BITIM YOPILDI” yozuvlari olindi. Ilovadagi jonli grafik ham shu chizma: `shared/mt5-draw.mjs`.
 - Shamlar M1×60 → M5×100 + spred (mt5_worker.py, PC agent yangilangach; ungacha M1). Yangi: `@napi-rs/canvas`, `server/fonts/`.
@@ -90,7 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ## 2026-12-23 — XM ulandi; C tozalash fayli tayyor
 - 4 hisobning hammasi ishlayapti (XM tasdiqlandi). D:\LiderFX\C-tozalash.bat qo‘yildi (eski nusxalar, MetaQuotes ML, puccinialin, hiberfil; Codex so‘rab). Foydalanuvchi hali ishga tushirmagan; natija: tozalash-natija.txt.
-
-## 2026-12-23 — XM hali ulanmayapti; C disk hisoboti olindi
-- XM nusxasi /config ni o‘qiydi, tarmoqqa urinmaydi; asosiy MT5 `servers.dat` o‘zgarmagan (XM qo‘shilmagan yoki saqlanmagan). Keyingi: asosiy MT5 da XM Global brokerini qidirib, oynani yopish → `servers.dat` ni XM nusxaga ko‘chirish.
-- C hisoboti (D:\LiderFX\C-hisobot.txt): 96/99 GB band; hiberfil 4,7, VS Packages 4,3, MetaQuotes ML 4,2 GB. Hech narsa o‘chirilmadi.

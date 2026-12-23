@@ -1,5 +1,9 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — XM hali ulanmayapti; C disk hisoboti olindi
+- XM nusxasi /config ni o‘qiydi, tarmoqqa urinmaydi; asosiy MT5 `servers.dat` o‘zgarmagan (XM qo‘shilmagan yoki saqlanmagan). Keyingi: asosiy MT5 da XM Global brokerini qidirib, oynani yopish → `servers.dat` ni XM nusxaga ko‘chirish.
+- C hisoboti (D:\LiderFX\C-hisobot.txt): 96/99 GB band; hiberfil 4,7, VS Packages 4,3, MetaQuotes ML 4,2 GB. Hech narsa o‘chirilmadi.
+
 ## 2026-12-23 — Push+deploy 5e9cac5, PC yangilandi, C tozalash boshlandi
 - Agent PC da yangilandi, nusxalar D:\LiderFX\terminals da; 3 hisob ulandi. XM ulanmadi: /config o‘qildi, lekin tarmoq urinishi yo‘q (ehtimol XM serveri MT5 ro‘yxatida yo‘q).
 - Downloads: 9 o‘rnatish fayli Korzinaga (bo‘shatilmaydi, foydalanuvchi talabi). 2 video ko‘chmadi (kesib-qo‘yish ishlamadi).

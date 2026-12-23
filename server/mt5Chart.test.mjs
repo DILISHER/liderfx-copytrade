@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PNG } from 'pngjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
+import { moneyAt } from '../shared/mt5-draw.mjs'
 
 function sampleCandles() {
   const rows = []
@@ -63,4 +64,14 @@ test('treyder ko‘rinishi: fon va sham ranglari skrinshotda qo‘llanadi; yaroq
   const realNow = Date.now
   Date.now = () => 1766500000000
   try { assert.deepEqual(renderMt5Chart({ ...TRADE, theme: { bg: 'red' } }, []), renderMt5Chart(TRADE, [])) } finally { Date.now = realNow }
+})
+
+test('SL/TP puli: USD juftlik, USDxxx, kross va kontraktsiz holat', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} != ${b}`)
+  const gold = { symbol: 'XAUUSDm', side: 'SELL', volume: 0.05, entry: 3607.28, current: 3604.15, profit: 15.65, contract: 100, currency: 'USD' }
+  near(moneyAt({ ...gold, level: 3612.5 }), -26.1)
+  near(moneyAt({ ...gold, level: 3590 }), 86.4)
+  near(moneyAt({ symbol: 'USDJPY', side: 'BUY', volume: 0.1, entry: 150, level: 151, current: 150.5, profit: 33, contract: 100000, currency: 'USD' }), 66.23)
+  near(moneyAt({ symbol: 'EURGBP', side: 'BUY', volume: 0.1, entry: 0.85, level: 0.86, current: 0.855, profit: 65, contract: 100000, currency: 'USD' }), 130)
+  assert.equal(moneyAt({ ...gold, level: 3590, contract: 0 }), null)
 })

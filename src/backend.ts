@@ -179,6 +179,8 @@ export interface Mt5Position {
   profit: number
   magic: number
   comment: string
+  time?: number
+  contract?: number
 }
 
 // MT5 grafik ko'rinishi: fon, sham chetlari va tanasi.
@@ -296,6 +298,7 @@ export interface Mt5ChartData {
   candles: number[][]
   updatedAt: string | null
   theme?: ChartTheme | null
+  currency?: string | null
 }
 
 export async function setMt5ChartTheme(id: string, chartTheme: ChartTheme | null): Promise<void> {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawMt5Chart, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
+import { drawMt5Chart, moneyAt, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
 import { getPositionChart, type Mt5ChartData } from '../backend'
 
 // Ilova ichidagi jonli grafik — MT5 mobil ko‘rinishida, hisobdagi terminalning real shamlari.
@@ -103,10 +103,16 @@ function drawChart(canvas: HTMLCanvasElement, wrap: HTMLDivElement, data: Mt5Cha
   // Grafik bid bo‘yicha; SELL bitimning joriy narxi — ask, undan spred ayriladi.
   const spread = rows[rows.length - 1]?.s || 0
   const scale = W / 1080
+  const entry = Number(pos.price_open) || 0
+  const money = (level: number) => moneyAt({
+    symbol: pos.symbol, side, volume: pos.volume, entry, level: Number(level) || 0,
+    current: Number(pos.price_current) || 0, profit: Number(pos.profit) || 0, contract: Number(pos.contract) || 0, currency: data.currency,
+  })
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0)
   drawMt5Chart(ctx, {
     height: H / scale, rows, symbol: pos.symbol, side, volume: pos.volume,
-    entry: Number(pos.price_open) || 0, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
+    entry, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
+    openTime: pos.time, slMoney: money(pos.sl), tpMoney: money(pos.tp), currency: data.currency,
     price: side === 'SELL' ? disp - spread : disp, theme: data.theme ?? DEFAULT_THEME,
   })
 }
