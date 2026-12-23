@@ -25,7 +25,6 @@ export function chromeColors(theme) {
     active: light ? '#1976d2' : '#3d8bf2',
     sl: light ? '#d32f2f' : '#ff4d57',
     tp: light ? '#00873c' : '#00c853',
-    entry: light ? '#555b66' : '#b9c0cc',
   }
 }
 
@@ -208,12 +207,13 @@ export function drawMt5Chart(ctx, o) {
     let at = -1
     for (let i = 0; i < rows.length; i++) if (rows[i].ts <= openTime) at = i
     const x = at >= 0 ? X(at) : 0
-    dash(x, y, color.entry)
+    // Kirish chizig‘i SL/TP kabi butun kenglikda: SELL — qizil, BUY — yashil.
     const sell = String(o.side).toUpperCase() === 'SELL'
+    dash(0, y, sell ? color.sl : color.tp)
     if (at >= 0) {
       // MT5 kabi strelka: SELL — tepadan pastga, BUY — pastdan tepaga.
       const d = sell ? -1 : 1
-      ctx.fillStyle = sell ? color.sl : color.symbol
+      ctx.fillStyle = sell ? color.sl : color.tp
       ctx.beginPath()
       ctx.moveTo(x, y); ctx.lineTo(x - 15, y + d * 22); ctx.lineTo(x - 6, y + d * 22); ctx.lineTo(x - 6, y + d * 40)
       ctx.lineTo(x + 6, y + d * 40); ctx.lineTo(x + 6, y + d * 22); ctx.lineTo(x + 15, y + d * 22)
@@ -225,7 +225,7 @@ export function drawMt5Chart(ctx, o) {
     const lx = LAST_X + 22
     const w = ctx.measureText(value).width
     const clash = (ly) => labels.some((l) => Math.abs(l.y - ly) < 34 && lx < l.x + l.w + 12 && l.x < lx + w + 12)
-    text(value, lx, clash(y - 10) ? y + 36 : y - 10, 34, color.entry, 700)
+    text(value, lx, clash(y - 10) ? y + 36 : y - 10, 34, sell ? color.sl : color.tp, 700)
   }
 
   // Ask va bid chiziqlari
@@ -242,7 +242,7 @@ export function drawMt5Chart(ctx, o) {
     text(fmt(ask), 912, y + 12, 34, white(theme.down))
   }
   const taken = []
-  for (const [v, stroke] of [[sl, color.sl], [tp, color.tp], [entry, color.entry]]) {
+  for (const [v, stroke] of [[sl, color.sl], [tp, color.tp], [entry, String(o.side).toUpperCase() === 'SELL' ? color.sl : color.tp]]) {
     if (!v) continue
     let t = Math.round(Y(v)) - 20
     // Bid qutisi yoki boshqa teg ustiga tushsa, suriladi.

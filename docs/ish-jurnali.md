@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-24 — Kirish chizig‘i rangli, butun kenglikda (push QILINMAGAN)
+- SELL — qizil, BUY — yashil; chiziq, strelka, yozuv va narx tegi bir rangda (`shared/mt5-draw.mjs`).
+- Tekshirildi: build, backend testlari, SELL va BUY namuna rasmi.
+
 ## 2026-12-24 — SL/TP yozuvidan narx olib tashlandi (push QILINMAGAN)
 - Grafikda chiziq ustida faqat `SL −$…` / `TP +$…`; o‘ng chetdagi narx teglari qoldi (`shared/mt5-draw.mjs`).
 - Tekshirildi: build, backend testlari, namuna rasm.
@@ -93,7 +97,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-23 — Broker ulash ekrani (push qilinmagan, ruxsat kutmoqda)
 - Izoh Menyu → Yordam ga ko‘chdi; rol tartibi Treyder/Nusxalovchi; maydonlar server→login→parol; saqlangan hisoblar paneli (nom berish, parolsiz); ulangach Portfelga o‘tadi.
 - `Mt5AccountLink`, `HelpPage`, `utils/savedAccounts.ts`, `server/index.mjs` (yangi state kaliti). Build + test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.
-
-## 2026-12-23 — Push (branch + main), PC yangilandi
-- 5e49806 jonli (Render), PC agent yangilandi, 4 hisob tasdiqlandi. 500148410 ilovadan o‘chirilgan; “server topilmayapti” xabari logda chiqdi, “rad etdi” yo‘li PC da sinalmagan.
-- Yangilash 1-urinishda “app papkasi band” (eski oyna/jarayon) deb yiqildi, 2-sida o‘tdi. Keyingi: o‘rnatgich qolgan python/cmd jarayonlarini ham yopsin.
