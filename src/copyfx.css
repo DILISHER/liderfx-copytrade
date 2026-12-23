@@ -675,3 +675,4 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 @keyframes tpRing { from { stroke-dasharray: 0 100; } }
 @keyframes tpGrow { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { .tp * { animation: none !important; } }
+.dna-ask { align-self: center; margin: 8px auto; display: flex; }

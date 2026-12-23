@@ -32,8 +32,8 @@ export function DnaMatch({ trader }: { trader: Trader }) {
         <span><i style={{ background: trader.color }} />Treyder</span>
         {you && <span>- - - Siz</span>}
       </div>
-      {you && !editing ? (
-        <button type="button" className="dna-edit" onClick={() => setEditing(true)}>Javoblarimni o‘zgartirish</button>
+      {!editing ? (
+        <button type="button" className="btn-outline dna-ask" onClick={() => setEditing(true)}>{you ? 'Javoblarimni o‘zgartirish' : 'Menga mos keladimi?'}</button>
       ) : (
         <div className="dna-quiz">
           <p>Moslikni ko‘rish uchun 6 ta savolga javob bering.</p>
@@ -45,7 +45,7 @@ export function DnaMatch({ trader }: { trader: Trader }) {
               ))}
             </fieldset>
           ))}
-          {you && <button type="button" className="dna-edit" onClick={() => setEditing(false)}>Tayyor</button>}
+          <button type="button" className="dna-edit" onClick={() => setEditing(false)}>{you ? 'Tayyor' : 'Yopish'}</button>
         </div>
       )}
     </div>
