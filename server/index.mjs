@@ -796,6 +796,14 @@ async function listAccountsForAgent(agentUserId = null) {
       : db.prepare('SELECT id, first_name, username FROM users').all()
     names = new Map(users.map((u) => [Number(u.id), u.first_name || u.username || null]))
   } catch {}
+  // Treyder tanlamagan nusxalovchi faqat egasining o'z treyder hisobidan nusxalaydi;
+  // boshqalarnikini Treyderlar bo'limida tanlash kerak. Bo'sh ro'yxat agentda "hammasi" degani, shu sabab 'none'.
+  const effectiveFollow = (row) => {
+    const list = parseIdList(row.follow_trader_ids)
+    if (row.role !== 'copier' || list.length) return list
+    const own = rows.filter((x) => x.role === 'trader' && Number(x.user_id) === Number(row.user_id)).map((x) => x.id)
+    return own.length ? own : ['none']
+  }
   const mapRow = (row, password, positionsOnly) => ({
     id: row.id,
     userId: row.user_id,
@@ -811,7 +819,7 @@ async function listAccountsForAgent(agentUserId = null) {
     maxLot: Number(row.max_lot ?? 5),
     balance: row.balance == null ? null : Number(row.balance),
     currency: row.currency ?? null,
-    followTraderIds: parseIdList(row.follow_trader_ids),
+    followTraderIds: effectiveFollow(row),
     followWeights: parseWeights(row.follow_weights),
     paused: Boolean(row.paused),
     positionsOnly: Boolean(positionsOnly),
@@ -824,11 +832,10 @@ async function listAccountsForAgent(agentUserId = null) {
   // pozitsiya manbai sifatida (parolsiz) — nusxa server orqali olinadi.
   const mine = rows.filter((row) => Number(row.user_id) === Number(agentUserId))
   const copiers = mine.filter((row) => row.role === 'copier')
-  const followAll = copiers.some((row) => parseIdList(row.follow_trader_ids).length === 0)
-  const followIds = new Set(copiers.flatMap((row) => parseIdList(row.follow_trader_ids)))
+  const followIds = new Set(copiers.flatMap(effectiveFollow))
   const traders = rows.filter((row) => row.role === 'trader'
     && Number(row.user_id) !== Number(agentUserId)
-    && (followAll || followIds.has(row.id)))
+    && followIds.has(row.id))
   return [
     ...mine.map((row) => mapRow(row, decrypt(row), false)),
     ...traders.map((row) => mapRow(row, null, true)),
@@ -842,7 +849,6 @@ async function authorizedTraderIds(agentUserId) {
     ? (await pgPool.query('SELECT id, role, follow_trader_ids FROM mt5_accounts WHERE user_id = $1', [agentUserId])).rows
     : db.prepare('SELECT id, role, follow_trader_ids FROM mt5_accounts WHERE user_id = ?').all(agentUserId)
   const copiers = rows.filter((row) => row.role === 'copier')
-  if (copiers.some((row) => parseIdList(row.follow_trader_ids).length === 0)) return null
   const set = new Set(rows.filter((row) => row.role === 'trader').map((row) => row.id))
   for (const row of copiers) for (const id of parseIdList(row.follow_trader_ids)) set.add(id)
   return set
@@ -2757,8 +2763,13 @@ const server = http.createServer(async (req, res) => {
           const owner = await traderAccount(tid)
           if (!(await subs.hasAccess(userId, tid, owner?.user_id))) return send(res, 402, { ok: false, error: 'Avval bu treyderga obuna bo‘ling' })
         }
-        const exists = await getAccountSettings(userId, mt5AccountMatch[1])
-        if (!exists) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        const current = (await dbQuery('SELECT follow_trader_ids FROM mt5_accounts WHERE id = ? AND user_id = ?', [mt5AccountMatch[1], userId]))[0]
+        if (!current) return send(res, 404, { ok: false, error: 'Account topilmadi' })
+        // Tanlangan treyder keyin o'zgartirilmaydi.
+        const chosen = parseIdList(current.follow_trader_ids)
+        if (chosen.length && JSON.stringify(chosen) !== JSON.stringify(checkedFollow.value)) {
+          return send(res, 409, { ok: false, error: 'Treyder tanlangan, uni o‘zgartirib bo‘lmaydi' })
+        }
         updated = await setAccountFollowList(userId, mt5AccountMatch[1], checkedFollow.value) || updated
       }
       if (hasWeights) {

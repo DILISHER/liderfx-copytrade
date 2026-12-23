@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Portfel kartalari va treyder tanlash (push qilinmagan, ruxsat kutmoqda)
+- Jami balans o‘rniga kichik panel faqat o‘z hisobiga nusxalaganda; kartada nom, rol, on/off; o‘chirish — savatcha; lot paneli ostida izoh.
+- Treyder faqat Treyderlar bo‘limida tanlanadi va o‘zgarmaydi (server 409). Tanlamagan nusxalovchi endi faqat o‘z treyderidan nusxalaydi (avval hammasidan). PC agent yangilash shart emas.
+- `Portfolio`, `CopySettings`, `Subscribe`, `GuidePage`, `server/index.mjs`, smoke test. Build, 63/63, smoke 30/30, namuna tekshirildi; haqiqiy serverda sinalmagan.
+
 ## 2026-12-23 — Parol eslab qolinadi, rol almashtirilmaydi (push qilinmagan, ruxsat kutmoqda)
 - Parol serverda shifrlangan (`mt5_saved_secrets` jadvali), telefonga qaytmaydi; «×» o‘chiradi. Portfelda rol tugmasi olib tashlandi; ulangan hisobning roli serverda ham o‘zgarmaydi.
 - `server/index.mjs`, `backend.ts`, `Mt5AccountLink`, `Portfolio`, `HelpPage`, smoke test. Build, test 63/63, smoke:mt5:accounts 24/24, namuna tekshirildi; haqiqiy Supabase’da sinalmagan.
@@ -89,7 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Claude Doc: "LiderFX: pul ishlash yo'llari va biznes reja".
 - AI agent taklifi: asos AI'siz (lot/risk hisobi, tayyor javoblar, spam filtr), qolgan savollarga Gemini tekin varianti. Egasi hali "boshla" demagan.
 - Keyingi qadam: rozilik bo'lsa, AI'siz qismini qilib namunada ko'rsatish.
-
-## 2026-12-22 — Agent yangilandi va tekshirildi
-- PC'da bat qayta bosildi: 3 demo hisob ulangan, treyder statistikasi (45 bitim) serverga keldi.
-- Treyder hisobi egasi hali "Treyder" sifatida ro'yxatdan o'tmagan, shuning uchun Treyderlar ro'yxatida yo'q.

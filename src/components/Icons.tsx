@@ -2,6 +2,7 @@ type IconName =
   | 'pie'
   | 'bank'
   | 'shieldCheck'
+  | 'trash'
   | 'moon'
   | 'sun'
   | 'eye'
@@ -78,6 +79,7 @@ const paths: Record<IconName, JSX.Element> = {
   chart: <><path d="M4 19V5M4 19h16" /><path d="m7 15 4-5 3 3 5-7" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   note: <><path d="M5 4h10l4 4v12H5Z" /><path d="M15 4v4h4M8.5 13h7M8.5 16.5h5" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
   bell: <><path d="M18 9a6 6 0 0 0-12 0c0 6-2 7-2 8h16c0-1-2-2-2-8" /><path d="M10 20h4" /></>,
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2 20a7 7 0 0 1 14 0" /><path d="M16 5a3.5 3.5 0 0 1 0 7M17 14a7 7 0 0 1 5 6" /></>,

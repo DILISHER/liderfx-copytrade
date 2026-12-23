@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { listMt5Accounts, setMt5AccountSettings, setTraderPrice, type TraderProfile } from '../backend'
 import { Icon } from './Icons'
 
@@ -8,6 +8,15 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [price, setPrice] = useState(String(p.price || ''))
+  const [chosen, setChosen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+
+  useEffect(() => {
+    if (p.own) return
+    listMt5Accounts()
+      .then((data) => setChosen(data.accounts.some((a) => a.role === 'copier' && a.followTraderIds?.includes(p.id))))
+      .catch(() => {})
+  }, [p.id, p.own])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true); setError(''); setMessage('')
@@ -18,11 +27,13 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
   const follow = () => run(async () => {
     const copiers = (await listMt5Accounts()).accounts.filter((a) => a.role === 'copier')
     if (!copiers.length) throw new Error('Avval nusxalovchi hisobini ulang: Profil → Broker ulash')
-    for (const a of copiers) {
-      const ids = a.followTraderIds ?? []
-      // Bo'sh ro'yxat — hammasini nusxalaydi, bu treyder ham ichida.
-      if (ids.length && !ids.includes(p.id)) await setMt5AccountSettings(a.id, { lotMode: a.lotMode, lotValue: a.lotValue, maxLot: a.maxLot, followTraderIds: [...ids, p.id] })
+    const free = copiers.filter((a) => !a.followTraderIds?.length)
+    if (!free.length) {
+      if (copiers.some((a) => a.followTraderIds?.includes(p.id))) { setChosen(true); return }
+      throw new Error('Treyder tanlangan, o‘zgartirib bo‘lmaydi. Boshqa treyder uchun yangi nusxalovchi hisob ulang.')
     }
+    for (const a of free) await setMt5AccountSettings(a.id, { lotMode: a.lotMode, lotValue: a.lotValue, maxLot: a.maxLot, followTraderIds: [p.id] })
+    setChosen(true)
     setMessage('Nusxalash yoqildi. Lot sozlamalari: Portfel.')
   })
 
@@ -49,7 +60,17 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
       ) : (
         <>
           {p.paidUntil && p.price ? <p className="st-text">Obuna {new Date(p.paidUntil).toLocaleDateString('ru-RU')} gacha faol.</p> : null}
-          <button type="button" className="btn-primary block" disabled={busy} onClick={() => void follow()}>Nusxalashni boshlash</button>
+          {chosen ? (
+            <button type="button" className="btn-outline block" disabled><Icon name="check" size={15} /> Tanlangan treyder</button>
+          ) : confirming ? (
+            <>
+              <p className="st-text">Tanlangan treyderni keyin o‘zgartirib bo‘lmaydi. Davom etasizmi?</p>
+              <button type="button" className="btn-primary block" disabled={busy} onClick={() => { setConfirming(false); void follow() }}>Ha, nusxalash</button>
+              <button type="button" className="btn-outline block" onClick={() => setConfirming(false)}>Bekor qilish</button>
+            </>
+          ) : (
+            <button type="button" className="btn-primary block" disabled={busy} onClick={() => setConfirming(true)}>Nusxalashni boshlash</button>
+          )}
         </>
       )}
       {message && <p className="mt5-ok">{message}</p>}

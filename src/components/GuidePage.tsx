@@ -13,9 +13,9 @@ const SECTIONS: { title: string; items: string[] }[] = [
     'XAVFSIZ Stop Lossni ochilish narxidan foyda tomonga suradi.',
   ] },
   { title: '3. Nusxalovchi uchun', items: [
-    'Portfeldagi sozlamada kuzatadigan treyderni belgilang. Hech birini belgilamasangiz, HAMMA treyder nusxalanadi.',
+    'Treyderlar bo‘limida treyder profilini ochib, «Nusxalashni boshlash» ni bosing. Pullik treyderga avval obuna bo‘ling.',
+    'Tanlangan treyder keyin o‘zgartirilmaydi. Tanlamasangiz, faqat o‘z treyder hisobingizdan nusxalanadi.',
     'Hajm: proporsional (balansga qarab), fix lot yoki treyder lotining foizi. Maksimal lotni ham qo‘ying.',
-    'Bir nechta treyderni kuzatsangiz, har biri to‘liq balansingiz bo‘yicha nusxalanadi va risk ko‘payadi.',
     'Pauza: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.',
     'Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi.',
   ] },

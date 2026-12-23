@@ -1,5 +1,9 @@
 # Ish jurnali arxivi
 
+## 2026-12-22 — Agent yangilandi va tekshirildi
+- PC'da bat qayta bosildi: 3 demo hisob ulangan, treyder statistikasi (45 bitim) serverga keldi.
+- Treyder hisobi egasi hali "Treyder" sifatida ro'yxatdan o'tmagan, shuning uchun Treyderlar ro'yxatida yo'q.
+
 ## 2026-12-22 — Bo'sh marja, ikonkalar, mavzu tugmasi, agent zip
 - Bo'sh marja kapital kartasi ichida; Statistika/Broker hisobi/Xavfsizlik markazi ikonkalari; mavzu tugmasi (oy/quyosh) tepa o'ngda.
 - Render backend: ADMIN_TELEGRAM_ID o'rnatildi (prop tasdiqlovchi — egasi).

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listPublicTraders, normalizeBalance, setMt5AccountPaused, setMt5AccountSettings, type Mt5Account, type PublicTrader } from '../backend'
+import { listPublicTraders, normalizeBalance, setMt5AccountSettings, type Mt5Account, type PublicTrader } from '../backend'
 import { BASKET_SQUAD } from '../features'
 
 type LotMode = 'proportional' | 'fixed' | 'percent'
@@ -8,12 +8,6 @@ const MODE_LABEL: Record<LotMode, string> = {
   proportional: 'Balansga mos (proporsional)',
   fixed: 'Belgilangan lot',
   percent: 'Treyder lotidan foiz',
-}
-
-function formatMoney(value: number | null | undefined, currency: string | null | undefined) {
-  if (value == null || !Number.isFinite(Number(value))) return '—'
-  const rounded = Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 2 })
-  return `${rounded} ${currency || ''}`.trim()
 }
 
 function hintFor(mode: LotMode, value: number, balance: number | null, traderBalance: number | null, balanceCurrency?: string | null, traderCurrency?: string | null) {
@@ -38,10 +32,9 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
   const [mode, setMode] = useState<LotMode>(account.lotMode)
   const [value, setValue] = useState(String(account.lotValue || (account.lotMode === 'fixed' ? 0.01 : 100)))
   const [maxLot, setMaxLot] = useState(String(account.maxLot || 5))
-  const [selectedIds, setSelectedIds] = useState<string[]>(account.followTraderIds ?? [])
+  // Treyder bu yerda tanlanmaydi (Treyderlar bo'limida tanlanadi).
+  const selectedIds = account.followTraderIds ?? []
   const [weights, setWeights] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(account.followWeights ?? {}).map(([k, v]) => [k, String(v)])))
-  const [paused, setPaused] = useState(Boolean(account.paused))
-  const [pauseBusy, setPauseBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
@@ -51,23 +44,6 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
     listPublicTraders().then((items) => { if (!cancelled) setDirectory(items) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
-
-  const togglePause = async () => {
-    const next = !paused
-    setPauseBusy(true)
-    setError('')
-    setSaved('')
-    try {
-      await setMt5AccountPaused(account.id, next)
-      setPaused(next)
-      setSaved(next ? 'Pauza yoqildi. Agent 15 soniya ichida qo‘llaydi.' : 'Pauza o‘chirildi. Agent 15 soniya ichida qo‘llaydi.')
-      onSaved()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Pauza o‘zgartirilmadi')
-    } finally {
-      setPauseBusy(false)
-    }
-  }
 
   const save = async () => {
     setError('')
@@ -103,7 +79,6 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
         lotMode: mode,
         lotValue: mode === 'proportional' ? 0 : numericValue,
         maxLot: numericMax,
-        followTraderIds: selectedIds,
         followWeights,
       })
       setSaved('Saqlandi. Agent 15 soniya ichida qo‘llaydi.')
@@ -128,24 +103,11 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
     }
     return [...byId.values()]
   })()
-  const primaryTrader = mergedTraders.find((t) => selectedIds.includes(t.id)) || mergedTraders[0] || null
+  const primaryTrader = mergedTraders.find((t) => selectedIds.includes(t.id)) || null
   const effTraderBalance = traderBalance ?? primaryTrader?.balance ?? null
   const effTraderCurrency = traderCurrency ?? primaryTrader?.currency ?? null
   return (
     <div className="cs2">
-      <label className="sw-row">
-        <span>
-          <strong>Nusxalash {paused ? 'to‘xtatilgan' : 'yoqilgan'}</strong>
-          <small>{paused ? 'Yangi bitimlar ochilmaydi. Treyder yopsa, nusxa ham yopiladi.' : 'Treyder bitimlari shu hisobda avtomatik takrorlanadi.'}</small>
-        </span>
-        <input type="checkbox" className="sw" checked={!paused} disabled={pauseBusy} onChange={() => void togglePause()} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
-      </label>
-      {paused && (
-        <p className="cfx-hint" style={{ marginTop: 0 }}>
-          Pauza paytida SAVE tugmasi ishlayveradi. Pauzadan keyin yetishmayotgan nusxalar hozirgi narxda ochiladi.
-        </p>
-      )}
-
       <details className="cs2-details">
         <summary>
           <span>Nusxa hajmi va risk</span>
@@ -195,38 +157,19 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
             </div>
           )}
 
-          {mergedTraders.length > 0 && (
-            <div style={{ marginTop: 10 }}>
-              <div className="cfx-label">Qaysi treyderlarni kuzatish</div>
-              {mergedTraders.map((t) => (
-                <label key={t.id} className="cs2-follow">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(t.id)}
-                    onChange={() => setSelectedIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
-                  />
-                  <span>{t.label}</span>
-                  <small>{formatMoney(t.balance, t.currency)}</small>
-                </label>
-              ))}
-              {BASKET_SQUAD && mode === 'proportional' && selectedIds.length > 1 && (
-                <>
-                  <div className="cfx-label">Basket: har treyderga ulush, %</div>
-                  <div className="cfx-grid" style={{ marginTop: 0 }}>
-                    {mergedTraders.filter((t) => selectedIds.includes(t.id)).map((t) => (
-                      <label className="cfx-field" key={t.id}>
-                        <span>{t.label}</span>
-                        <input inputMode="decimal" placeholder="100" value={weights[t.id] ?? ''} onChange={(e) => setWeights((prev) => ({ ...prev, [t.id]: e.target.value }))} />
-                      </label>
-                    ))}
-                  </div>
-                  <p className="cfx-hint">Masalan 60 va 40. Bo‘sh qolsa, shu treyder to‘liq balans bo‘yicha nusxalanadi.</p>
-                </>
-              )}
-              <p className="cfx-hint">
-                {selectedIds.length === 0 ? 'Hech biri belgilanmagan: barcha treyderlar kuzatiladi.' : `${selectedIds.length} ta treyder tanlandi.`}
-              </p>
-            </div>
+          {BASKET_SQUAD && mode === 'proportional' && selectedIds.length > 1 && (
+            <>
+              <div className="cfx-label">Basket: har treyderga ulush, %</div>
+              <div className="cfx-grid" style={{ marginTop: 0 }}>
+                {mergedTraders.filter((t) => selectedIds.includes(t.id)).map((t) => (
+                  <label className="cfx-field" key={t.id}>
+                    <span>{t.label}</span>
+                    <input inputMode="decimal" placeholder="100" value={weights[t.id] ?? ''} onChange={(e) => setWeights((prev) => ({ ...prev, [t.id]: e.target.value }))} />
+                  </label>
+                ))}
+              </div>
+              <p className="cfx-hint">Masalan 60 va 40. Bo‘sh qolsa, shu treyder to‘liq balans bo‘yicha nusxalanadi.</p>
+            </>
           )}
 
           {error && <p className="mt5-error">{error}</p>}
@@ -237,6 +180,7 @@ export function CopySettings({ account, traderBalance, traderCurrency, traderAcc
           </button>
         </div>
       </details>
+      <p className="cfx-hint">Treyder bitimi hisobingizda qancha lot bilan ochilishini va eng katta lotni belgilaydi. O‘zgartirish uchun panelni bosing.</p>
     </div>
   )
 }

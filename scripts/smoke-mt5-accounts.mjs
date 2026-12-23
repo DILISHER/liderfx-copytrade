@@ -135,6 +135,20 @@ try {
   const forgotten = await api('/api/mt5/accounts', { method: 'POST', session, body: input })
   ok('saved: unutilgach parolsiz ulanmaydi', forgotten.status === 400, forgotten.data)
 
+  // Treyder tanlash: tanlanmaguncha faqat o'z treyderi; tanlangach o'zgarmaydi.
+  const add = (login, role) => api('/api/mt5/accounts', { method: 'POST', session, body: { login, server: 'Broker-Demo', password: PASSWORD, role, accountType: 'demo' } })
+  const copier = (await add('60000001', 'copier')).data.account
+  const agentFollow = async () => (await api('/api/agent/accounts', { agent: AGENT_TOKEN })).data.accounts.find((x) => x.id === copier.id).followTraderIds
+  ok('follow: treyder yo‘q — hech kim', (await agentFollow()).join() === 'none')
+  const own = (await add('60000002', 'trader')).data.account
+  ok('follow: tanlanmagan — faqat o‘z treyderi', (await agentFollow()).join() === own.id)
+  const other = (await add('60000003', 'trader')).data.account
+  const pick = (ids) => api(`/api/mt5/accounts/${copier.id}`, { method: 'PATCH', session, body: { followTraderIds: ids } })
+  ok('follow: birinchi tanlov', (await pick([own.id])).status === 200)
+  ok('follow: boshqasiga almashtirib bo‘lmaydi', (await pick([other.id])).status === 409)
+  ok('follow: bo‘shatib bo‘lmaydi', (await pick([])).status === 409)
+  ok('follow: tanlov saqlandi', (await agentFollow()).join() === own.id)
+
   // Parol bazada ochiq matnda bo‘lmasligi kerak (sqlite + wal + shm).
   for (const suffix of ['', '-wal', '-shm']) {
     const file = `${dbPath}${suffix}`

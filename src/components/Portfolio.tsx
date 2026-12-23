@@ -1,16 +1,15 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { CopyHelp } from './CopyHelp'
 import { CopySettings } from './CopySettings'
 import { RiskGuide } from './RiskGuide'
 import { Icon } from './Icons'
-import { InfoTip } from './InfoTip'
 import { LiveChart } from './LiveChart'
-import { getBackendSession, getMt5Command, listMt5Accounts, normalizeBalance, sendMt5Command, unlinkMt5Account, waitForBackendSession, type Mt5Account } from '../backend'
+import { backendGetState, getBackendSession, getMt5Command, listMt5Accounts, listPublicTraders, normalizeBalance, sendMt5Command, setMt5AccountPaused, unlinkMt5Account, waitForBackendSession, type Mt5Account, type PublicTrader } from '../backend'
 import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
-import { useCountUp } from '../hooks/useCountUp'
+import { loadSaved, mergeSaved, savedId } from '../utils/savedAccounts'
 
-// Portfel = ulangan MT5 hisoblar: umumiy balans/equity (broker balansi) va har bir hisob boshqaruvi.
+// Portfel = ulangan MT5 hisoblar va har birining boshqaruvi. Umumiy balans faqat o'z hisoblariga nusxalaganda chiqadi.
 // Pul ilovada emas, brokerda turadi: depozit va yechish faqat broker kabinetida.
 
 const STATUS_LABEL: Record<Mt5Account['status'], string> = {
@@ -21,7 +20,6 @@ const STATUS_LABEL: Record<Mt5Account['status'], string> = {
 }
 
 const usd = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : `$${money(v, 2)}`)
-const SHARE_COLORS = ['#3d7bff', '#2fbf86', '#f0a63a', '#a76bff', '#ef6b8a']
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
 
 export function Portfolio() {
@@ -35,6 +33,38 @@ export function Portfolio() {
   const [cmdBusy, setCmdBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [accountBusy, setAccountBusy] = useState(false)
+  const [saved, setSaved] = useState(loadSaved)
+  const [directory, setDirectory] = useState<PublicTrader[]>([])
+
+  // Foydalanuvchi hisoblarga bergan nomlar va treyderlar nomi.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      if (!getBackendSession()) await waitForBackendSession(20000)
+      const token = getBackendSession()
+      if (!token) return
+      const remote = await backendGetState(token, 'ct_saved_accounts_v1').catch(() => undefined)
+      if (!cancelled) setSaved(mergeSaved(loadSaved(), remote, []))
+      const traders = await listPublicTraders().catch(() => [])
+      if (!cancelled) setDirectory(traders)
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  const togglePause = async (account: Mt5Account) => {
+    setAccountBusy(true)
+    try {
+      await setMt5AccountPaused(account.id, !account.paused)
+      setAccounts((list) => list.map((a) => (a.id === account.id ? { ...a, paused: !account.paused } : a)))
+      setCmdFeedback((prev) => ({ ...prev, [account.id]: '' }))
+    } catch (error) {
+      setCmdFeedback((prev) => ({ ...prev, [account.id]: error instanceof Error ? error.message : 'Pauza o‘zgartirilmadi' }))
+    } finally {
+      setAccountBusy(false)
+    }
+  }
+
+  const nameOf = (account: Mt5Account) => saved.find((item) => savedId(item) === savedId(account))?.name || `Hisob ${account.loginMasked}`
 
   const removeAccount = async (id: string) => {
     setAccountBusy(true)
@@ -102,67 +132,34 @@ export function Portfolio() {
     }
   }, [reloadKey])
 
-  const traderAccount = accounts.find((account) => account.role === 'trader')
   const copierAccounts = accounts.filter((account) => account.role === 'copier')
-  const bothLive = traderAccount?.status === 'deployed' &&
-    copierAccounts.some((account) => account.status === 'deployed')
-
-  // Umumiy ko'rsatkichlar: treyderda hamma hisoblari, boshqalarda follower (pul qo'yilgan) hisoblar; USD da.
-  const capital = registeredTrader || copierAccounts.length === 0 ? accounts : copierAccounts
-  const totals = useMemo(() => {
-    let balance = 0, equity = 0, profit = 0, free = 0, has = false
-    for (const a of capital) {
-      const b = normalizeBalance(a.balance, a.currency)
-      if (Number.isFinite(b)) { balance += b; has = true }
-      const e = normalizeBalance(a.equity ?? a.balance, a.currency)
-      if (Number.isFinite(e)) equity += e
-      const p = normalizeBalance(a.profit ?? 0, a.currency)
-      if (Number.isFinite(p)) profit += p
-      const f = normalizeBalance(a.freeMargin ?? a.equity ?? a.balance, a.currency)
-      if (Number.isFinite(f)) free += f
-    }
-    return { has, balance, equity, profit, free }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, registeredTrader])
-
-  const shownBalance = useCountUp(totals.balance)
-  const profitPct = totals.balance > 0 ? (totals.profit / totals.balance) * 100 : 0
-  // Kapital taqsimoti: har bir follower hisobining jami equity'dagi ulushi.
-  const shares = capital
-    .map((a) => ({ id: a.id, name: a.loginMasked, value: Math.max(0, normalizeBalance(a.equity ?? a.balance, a.currency) || 0) }))
-    .filter((x) => x.value > 0)
-  const shareColor = (i: number) => SHARE_COLORS[i % SHARE_COLORS.length]
+  // O'z hisobiga nusxalash: nusxalovchi o'z treyder hisobini kuzatsa (yoki hali hech kimni tanlamagan bo'lsa).
+  const ownTraders = accounts.filter((account) => account.role === 'trader')
+  const followsOwn = (copier: Mt5Account, id: string) => !copier.followTraderIds?.length || copier.followTraderIds.includes(id)
+  const selfCopiers = copierAccounts.filter((c) => ownTraders.some((t) => followsOwn(c, t.id)))
+  const selfAccounts = selfCopiers.length ? [...ownTraders.filter((t) => selfCopiers.some((c) => followsOwn(c, t.id))), ...selfCopiers] : []
+  const bothLive = selfAccounts.some((a) => a.role === 'trader' && a.status === 'deployed') &&
+    selfCopiers.some((account) => account.status === 'deployed')
+  const sum = (pick: (a: Mt5Account) => number | null | undefined) =>
+    selfAccounts.reduce((total, a) => total + (normalizeBalance(pick(a), a.currency) || 0), 0)
+  const selfProfit = sum((a) => a.profit ?? 0)
 
   // Risk paneli hisobga bog‘liq emas: hisob o‘chirilsa ham joyida qoladi.
   const riskAccount = copierAccounts[0] ?? accounts[0]
 
   return (
     <div className="screen pf2">
-      <section className="pf-hero">
-        <div className="pf-hero-label">Jami balans</div>
-        <div className="pf-hero-num">{loading ? '…' : totals.has ? usd(shownBalance) : '—'}</div>
-        <div className={`pf-chip ${totals.profit >= 0 ? 'up' : 'down'}`}>
-          Ochiq P&amp;L<InfoTip term="openpl" />
-          <b>{loading ? '…' : `${signed(totals.profit)} · ${totals.profit >= 0 ? '+' : '−'}${Math.abs(profitPct).toFixed(2)}%`}</b>
-        </div>
-        {shares.length > 1 && (
-          <div className="pf-share">
-            <div className="pf-bar" aria-hidden="true">
-              {shares.map((x, i) => <i key={x.id} style={{ flexGrow: x.value, background: shareColor(i) }} />)}
-            </div>
-            <ul>
-              {shares.map((x, i) => (
-                <li key={x.id}><i style={{ background: shareColor(i) }} /><span>{x.name}</span><b>{Math.round((x.value / shares.reduce((t, y) => t + y.value, 0)) * 100)}%</b></li>
-              ))}
-            </ul>
+      {selfAccounts.length > 0 && (
+        <section className="pf-mini">
+          <span className="pf-mini-ico"><Icon name="copy" size={16} /></span>
+          <div>
+            <small>O‘z hisoblaringiz · {selfAccounts.length} ta</small>
+            <b>{usd(sum((a) => a.balance))}</b>
+            <span>Equity {usd(sum((a) => a.equity ?? a.balance))}</span>
           </div>
-        )}
-        <div className="pf-row">
-          <div><small>Equity<InfoTip term="equity" /></small><b>{loading ? '…' : totals.has ? usd(totals.equity) : '—'}</b></div>
-          <div><small>Bo‘sh marja<InfoTip term="freemargin" /></small><b>{loading ? '…' : totals.has ? usd(totals.free) : '—'}</b></div>
-          <div><small>Hisoblar</small><b>{loading ? '…' : accounts.length}</b></div>
-        </div>
-      </section>
+          <div className={`pf-chip ${selfProfit >= 0 ? 'up' : 'down'}`}>Ochiq P&amp;L<b>{signed(selfProfit)}</b></div>
+        </section>
+      )}
 
       <p className="pf-safe">
         <Icon name="shield" size={16} />
@@ -189,18 +186,41 @@ export function Portfolio() {
         const open = normalizeBalance(account.profit ?? 0, account.currency) || 0
         const positions = account.positions ?? []
         const confirming = confirmCmd?.accountId === account.id ? confirmCmd : null
+        const chosenIds = account.followTraderIds ?? []
+        const chosenNames = chosenIds.map((id) => {
+          const own = accounts.find((a) => a.id === id)
+          if (own) return nameOf(own)
+          const pub = directory.find((t) => t.id === id)
+          return pub ? pub.ownerName || pub.loginMasked : 'Treyder'
+        })
+        // Lot hisobi uchun: kuzatilayotgan o'z treyder hisobi.
+        const ownSource = isTrader ? undefined : ownTraders.find((t) => followsOwn(account, t.id))
         return (
           <section className={`panel acct ${isTrader ? 'is-trader' : 'is-copier'}`} key={account.id}>
             <div className="acct-head">
               <span className="ico"><Icon name={isTrader ? 'trophy' : 'copy'} size={17} /></span>
               <div className="acct-id">
-                <strong>{account.loginMasked}</strong>
-                <small>{account.server}</small>
+                <strong>{nameOf(account)}</strong>
+                <small>{account.server} · {account.loginMasked}</small>
               </div>
-              <span className={`badge ${account.paused ? '' : account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>
-                {account.paused ? 'Pauza' : STATUS_LABEL[account.status]}
-              </span>
+              {!isTrader && (
+                <input type="checkbox" className="sw" checked={!account.paused} disabled={accountBusy} onChange={() => void togglePause(account)} aria-label="Nusxalashni yoqish yoki to‘xtatish" />
+              )}
             </div>
+            <div className="acct-tags">
+              <span className="acct-role">{isTrader ? 'Treyder' : 'Nusxalovchi'}</span>
+              <span className={`badge ${account.status === 'deployed' ? 'ok' : account.status === 'error' ? 'live' : 'warn'}`}>{STATUS_LABEL[account.status]}</span>
+              {!isTrader && <span className="acct-copy-state">{account.paused ? 'Nusxalash to‘xtatilgan' : 'Nusxalash yoqilgan'}</span>}
+            </div>
+            {!isTrader && (
+              <p className="acct-chosen">
+                {chosenIds.length
+                  ? <><Icon name="lock" size={12} /> Tanlangan treyder: <b>{chosenNames.join(', ')}</b></>
+                  : ownSource
+                    ? <>Treyder: <b>{nameOf(ownSource)}</b> (o‘z hisobingiz)</>
+                    : 'Treyder tanlanmagan. Treyderlar bo‘limida tanlang.'}
+              </p>
+            )}
 
             <div className="acct-money">
               <div>
@@ -211,16 +231,6 @@ export function Portfolio() {
               <div className={`pf-chip ${open >= 0 ? 'up' : 'down'}`}>Ochiq P&amp;L<b>{signed(open)}</b></div>
             </div>
             {account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
-
-            {!(registeredTrader && isTrader) && (<>
-              <div className="acct-row">
-                <span className="acct-row-label">Hisob roli</span>
-                <strong>{isTrader ? 'Treyder' : 'Nusxalovchi'}</strong>
-              </div>
-              <p className="cfx-hint" style={{ marginTop: 6 }}>
-                {isTrader ? 'Treyder: bu hisobdagi bitimlar followerlarga nusxalanadi.' : 'Nusxalovchi: bitimlar shu hisobda nusxalanadi.'}
-              </p>
-            </>)}
 
             {positions.length > 0 && (
               <div className="acct-pos">
@@ -282,9 +292,9 @@ export function Portfolio() {
               <CopySettings
                 key={account.id}
                 account={account}
-                traderBalance={traderAccount?.balance ?? null}
-                traderCurrency={traderAccount?.currency ?? null}
-                traderAccounts={accounts.filter((a) => a.role === 'trader')}
+                traderBalance={ownSource?.balance ?? null}
+                traderCurrency={ownSource?.currency ?? null}
+                traderAccounts={ownTraders}
                 onSaved={() => setReloadKey((value) => value + 1)}
               />
             )}
@@ -297,20 +307,17 @@ export function Portfolio() {
                   <button className="btn-small outline neutral" type="button" onClick={() => setConfirmDelete(null)}>Yo‘q</button>
                 </>
               ) : (
-                <button className="link-btn danger-link" type="button" onClick={() => setConfirmDelete(account.id)}>Hisobni o‘chirish</button>
+                <button className="acct-trash" type="button" aria-label="Hisobni o‘chirish" title="Hisobni o‘chirish" onClick={() => setConfirmDelete(account.id)}><Icon name="trash" size={18} /></button>
               )}
             </div>
           </section>
         )
       })}
 
-      {accounts.length > 0 && !traderAccount && (
-        <p className="mt5-error">Treyder hisobi belgilanmagan — nusxa ochish uchun bitta hisobni Treyder qiling.</p>
-      )}
       {accounts.length > 0 && copierAccounts.length === 0 && !registeredTrader && (
         <p className="mt5-error">Nusxalovchi hisobi ulanmagan — nusxa qabul qiluvchi hisob kerak.</p>
       )}
-      {copierAccounts.length > 0 && !bothLive && (
+      {selfCopiers.length > 0 && !bothLive && (
         <p className="mt5-note">Ikkala hisob ham “Ishlayabdi” bo‘lishi kerak. Holat bir necha soniyada yangilanadi.</p>
       )}
 
