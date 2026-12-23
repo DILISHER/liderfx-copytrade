@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Asosiy: treyder kartasi va ochiq bitimlar (push QILINMAGAN)
+- Avvalgi push (9feea8e) Render sayt va backendda live.
+- Qilindi: Asosiyda nusxalanayotgan treyder kartasi (RealCard), ostida ochiq bitim qatorlari («Follower», bosilsa grafik). Eski Equity qatori va mini-grafik olib tashlandi.
+- Fayllar: Dashboard.tsx, RealTrader.tsx, copyfx.css. Tekshirildi: build, backend 64, preview 390/340px (namuna ma’lumot). Ruxsat kutilmoqda.
+
 ## 2026-12-23 — Push + deploy (ruxsat bilan, branch + main)
 - Shu kungi portfel/lot/risk o‘zgarishlari push qilindi. Oldin bazada tekshirildi: ochiq bitim yo‘q.
 - Treyder tanlamagan nusxalovchilar endi nusxalamaydi — Treyderlar bo‘limida tanlash kerak.
@@ -92,7 +97,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Kichraytirish: nusxaga MetaEditor/Tester kirmaydi, `MaxBars=5000`, yangiliklar o‘chiq, har ishga tushishda tarix keshi tozalanadi. Zip yangilandi.
 - Soxta MT5 bilan sinaldi, testlar 63/63; haqiqiy Windows/XM da sinalmagan, hajm o‘lchanmagan.
 - Keyingi: ruxsat bo‘lsa push+main, PC da `LiderFX-ornatish.bat`; C: da joy ~1 GB.
-
-## 2026-12-23 — Interfeys bir o‘lcham kichik (push + sayt deploy)
-- `html { zoom: .92 }` (`src/index.css`, `.lock` `copyfx.css`). Namunada tekshirildi.
-- Keyingi: ruxsat bo‘lsa push+deploy. Agentni PC da `LiderFX-ornatish.bat` bilan yangilash kerak.

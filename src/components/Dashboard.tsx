@@ -1,11 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import { getBackendSession, getMt5History, listMt5Accounts, listPublicTraders, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade, type PublicTrader } from '../backend'
+import { useEffect, useMemo, useState } from 'react'
+import { getBackendSession, getMt5History, getTraderProfile, listMt5Accounts, listPublicTraders, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade, type PublicTrader, type TraderProfile } from '../backend'
 import { money } from '../utils/format'
-import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { CapitalCard } from './CapitalCard'
 import { QuoteTicker } from './QuoteTicker'
-import { Sparkline } from './Sparkline'
+import { RealCard } from './RealTrader'
 import { TraderRow } from './TraderCard'
 import { LiveChart } from './LiveChart'
 import type { Trader } from '../types'
@@ -13,7 +12,6 @@ import type { Trader } from '../types'
 // CopyFX "Asosiy" ekrani. Ma'lumot: ulangan MT5 hisoblari va yopilgan bitimlar tarixi (backend).
 // Hamma summalar USD ga keltiriladi (cent hisoblar ham), Hamyon sahifasi bilan bir xil.
 
-const usd = (v: number | null) => (v == null || !Number.isFinite(v) ? '—' : `$${money(v, 2)}`)
 const signedUsd = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
@@ -40,6 +38,17 @@ export function Dashboard({
     listPublicTraders().then((items) => { if (!cancelled) setDirectory(items) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
+
+  // Nusxalanayotgan treyderlarning kartadagi ko‘rsatkichlari.
+  const [profiles, setProfiles] = useState<Record<string, TraderProfile>>({})
+  const followedKey = [...new Set(accounts.filter((a) => a.role === 'copier').flatMap((a) => a.followTraderIds ?? []))].sort().join(',')
+  useEffect(() => {
+    let cancelled = false
+    for (const id of followedKey.split(',').filter(Boolean)) {
+      getTraderProfile(id).then((p) => { if (!cancelled) setProfiles((x) => ({ ...x, [id]: p })) }).catch(() => {})
+    }
+    return () => { cancelled = true }
+  }, [followedKey])
 
   useEffect(() => {
     let cancelled = false
@@ -102,29 +111,6 @@ export function Dashboard({
     return { net: cum, curve, count: trades.length, winRate: trades.length ? Math.round((wins / trades.length) * 100) : null }
   }, [history, visible])
 
-  // Nusxalanayotgan treyder(lar) bo'yicha panel: har bir follower hisob uchun.
-  // followTraderIds bo'sh bo'lsa, hech kim nusxalanmaydi.
-  const panels = useMemo(() => {
-    const nameOf = (id: string): string => {
-      const own = accounts.find((a) => a.id === id)
-      if (own) return `${own.loginMasked} · ${own.server}`
-      const pub = directory.find((t) => t.id === id)
-      if (pub) return pub.ownerName ? `${pub.ownerName} · ${pub.loginMasked}` : `${pub.loginMasked} · ${pub.server}`
-      return 'Treyder'
-    }
-    return accounts.filter((a) => a.role === 'copier').map((a) => {
-      const ids = a.followTraderIds ?? []
-      const names = ids.map((id) => nameOf(id))
-      const trades = history
-        .filter((t) => t.accountId === a.id)
-        .sort((x, y) => (x.closeTime ?? 0) - (y.closeTime ?? 0))
-      const curve = [0]
-      let cum = 0
-      for (const t of trades) { cum += normalizeBalance(num(t.profit), a.currency) || 0; curve.push(cum) }
-      return { account: a, names, curve, net: cum, count: trades.length }
-    })
-  }, [accounts, directory, history])
-
   const closedPoints = useMemo(() => {
     const byAcc = new Map(accounts.map((a) => [a.id, a.currency]))
     return history
@@ -134,6 +120,18 @@ export function Dashboard({
         return { time: raw < 1e12 ? raw * 1000 : raw, profit: normalizeBalance(num(t.profit), byAcc.get(t.accountId!) ?? null) || 0 }
       })
   }, [accounts, history])
+
+  // Nusxa qabul qiluvchi hisoblar va ular tanlagan treyderlar.
+  const copiers = accounts.filter((x) => x.role === 'copier')
+  const publicOf = (id: string): PublicTrader => {
+    const pub = directory.find((t) => t.id === id)
+    if (pub) return pub
+    const own = accounts.find((x) => x.id === id)
+    return {
+      id, loginMasked: own?.loginMasked ?? '', server: own?.server ?? '', accountType: own?.accountType ?? 'demo',
+      balance: null, currency: null, status: own?.status ?? '', ownerName: profiles[id]?.name ?? 'Treyder', own: Boolean(own),
+    }
+  }
 
   const topTraders = useMemo(() => [...traders].sort((a, b) => b.roi30d - a.roi30d).slice(0, 3), [traders])
   const loading = status === 'loading'
@@ -150,61 +148,56 @@ export function Dashboard({
         <div><small>G‘alaba<InfoTip term="win" /></small><b>{closed.winRate == null ? '—' : `${closed.winRate}%`}</b></div>
       </div>
 
-      {panels.length > 0 && (
+      {copiers.length > 0 && (
         <div className="section-head"><h3>Nusxalanayotgan treyderlar</h3></div>
       )}
-      {panels.map(({ account: a, names, curve, net, count }) => {
+      {copiers.map((a) => {
+        const ids = a.followTraderIds ?? []
         const positions = a.positions ?? []
-        const eq = normalizeBalance(a.equity ?? a.balance, a.currency)
-        const open = normalizeBalance(a.profit ?? 0, a.currency) || 0
         return (
-          <section className="panel cfx-follow" key={a.id}>
-            <div className="cfx-follow-head">
-              <span className="ico"><Icon name="copy" size={17} /></span>
-              <div style={{ minWidth: 0 }}>
-                <strong>{names.length ? names.join(', ') : 'Treyder tanlanmagan'}</strong>
-                <small>{a.loginMasked} · {a.server}</small>
+          <section className="home-follow" key={a.id}>
+            {ids.length === 0 && (
+              <div className="panel home-none">
+                <span>Treyder tanlanmagan · {a.loginMasked}</span>
+                <button type="button" className="link-btn" onClick={onSeeAllTraders}>Tanlash</button>
               </div>
-              <span className={`badge ${a.paused ? '' : a.status === 'deployed' ? 'ok' : 'warn'}`}>
-                {a.paused ? 'Pauza' : a.status === 'deployed' ? 'Faol' : 'Kutilmoqda'}
-              </span>
-            </div>
-
-            <div className="stats-strip" style={{ margin: '12px 0' }}>
-              <div><small>Equity</small><strong>{usd(eq)}</strong></div>
-              <div><small>Ochiq P&amp;L</small><strong className={open >= 0 ? 'up' : 'down'}>{signedUsd(open)}</strong></div>
-              <div><small>Yopilgan</small><strong className={net >= 0 ? 'up' : 'down'}>{count ? signedUsd(net) : '—'}</strong></div>
-            </div>
-
-            {curve.length > 2
-              ? <Sparkline values={curve} positive={net >= 0} id={`follow-${a.id}`} height={72} />
-              : <p className="label-sm" style={{ margin: '4px 0 8px' }}>Yopilgan bitimlar hali yo‘q — grafik bitimlar yopilgach chiqadi.</p>}
-
-            <div className="label-sm" style={{ margin: '10px 0 4px' }}>Ochiq bitimlar ({positions.length})</div>
-            {positions.length === 0 && <p className="label-sm" style={{ margin: 0 }}>Hozir ochiq bitim yo‘q.</p>}
-            {positions.map((pos) => {
-              const buy = pos.type === 0
-              const pnl = normalizeBalance(num(pos.profit), a.currency) || 0
-              const key = `${a.id}:${pos.ticket}`
-              return (
-                <Fragment key={key}>
-                  <button type="button" className="cfx-trade" onClick={() => setOpenKey((k) => (k === key ? null : key))}>
-                    <span className={`pos-side ${buy ? 'buy' : 'sell'}`}>{buy ? 'BUY' : 'SELL'}</span>
-                    <div>
-                      <strong>{pos.symbol}</strong>
-                      <small>{pos.volume} lot · {pos.price_open} → {pos.price_current}</small>
-                    </div>
-                    <strong className={pnl >= 0 ? 'up' : 'down'}>{signedUsd(pnl)}</strong>
-                  </button>
-                  {openKey === key && <LiveChart accountId={a.id} ticket={pos.ticket} />}
-                </Fragment>
-              )
-            })}
-
-            <div className="cfx-follow-foot">
-              <button type="button" className="link-btn" onClick={onOpenHistory}>Yopilgan bitimlar tarixi</button>
-              <button type="button" className="link-btn" onClick={onOpenPortfolio}>Boshqarish</button>
-            </div>
+            )}
+            {ids.map((id) => <RealCard key={id} t={publicOf(id)} p={profiles[id]} onOpen={onSeeAllTraders} noButton />)}
+            {ids.length > 0 && (<>
+              <div className="home-cap">
+                <span>Ochiq bitimlar ({positions.length}) · {a.loginMasked}</span>
+                <span className={`badge ${a.paused ? '' : a.status === 'deployed' ? 'ok' : 'warn'}`}>
+                  {a.paused ? 'Pauza' : a.status === 'deployed' ? 'Faol' : 'Kutilmoqda'}
+                </span>
+              </div>
+              {positions.length === 0 && <p className="label-sm home-empty">Hozir ochiq bitim yo‘q.</p>}
+              {positions.map((pos) => {
+                const buy = pos.type === 0
+                const pnl = normalizeBalance(num(pos.profit), a.currency) || 0
+                const key = `${a.id}:${pos.ticket}`
+                const copy = pos.magic === 770077 || String(pos.comment || '').startsWith('LF:')
+                return (
+                  <div className={`tcard ${openKey === key ? 'on' : ''}`} key={key}>
+                    <button type="button" className="tcard-main" aria-expanded={openKey === key} onClick={() => setOpenKey((k) => (k === key ? null : key))}>
+                      <span className={`pos-side ${buy ? 'buy' : 'sell'}`}>{buy ? 'BUY' : 'SELL'}</span>
+                      <div className="tcard-id">
+                        <strong>{pos.symbol}{copy && <em className="tcard-role copier">Follower</em>}</strong>
+                        <small>{pos.volume} lot · {pos.price_open} → {pos.price_current}</small>
+                      </div>
+                      <div className="tcard-pnl">
+                        <strong className={pnl >= 0 ? 'up' : 'down'}>{pnl >= 0 ? '+' : '−'}{money(Math.abs(pnl), 2)}</strong>
+                        <small>Ochiq</small>
+                      </div>
+                    </button>
+                    {openKey === key && <LiveChart accountId={a.id} ticket={pos.ticket} />}
+                  </div>
+                )
+              })}
+              <div className="home-foot">
+                <button type="button" className="link-btn" onClick={onOpenHistory}>Yopilgan bitimlar tarixi</button>
+                <button type="button" className="link-btn" onClick={onOpenPortfolio}>Boshqarish</button>
+              </div>
+            </>)}
           </section>
         )
       })}

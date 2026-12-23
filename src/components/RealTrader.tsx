@@ -72,7 +72,8 @@ export function RealTraders({ mine = false, query = '', risk = 'all', onCount }:
 }
 
 // Treyderlar ro'yxatidagi karta: namunaviy treyderlar kartasi bilan bir xil ko'rinish.
-function RealCard({ t, p, onOpen }: { t: PublicTrader; p?: TraderProfile; onOpen: () => void }) {
+// Asosiy ekranda ham ishlatiladi (u yerda tugmasiz).
+export function RealCard({ t, p, onOpen, noButton = false }: { t: PublicTrader; p?: TraderProfile; onOpen: () => void; noButton?: boolean }) {
   const tr = useT()
   const s = p?.stats
   const roi = roi30(s?.curve)
@@ -99,7 +100,7 @@ function RealCard({ t, p, onOpen }: { t: PublicTrader; p?: TraderProfile; onOpen
           {level ? <span className="risk-line"><RiskMeter level={level} /><b>{tr(level)}</b></span> : <b>—</b>}
         </div>
       </div>
-      <button type="button" className="btn-primary block" onClick={onOpen}>Profilni ochish</button>
+      {!noButton && <button type="button" className="btn-primary block" onClick={onOpen}>Profilni ochish</button>}
     </div>
   )
 }
