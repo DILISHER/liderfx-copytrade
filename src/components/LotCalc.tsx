@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RgNote } from './RgNote'
 
 // Balans va leverage bilan nechta lot ochish mumkinligi (taxminiy).
 // Juftlik va narx so‘ralmaydi: 1.00 lot = $100 000, 1 pip = $10 deb olinadi. Oltin uchun yaramaydi.
@@ -23,8 +24,7 @@ export function LotCalc({ deposit, onDeposit, cent }: { deposit: string; onDepos
 
   return (
     <>
-      <div className="rg-title">Qancha lot ocha olaman?</div>
-      <div className="cfx-grid">
+      <div className="cfx-grid rg-grid">
         <label className="cfx-field"><span>Balans, $</span><input inputMode="decimal" value={deposit} onChange={(e) => onDeposit(e.target.value)} /></label>
         <label className="cfx-field">
           <span>Leverage</span>
@@ -49,7 +49,7 @@ export function LotCalc({ deposit, onDeposit, cent }: { deposit: string; onDepos
                 : `Balans ${fmt(lot)} lotga yetmaydi.`}
             </p>
           )}
-          <p className="cfx-hint">Taxminiy, valyuta juftliklari uchun. EURUSD va GBPUSD da haqiqiy chegara pastroq, oltinda (XAUUSD) esa ancha past bo‘ladi. Eng ko‘p lot tavsiya emas: shuncha ochsangiz, kichik teskari harakat hisobni yopishi mumkin.{cent ? ' Cent hisob bo‘yicha hisoblandi.' : ''}</p>
+          <RgNote>Taxminiy, valyuta juftliklari uchun. EURUSD va GBPUSD da haqiqiy chegara pastroq, oltinda (XAUUSD) esa ancha past bo‘ladi. Eng ko‘p lot tavsiya emas: shuncha ochsangiz, kichik teskari harakat hisobni yopishi mumkin.{cent ? ' Cent hisob bo‘yicha hisoblandi.' : ''}</RgNote>
         </>
       ) : <p className="cfx-hint">Balansni yozing.</p>}
     </>

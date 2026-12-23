@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LotCalc } from './LotCalc'
 import { PriceCalc } from './PriceCalc'
+import { RgNote } from './RgNote'
 
 // "Risk menejment" paneli: 1:1 … 1:10 nisbatlar, 10 bitimlik sinov va narx bo'yicha kalkulyator.
 
@@ -30,6 +31,7 @@ function simulate(riskPct: number, rr: number, start: number, wins: boolean[]) {
 }
 
 export function RiskGuide({ balance, cent, open }: { balance: number | null; cent: boolean; open?: boolean }) {
+  const [tab, setTab] = useState<'lot' | 'sim' | 'price'>('lot')
   const [rr, setRr] = useState(2)
   const [start, setStart] = useState('1000')
   const [wins, setWins] = useState<boolean[]>([true, false, false, true, false, false, true, false, true, false])
@@ -42,68 +44,76 @@ export function RiskGuide({ balance, cent, open }: { balance: number | null; cen
   const setCount = (n: number) => setWins(Array.from({ length: 10 }, (_, i) => Math.floor(((i + 1) * n) / 10) > Math.floor((i * n) / 10)))
 
   return (
-    <details className="cs2-details rg" open={open}>
+    <details className="cs2-details rg rg-risk" open={open}>
       <summary>
         <span>Risk menejment</span>
-        <small>10 bitimlik sinov va narx kalkulyatori</small>
+        <small>Lot, 10 bitimlik sinov, narx</small>
       </summary>
       <div className="cs2-body">
-        <LotCalc deposit={start} onDeposit={setStart} cent={cent} />
-        <div className="rg-about">
-          <p>1 : {rr} — {fmt(riskPct)}% xavfga qo‘yib, {fmt(riskPct * rr)}% foyda maqsad qilinadi. Zararsiz bo‘lish uchun kamida <b>{fmt(breakeven(rr))}%</b> bitim foydali bo‘lishi kerak (spred bilan ko‘proq). TP qancha uzoq bo‘lsa, unga narx shuncha kam yetadi.</p>
-        </div>
-
-        <div className="rg-title">10 bitimlik sinov</div>
-        <p className="cfx-hint">Balansni yozing va bitimlarni bosib foydali (✓) yoki zararli (✕) qiling.</p>
-        <label className="cfx-field"><span>Boshlang‘ich balans, $</span><input inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        {balance != null && balance > 0 && (
-          <button type="button" className="link-btn" onClick={() => setStart(String(Math.round(balance * 100) / 100))}>Hisobim balansini qo‘yish (${fmt(balance)})</button>
-        )}
-        <div className="rg-trades">
-          {wins.map((w, i) => (
-            <button key={i} type="button" className={w ? 'win' : 'loss'} aria-label={`${i + 1}-bitim: ${w ? 'foydali' : 'zararli'}`} onClick={() => setWins(wins.map((x, j) => (j === i ? !x : x)))}>
-              <small>{i + 1}</small>{w ? '✓' : '✕'}
-            </button>
+        <div className="rg-tabs" role="tablist">
+          {([['lot', 'Lot'], ['sim', 'Sinov'], ['price', 'Narx']] as const).map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
           ))}
         </div>
-        <label className="rg-range">
-          <span>Foydali bitimlar: <b>{winCount} / 10</b></span>
-          <input type="range" min={0} max={10} value={winCount} onChange={(e) => setCount(Number(e.target.value))} />
-        </label>
 
-        {ok ? (
-          <>
-            <table className="rg-table">
-              <thead><tr><th>Nisbat</th><th>Kerakli g‘alaba</th><th>Yakuniy</th><th>Natija</th></tr></thead>
-              <tbody>
+        <div hidden={tab !== 'lot'}>
+          <LotCalc deposit={start} onDeposit={setStart} cent={cent} />
+        </div>
+
+        <div hidden={tab !== 'sim'}>
+          <div className="rg-balance">
+            <label className="cfx-field"><span>Boshlang‘ich balans, $</span><input inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+            {balance != null && balance > 0 && (
+              <button type="button" onClick={() => setStart(String(Math.round(balance * 100) / 100))}>Hisobimdan<br />${fmt(balance)}</button>
+            )}
+          </div>
+          <div className="rg-trades">
+            {wins.map((w, i) => (
+              <button key={i} type="button" className={w ? 'win' : 'loss'} aria-label={`${i + 1}-bitim: ${w ? 'foydali' : 'zararli'}`} onClick={() => setWins(wins.map((x, j) => (j === i ? !x : x)))}>
+                {w ? '✓' : '✕'}
+              </button>
+            ))}
+          </div>
+          <label className="rg-range">
+            <span>Foydali <b>{winCount}/10</b></span>
+            <input type="range" min={0} max={10} value={winCount} onChange={(e) => setCount(Number(e.target.value))} />
+          </label>
+
+          {ok ? (
+            <>
+              <div className="rg-rr">
                 {results.map(({ n, r }) => (
-                  <tr key={n} className={n === rr ? 'active' : ''} onClick={() => setRr(n)}>
-                    <td>1 : {n}</td>
-                    <td>{fmt(breakeven(n))}%</td>
-                    <td>${fmt(r.bal)}</td>
-                    <td className={r.net >= 0 ? 'up' : 'down'}>{signed(r.net)}</td>
-                  </tr>
+                  <button key={n} type="button" className={n === rr ? 'active' : ''} aria-pressed={n === rr} onClick={() => setRr(n)}>
+                    <b>1:{n}</b>
+                    <small className={r.net >= 0 ? 'up' : 'down'}>{signed(r.net)}</small>
+                  </button>
                 ))}
-              </tbody>
-            </table>
-            <p className="cfx-hint">Tanlangan 1 : {rr} da eng katta pasayish {fmt(current.dd)}%.</p>
-            <details className="rg-steps">
-              <summary>1 : {rr} bitimma-bitim ko‘rish</summary>
-              <table className="rg-table">
-                <tbody>
-                  {current.steps.map((s, i) => (
-                    <tr key={i}><td>{i + 1}-bitim</td><td className={s.win ? 'up' : 'down'}>{signed(s.pnl)}</td><td>${fmt(s.bal)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
-            <p className="cfx-hint">
-              Bu faraziy sinov, prognoz emas. Unda hamma nisbatga bir xil natija berilgan, aslida TP qancha uzoq bo‘lsa, unga shuncha kam yetiladi. Spred va komissiya hisobga olinmagan.
-            </p>
-          </>
-        ) : <p className="cfx-hint">Balansni kiriting.</p>}
+              </div>
+              <div className="stats-strip">
+                <div><small>Kerakli g‘alaba</small><strong>{fmt(breakeven(rr))}%</strong></div>
+                <div><small>Yakuniy</small><strong>${fmt(current.bal)}</strong></div>
+                <div><small>Pasayish</small><strong>{fmt(current.dd)}%</strong></div>
+              </div>
+              <details className="rg-steps">
+                <summary>1:{rr} bitimma-bitim</summary>
+                <table className="rg-table">
+                  <tbody>
+                    {current.steps.map((s, i) => (
+                      <tr key={i}><td>{i + 1}-bitim</td><td className={s.win ? 'up' : 'down'}>{signed(s.pnl)}</td><td>${fmt(s.bal)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+              <RgNote>
+                1 : {rr} — {fmt(riskPct)}% xavfga qo‘yib, {fmt(riskPct * rr)}% foyda maqsad qilinadi. Zararsiz bo‘lish uchun kamida {fmt(breakeven(rr))}% bitim foydali bo‘lishi kerak (spred bilan ko‘proq). Bitimlarni bosib foydali (✓) yoki zararli (✕) qiling. Bu faraziy sinov, prognoz emas: hamma nisbatga bir xil natija berilgan, aslida TP qancha uzoq bo‘lsa, unga shuncha kam yetiladi. Spred va komissiya hisobga olinmagan.
+              </RgNote>
+            </>
+          ) : <p className="cfx-hint">Balansni kiriting.</p>}
+        </div>
 
-        <PriceCalc balance={balance} cent={cent} riskPct={riskPct} />
+        <div hidden={tab !== 'price'}>
+          <PriceCalc balance={balance} cent={cent} riskPct={riskPct} />
+        </div>
       </div>
     </details>
   )

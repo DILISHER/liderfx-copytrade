@@ -574,7 +574,6 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .pf2 .acct { --role: var(--accent); border-radius: 18px; padding: 14px; box-shadow: inset 0 3px 0 var(--role); animation: itemIn .35s ease both; }
 .pf2 .acct.is-trader { --role: #f0a63a; }
 .pf2 .acct .acct-head .ico { color: var(--role); background: color-mix(in srgb, var(--role) 14%, transparent); }
-.pf2 .acct .badge.ok::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
 .acct-money { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin: 14px 0; padding: 12px; border-radius: 14px; background: var(--surface-2); }
 .acct-money small { display: block; font-size: 11px; color: var(--muted); }
 .acct-money > div:first-child > b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -754,3 +753,46 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .ls-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
 .ls-note b { display: block; margin-top: 3px; color: var(--text); font-weight: 650; }
 .ls-save { min-height: 32px; padding: 4px 26px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fff; background: var(--accent); }
+
+/* kichik holat yorliqlari */
+.cp-chips .badge.ok { font-size: 8.5px; padding: 2px 7px; letter-spacing: .3px; }
+.cp-chip.off { font-size: 8.5px; letter-spacing: .3px; min-height: 18px; padding: 1px 7px; gap: 4px; }
+.cp-chip.off i { width: 11px; height: 11px; font-size: 7px; border-width: 1px; }
+
+/* ixcham risk menejment */
+.rg-risk > summary { padding-top: 8px; padding-bottom: 8px; }
+.rg-risk .cs2-body { padding: 0 10px 10px; }
+.rg-tabs { display: flex; gap: 2px; padding: 2px; margin-bottom: 8px; border-radius: 10px; background: var(--surface); }
+.rg-tabs button { flex: 1; min-height: 28px; border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.rg-tabs button.active { background: var(--accent); color: #fff; }
+.rg-risk .cfx-grid.rg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 0; }
+.rg-risk .cfx-field { gap: 0; margin: 0; padding: 4px 8px 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.rg-risk .cfx-field:focus-within { border-color: var(--accent); }
+.rg-risk .cfx-field > span { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-risk .cfx-field input, .rg-risk .cfx-field select { height: 22px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 14px; font-weight: 700; }
+.rg-risk .stats-strip { margin: 8px 0 0; border-radius: 10px; }
+.rg-risk .stats-strip > div { padding: 5px 4px; }
+.rg-risk .stats-strip small { font-size: 9.5px; margin-bottom: 1px; }
+.rg-risk .stats-strip strong { font-size: 13.5px; }
+.rg-risk .cfx-hint, .rg-risk .mt5-error { margin: 7px 0 0; font-size: 11px; }
+.rg-risk .seg-sm { width: 100%; margin-bottom: 6px; padding: 2px; border-radius: 10px; }
+.rg-risk .seg-sm button { padding: 5px 4px; font-size: 11.5px; }
+.rg-balance { display: flex; gap: 6px; }
+.rg-balance .cfx-field { flex: 1; }
+.rg-balance > button { padding: 3px 10px; border-radius: 10px; border: 1px solid var(--border); font-size: 10px; font-weight: 650; line-height: 1.35; color: var(--accent); }
+.rg-risk .rg-trades { gap: 3px; margin: 8px 0 2px; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.rg-risk .rg-trades button { height: 30px; padding: 0; justify-content: center; border-radius: 7px; font-size: 12px; }
+.rg-risk .rg-range { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; white-space: nowrap; }
+.rg-rr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.rg-rr button { display: flex; flex-direction: column; align-items: center; padding: 3px 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; }
+.rg-rr button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.rg-rr small { font-size: 9.5px; font-weight: 700; white-space: nowrap; }
+.rg-rr small.up { color: var(--up); }
+.rg-rr small.down { color: var(--down); }
+.rg-risk .rg-steps summary { display: list-item; position: static; margin: 7px 0 0; padding: 0; font-size: 11.5px; font-weight: 600; }
+.rg-risk .rg-steps summary::after { content: none; }
+.rg-risk .rg-table th, .rg-risk .rg-table td { padding: 3px; }
+.rg-risk .rg-note summary { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; position: static; margin-top: 7px; padding: 0; font-size: 11px; font-weight: 650; color: var(--muted); }
+.rg-risk .rg-note summary::after { content: none; }
+.rg-note summary i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font: 700 8px/1 system-ui; }
+.rg-note > div { margin-top: 5px; font-size: 11px; line-height: 1.5; color: var(--muted); }

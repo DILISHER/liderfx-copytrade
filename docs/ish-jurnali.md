@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Kichik holat yorliqlari, ixcham «Risk menejment»
+- Qilindi: «Ishlayabdi/Ishlamayabdi» kichraytirildi, nuqta olib tashlandi; Risk menejment Lot/Sinov/Narx bo‘limlariga ajratildi, maydonlar kichik panelcha, izohlar «Izoh» ostida, nisbat jadvali o‘rniga tugmalar.
+- Fayllar: RiskGuide, LotCalc, PriceCalc, RgNote (yangi), copyfx.css.
+- Tekshirildi: build, backend 64, preview 390/340px. Maydon ko‘rinishi B/C taklif qilindi. Push qilinmadi.
+
 ## 2026-12-23 — Lot paneli C varianti, «O‘suvchi lot», «Ishlamayabdi»
 - Qilindi: lot paneli bitta yopiq qator (matn o‘rtada), bosilsa ochiladi; «Avto lot» → «O‘suvchi lot» + qanday ishlashi haqida izoh; «Faol emas» → qizil «Ishlamayabdi».
 - Fayllar: CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css.
@@ -91,9 +96,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Treyder kanaliga grafik+lot+pul bilan ochilish, SL/TP tahriri, yopilish javobi ketadi (tugmalarsiz). Yangi jadval `channel_posts`.
 - Fayllar: `server/channels.mjs`, `server/index.mjs`, `Channels.tsx`. Testlar o‘tdi, soxta Telegram bilan sinaldi.
 - Keyingi: ruxsat bo‘lsa push (branch+main) va sayt deploy.
-
-## 2026-12-23 — Statistika sahifasi (branch push + sayt deploy a84451f; main ham push 7d01f7e, backend live)
-- Soat bo‘yicha grafik olib tashlandi; simvollar qayta chizildi; ochilish vaqti, kunlik bitim soni, lot statistikasi qo‘shildi.
-- Fayllar: `src/components/TradeStats.tsx`, `TradingPages.tsx`, CSS. Build va namunada tekshirildi.
-- Keyin simvol, ochilish vaqti va lot panellari bosib ochiladigan qilindi.
-- Keyingi: foydalanuvchi ko‘rib ruxsat bersa push + deploy.

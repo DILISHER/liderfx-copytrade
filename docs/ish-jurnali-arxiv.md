@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Statistika sahifasi (branch push + sayt deploy a84451f; main ham push 7d01f7e, backend live)
+- Soat bo‘yicha grafik olib tashlandi; simvollar qayta chizildi; ochilish vaqti, kunlik bitim soni, lot statistikasi qo‘shildi.
+- Fayllar: `src/components/TradeStats.tsx`, `TradingPages.tsx`, CSS. Build va namunada tekshirildi.
+- Keyin simvol, ochilish vaqti va lot panellari bosib ochiladigan qilindi.
+- Keyingi: foydalanuvchi ko‘rib ruxsat bersa push + deploy.
+
 ## 2026-12-23 — Treyder sahifasi (TraderPage.tsx), balans, menyu (push + deploy 7ed49ea)
 - DNA savollari va "sizga moslik" foizi butunlay olib tashlandi (radar qoldi).
 - What-if olib tashlandi; haqiqiy treyder kartasi ham "ROI 30k" va "Risk" ko'rsatadi (risk: pasayish <8% past, <20% o'rtacha).

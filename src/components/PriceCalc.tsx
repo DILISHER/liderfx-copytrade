@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RgNote } from './RgNote'
 
 // Narx bo'yicha kalkulyator: hozirgi narx, kutilayotgan narx va Stop Loss narxidan natija.
 // Kurslar avtomatik olinmaydi — foydalanuvchi terminaldagi narxni yozadi.
@@ -54,12 +55,11 @@ export function PriceCalc({ balance, cent, riskPct }: {
 
   return (
     <>
-      <div className="rg-title">Narx bo‘yicha hisoblash</div>
       <div className="seg seg-sm">
         <button type="button" className={side === 'buy' ? 'active' : ''} onClick={() => setSide('buy')}>Sotib olish (BUY)</button>
         <button type="button" className={side === 'sell' ? 'active' : ''} onClick={() => setSide('sell')}>Sotish (SELL)</button>
       </div>
-      <div className="cfx-grid">
+      <div className="cfx-grid rg-grid">
         <label className="cfx-field">
           <span>Juftlik</span>
           <select value={symbol} onChange={(ev) => { setSymbol(ev.target.value); setEntry(''); setTarget(''); setStop(''); setCross(''); setLotInput('') }}>
@@ -74,15 +74,14 @@ export function PriceCalc({ balance, cent, riskPct }: {
           </select>
         </label>
         <label className="cfx-field"><span>Hozirgi narx</span><input inputMode="decimal" value={entry} onChange={(ev) => setEntry(ev.target.value)} /></label>
-        <label className="cfx-field"><span>Kutilayotgan narx</span><input inputMode="decimal" value={target} onChange={(ev) => setTarget(ev.target.value)} /></label>
-        <label className="cfx-field"><span>Stop Loss narxi</span><input inputMode="decimal" value={stop} onChange={(ev) => setStop(ev.target.value)} /></label>
+        <label className="cfx-field"><span>Maqsad narx</span><input inputMode="decimal" value={target} onChange={(ev) => setTarget(ev.target.value)} /></label>
+        <label className="cfx-field"><span>Stop Loss</span><input inputMode="decimal" value={stop} onChange={(ev) => setStop(ev.target.value)} /></label>
         <label className="cfx-field"><span>Lot</span><input inputMode="decimal" value={lotInput} onChange={(ev) => setLotInput(ev.target.value)} placeholder={autoLot >= 0.01 ? `avto: ${autoLot.toFixed(2)}` : 'avto'} /></label>
         <label className="cfx-field"><span>Balans, $</span><input inputMode="decimal" value={deposit} onChange={(ev) => setDeposit(ev.target.value)} /></label>
         {crossPair && (
           <label className="cfx-field"><span>{crossPair} narxi</span><input inputMode="decimal" value={cross} onChange={(ev) => setCross(ev.target.value)} /></label>
         )}
       </div>
-      <p className="cfx-hint">Lot bo‘sh qolsa, tanlangan riskdan ({fmt(riskPct)}%) va Stop Loss dan hisoblanadi.</p>
 
       {stopWrong && <p className="mt5-error">{side === 'buy' ? 'BUY da Stop Loss hozirgi narxdan past' : 'SELL da Stop Loss hozirgi narxdan yuqori'} bo‘lishi kerak.</p>}
       {!lotInput.trim() && autoLot < 0.01 && <p className="mt5-error">Eng kichik lot (0.01) ham tanlangan riskdan katta. Stop Loss ni yaqinlashtiring yoki bu bitimni ochmang.</p>}
@@ -94,12 +93,13 @@ export function PriceCalc({ balance, cent, riskPct }: {
             <div><small>Kutilgan natija</small><strong className={result >= 0 ? 'up' : 'down'}>{signed(result)}</strong></div>
             <div><small>SL urilsa</small><strong className="down">{Number.isFinite(loss) ? signed(-loss) : '—'}</strong></div>
           </div>
-          <p className="cfx-hint">
+          <RgNote>
             Masofa: maqsadgacha {pips(t)} pips{Number.isFinite(loss) ? `, SL gacha ${pips(s)} pips, risk : foyda 1 : ${fmt(Math.max(0, result) / loss)}` : ''}.
             {result < 0 ? ' Kutilayotgan narx yo‘nalishga teskari.' : ''} Spred, komissiya va svop hisobga olinmagan.
-          </p>
+ Lot bo‘sh qolsa, {fmt(riskPct)}% risk va Stop Loss dan hisoblanadi.
+          </RgNote>
         </>
-      ) : <p className="cfx-hint">Hozirgi va kutilayotgan narxni yozing{crossPair && !(rate > 0) ? `, ${crossPair} narxini ham` : ''}. Lot yoki Stop Loss ham kerak.</p>}
+      ) : <p className="cfx-hint">Hozirgi va maqsad narxni yozing{crossPair && !(rate > 0) ? `, ${crossPair} narxini ham` : ''}. Lot yoki Stop Loss ham kerak.</p>}
     </>
   )
 }
