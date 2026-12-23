@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-23 — Faqat fix lot, yorliqlar ustma-ust (push qilinmagan, ruxsat kutmoqda)
+- Lot: bitta qator (− 0.01 +), proporsional va foiz olib tashlandi; serverda eski sozlamalar 0.01 lot deb olinadi (baza o‘zgarmaydi). «Faol» izohi va kompyuter eslatmasi olib tashlandi.
+- `server/index.mjs`, `Portfolio`, `CopySettings`, `CopyHelp`, `GuidePage`. Build, 63/63, smoke o‘tdi; haqiqiy serverda sinalmagan.
+- Keyingi: foydalanuvchi balans formulasini tanlaydi (pog‘onali lot taklif qilindi).
+
 ## 2026-12-23 — Ixcham nusxalash kartasi (push qilinmagan, ruxsat kutmoqda)
 - Yorliqlar: «Nusxalanayotgan hisob», Faol/Faolmas (qizil), bosilsa izoh. Agent 2 daqiqa jim bo‘lsa ham Faolmas. Lot sozlamasi ixcham qator, savatcha yonida.
 - `Portfolio`, `CopySettings`, `copyfx.css`. Build, test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.
@@ -88,8 +93,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Menyu hisob holatida treyder hisobi ko'rinadi; Portfelda katta raqam balans; obuna bloki eng pastda; ijtimoiy tarmoqlar yopildi.
 - Haqiqiy treyder sahifasi: egri, oylik, g'alaba halqasi, risk, juftliklar, DNA, bitimlar. traderStats yangi maydonlari agent tarix yuborgach (soatlik) chiqadi.
 - Build, 63 test, namuna o'tdi. Keyingi qadam: egasi ruxsati → push/main/deploy.
-
-## 2026-12-23 — Kanal, ro'yxatdan o'tish, portfel, treyder kartasi (deploy 1c766a5 live)
-- Yopiq kanal: t.me/c/... post havolasi bilan qo'shiladi. Ro'yxatdan o'tish: "To'g'ri" yozuvi olindi, saqlagach Profilga qaytadi.
-- Treyderda Portfel kapitaliga hamma hisob kiradi, rol tugmasi yashirin. Treyderlar: haqiqiy treyder ham karta ko'rinishida.
-- Build, 63 test, namuna o'tdi. Keyingi qadam: egasi ilovada tekshiradi, kanalga signal sinovi.

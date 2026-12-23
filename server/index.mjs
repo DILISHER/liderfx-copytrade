@@ -584,6 +584,12 @@ function parsePositionsJson(raw) {
   try { const value = JSON.parse(raw); return Array.isArray(value) ? value : [] } catch { return [] }
 }
 
+// Nusxa hajmi hozircha faqat fix lot; eski proporsional/foiz sozlamalari 0.01 lot deb olinadi.
+function fixedLot(row) {
+  const value = Number(row.lot_value)
+  return { lotMode: 'fixed', lotValue: row.lot_mode === 'fixed' && value > 0 ? value : 0.01 }
+}
+
 function publicAccount(row, posRow = null) {
   const liveBalance = posRow?.balance != null ? Number(posRow.balance) : null
   return {
@@ -597,8 +603,7 @@ function publicAccount(row, posRow = null) {
     tradeMode: row.trade_mode ?? null,
     status: row.status,
     statusMessage: row.status_message ?? null,
-    lotMode: row.lot_mode ?? 'proportional',
-    lotValue: Number(row.lot_value ?? 0),
+    ...fixedLot(row),
     maxLot: Number(row.max_lot ?? 5),
     balance: liveBalance != null && Number.isFinite(liveBalance) ? liveBalance : (row.balance == null ? null : Number(row.balance)),
     currency: row.currency ?? null,
@@ -811,8 +816,7 @@ async function listAccountsForAgent(agentUserId = null) {
     accountType: row.account_type,
     status: row.status,
     statusMessage: row.status_message ?? null,
-    lotMode: row.lot_mode ?? 'proportional',
-    lotValue: Number(row.lot_value ?? 0),
+    ...fixedLot(row),
     maxLot: Number(row.max_lot ?? 5),
     balance: row.balance == null ? null : Number(row.balance),
     currency: row.currency ?? null,

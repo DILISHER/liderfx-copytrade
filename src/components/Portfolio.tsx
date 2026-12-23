@@ -20,7 +20,7 @@ function accountProblem(account: Mt5Account) {
   if (account.status === 'pending') return 'Hisob MT5 ga ulanmoqda, biroz kuting.'
   if (account.status !== 'deployed') return account.statusMessage || 'Hisob MT5 ga ulanmagan.'
   const seen = account.positionsUpdatedAt ? Date.parse(account.positionsUpdatedAt) : NaN
-  if (Number.isFinite(seen) && Date.now() - seen > STALE_MS) return 'LiderFX kompyuteri bilan aloqa yo‘q. Kompyuter va agent yoqilganini tekshiring.'
+  if (Number.isFinite(seen) && Date.now() - seen > STALE_MS) return 'Hisob bilan aloqa yo‘q. Birozdan keyin qayta tekshiring.'
   return null
 }
 
@@ -192,12 +192,14 @@ export function Portfolio() {
             <button type="button" className="cp-chip role" aria-expanded={info?.id === account.id && info.kind === 'role'} onClick={() => toggleInfo(account.id, 'role')}>
               {isTrader ? 'Treyder' : 'Nusxalanayotgan hisob'}<i aria-hidden="true">i</i>
             </button>
-            <button type="button" className={`cp-chip ${problem ? 'off' : 'on'}`} aria-expanded={info?.id === account.id && info.kind === 'status'} onClick={() => toggleInfo(account.id, 'status')}>
-              {problem ? 'Faolmas' : 'Faol'}<i aria-hidden="true">i</i>
-            </button>
+            {problem ? (
+              <button type="button" className="cp-chip off" aria-expanded={info?.id === account.id && info.kind === 'status'} onClick={() => toggleInfo(account.id, 'status')}>
+                Faol emas<i aria-hidden="true">i</i>
+              </button>
+            ) : <span className="cp-chip on">Faol</span>}
           </div>
         )
-        const explain = info?.id === account.id && (
+        const explain = info?.id === account.id && (info.kind === 'role' || problem) && (
           <p className="cp-explain" role="status">
             {info.kind === 'role'
               ? isTrader
@@ -205,15 +207,11 @@ export function Portfolio() {
                 : source
                   ? `«${nameOf(account)}» hisobiga ${source} bitimlari nusxalanadi.`
                   : `«${nameOf(account)}» hisobiga hali hech kimning bitimi nusxalanmaydi.`
-              : problem
-                ? `Faolmas: ${problem}`
-                : isTrader
-                  ? 'Faol: hisob MT5 ga ulangan, bitimlari nusxalashga tayyor.'
-                  : `Faol: ${source} bitim ochsa, «${nameOf(account)}» hisobida ham ochiladi, yopsa yopiladi.`}
+              : `Faol emas: ${problem}`}
             {info.kind === 'status' && (
               <span>{isTrader
-                ? 'Qachon ishlaydi: hisob ulangan va LiderFX kompyuteri yoqiq bo‘lsa.'
-                : 'Qachon ishlaydi: tugma yoqilgan, treyder tanlangan, hisob ulangan va LiderFX kompyuteri yoqiq bo‘lsa.'}</span>
+                ? 'Qachon ishlaydi: hisob ulangan bo‘lsa.'
+                : 'Qachon ishlaydi: tugma yoqilgan, treyder tanlangan va hisob ulangan bo‘lsa.'}</span>
             )}
           </p>
         )
@@ -234,10 +232,11 @@ export function Portfolio() {
                 <span className="ico"><Icon name="trophy" size={17} /></span>
                 <div className="acct-id">
                   <strong>{nameOf(account)}</strong>
-                  <small>{account.server} · {account.loginMasked}</small>
+                  <small>{account.server}</small>
+                  <small>{account.loginMasked}</small>
                 </div>
+                {chips}
               </div>
-              {chips}
               {explain}
               <div className="acct-money">
                 <div>
@@ -259,10 +258,13 @@ export function Portfolio() {
                 )}
               </div>
               <div className="cp-me">
-                <strong>{nameOf(account)}</strong>
-                <small>{account.server} · {account.loginMasked}</small>
+                <div className="acct-id">
+                  <strong>{nameOf(account)}</strong>
+                  <small>{account.server}</small>
+                  <small>{account.loginMasked}</small>
+                </div>
+                {chips}
               </div>
-              {chips}
               {explain}
             </>)}
             {account.status === 'error' && account.statusMessage && <p className="acct-msg">{account.statusMessage}</p>}
@@ -327,7 +329,6 @@ export function Portfolio() {
               <CopySettings
                 key={account.id}
                 account={account}
-                traderAccounts={ownTraders}
                 action={confirmDelete === account.id ? undefined : trash}
                 onSaved={() => setReloadKey((value) => value + 1)}
               />
