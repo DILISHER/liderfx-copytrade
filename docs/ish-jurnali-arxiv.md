@@ -1,5 +1,8 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — XM ulandi; C tozalash fayli tayyor
+- 4 hisobning hammasi ishlayapti (XM tasdiqlandi). D:\LiderFX\C-tozalash.bat qo‘yildi (eski nusxalar, MetaQuotes ML, puccinialin, hiberfil; Codex so‘rab). Foydalanuvchi hali ishga tushirmagan; natija: tozalash-natija.txt.
+
 ## 2026-12-23 — XM hali ulanmayapti; C disk hisoboti olindi
 - XM nusxasi /config ni o‘qiydi, tarmoqqa urinmaydi; asosiy MT5 `servers.dat` o‘zgarmagan (XM qo‘shilmagan yoki saqlanmagan). Keyingi: asosiy MT5 da XM Global brokerini qidirib, oynani yopish → `servers.dat` ni XM nusxaga ko‘chirish.
 - C hisoboti (D:\LiderFX\C-hisobot.txt): 96/99 GB band; hiberfil 4,7, VS Packages 4,3, MetaQuotes ML 4,2 GB. Hech narsa o‘chirilmadi.

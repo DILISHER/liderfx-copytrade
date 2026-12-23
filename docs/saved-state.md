@@ -71,3 +71,6 @@ Pinggy (`pinggy-free.link`) va `loca.lt` Telegram tomonidan bloklanadi; Serveo v
 - Real Telegram `initData` sinovlandi; `npm run verify:initdata`
 - `npm run server`, `npm run test:backend`, `npm run verify:initdata`; real pul/birja order API hali yo'q
 - Bepul hosting tayyorlanmoqda: `render.yaml`, `docs/free-backend-hosting.md`; Render Free alohida, Netlify frontend tegilmaydi
+
+- `vps/`, `windows/` yoki agent fayllari o‘zgarsa, push’dan oldin `node scripts/build-windows-bundle.mjs` yurgizib `downloads/` ni ham commit qiling (server zipni repodan beradi).
+- PC’da agent `%LOCALAPPDATA%\LiderFX\app` dan ishlaydi; terminallar `D:\LiderFX\terminals` da (`D:\LiderFX\app` eski nusxa).
