@@ -10,7 +10,8 @@ Suhbat tarixi sessiyalar va kompyuterlar orasida yo'qolishi mumkin. Shuning uchu
 2. **Har bir vazifa tugagach** (yoki sessiya oxirida, hatto ish yarim qolsa ham):
    - `docs/ish-jurnali.md` ning tepasiga yangi yozuv qo'shing: sana, nima qilindi, qaysi fayllar, nima tekshirildi/tekshirilmadi, keyingi qadamlar.
    - Doimiy sozlamalar o'zgargan bo'lsa (manzillar, skriptlar, deploy), `docs/saved-state.md` ni ham yangilang.
-   - Commit qilib, darhol push qiling. Push qilinmagan ish konteyner yopilganda yo'qoladi.
+   - Lokal commit qiling. Foydalanuvchi natijani ko'rib, ruxsat bermaguncha push qilmang.
+   - Foydalanuvchi **«push qil»** desa: hammasini saqlang (jurnal, commit), ishchi branchga va `main` ga push qiling, deploy ham qiling. `main` va deploy uchun alohida so'ralmaydi.
 3. Yozuvlar qisqa bo'lsin (5–10 qator). Jurnal 100 qatordan oshsa, eski yozuvlarni `docs/ish-jurnali-arxiv.md` ga ko'chiring; arxiv faqat kerak bo'lganda o'qiladi.
 4. Jurnalga **hech qachon** token, parol, MT5 login/parol yoki boshqa maxfiy ma'lumot yozilmaydi.
 

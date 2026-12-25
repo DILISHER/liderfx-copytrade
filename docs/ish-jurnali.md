@@ -5,12 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-25 (kech) — qaytish tugmasi va mayda tuzatishlar (push QILINMAGAN)
+## 2026-12-25 (kech) — qaytish tugmasi va mayda tuzatishlar (ruxsat berildi: push, main, deploy)
 - «Orqaga»: ichki oynalarda ☰ o‘rnida ← va Telegram BackButton (`src/hooks/useBack.ts`, App, TopBar). Treyder profili ro‘yxat ichida emas, alohida ochiladi.
 - Kapital paneli ixcham; saralash qidiruv ichida; «strategiya» so‘zi olindi (yozuv tanlangan tilda); til tanlansa orqaga qaytadi; «Avatar URL» olindi; Asosiyda «Nusxalovchi».
 - Tekshirildi: build, backend testlari, namunada orqaga qaytish. Haqiqiy Telegram’da sinalmagan.
 
-## 2026-12-25 — 11 ta ekran o‘zgarishi (push QILINMAGAN)
+## 2026-12-25 — 11 ta ekran o‘zgarishi
 - Asosiy: treyder tanlanmagan panel va «Yopilgan bitimlar tarixi» olindi, kapital shrifti kichraydi. Treyderlar: izoh, LIVE, xavf filtri olindi; kartalar ixcham; risk ikonkasi spidometr.
 - Portfel: pul haqidagi yozuv Yordam → Xavfsizlikka; login bir marta. Profil: «Nusxalovchi», Telegram rasmi (`GET /api/me/photo`).
 - Tekshirildi: build, backend testlari, mt5:accounts smoke, namuna skrinshotlar. Telegram rasmi haqiqiy botda sinalmagan.
