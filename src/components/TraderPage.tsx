@@ -17,7 +17,7 @@ const signed = (v: number) => `${v > 0 ? '+' : ''}${v}%`
 const day = (s: number) => new Date(s * 1000).toLocaleDateString('ru-RU')
 const PERIODS = [[7, '7 kun'], [30, '30 kun'], [90, '90 kun'], [0, 'Hammasi']] as const
 
-export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack: () => void; onChanged: () => void }) {
+export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () => void }) {
   const s = p.stats
   const [view, setView] = useState<'overview' | 'dna' | 'trades'>('overview')
   const [period, setPeriod] = useState<number>(30)
@@ -48,7 +48,6 @@ export function TraderPage({ p, onBack, onChanged }: { p: TraderProfile; onBack:
   return (
     <section className="real-trader tp">
       <div className="detail-head">
-        <button type="button" className="back-btn" onClick={onBack} aria-label="Orqaga"><Icon name="arrow" size={18} /></button>
         <span>Treyder profili</span>
       </div>
 

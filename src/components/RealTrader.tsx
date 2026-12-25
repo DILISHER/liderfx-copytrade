@@ -6,6 +6,7 @@ import { RiskMeter } from './TraderCard'
 import { useT } from '../i18n'
 import type { RiskLevel } from '../types'
 import { TraderPage } from './TraderPage'
+import { useBackHandler } from '../hooks/useBack'
 
 const STYLE = { scalper: 'Skalper', day: 'Day treyder', swing: 'Swing treyder' }
 const pc = (v: number | null) => (v == null ? '—' : `${v}%`)
@@ -20,7 +21,7 @@ function roi30(curve: [number, number][] | undefined) {
 const riskOf = (drawdown: number): RiskLevel => (drawdown < 8 ? 'low' : drawdown < 20 ? 'medium' : 'high')
 
 // mine: profildagi "Mening treyder sahifam"; aks holda Treyderlar bo'limida ro'yxatdan o'tgan treyderlar.
-export function RealTraders({ mine = false, query = '', onCount }: { mine?: boolean; query?: string; onCount?: (n: number) => void }) {
+export function RealTraders({ mine = false, query = '', onCount, onProfile }: { mine?: boolean; query?: string; onCount?: (n: number) => void; onProfile?: (open: boolean) => void }) {
   const [stats, setStats] = useState<Record<string, TraderProfile>>({})
   const [list, setList] = useState<PublicTrader[] | null>(null)
   const [profile, setProfile] = useState<TraderProfile | null>(null)
@@ -49,7 +50,14 @@ export function RealTraders({ mine = false, query = '', onCount }: { mine?: bool
   const found = (list ?? []).filter((t) => !q || (t.ownerName || t.loginMasked).toLowerCase().includes(q))
   useEffect(() => { onCount?.(found.length) }, [found.length, onCount])
 
-  if (profile) return <TraderPage p={profile} onBack={() => setProfile(null)} onChanged={() => open(profile.id)} />
+  const opened = profile !== null
+  useBackHandler(opened ? () => setProfile(null) : null)
+  useEffect(() => {
+    onProfile?.(opened)
+    if (opened) window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [opened, onProfile])
+
+  if (profile) return <TraderPage p={profile} onChanged={() => open(profile.id)} />
   if (mine && list?.length === 0) return <section className="panel"><p className="st-text">Treyder hisobi ulanmagan. Profil → Broker ulash → Treyder.</p></section>
   if (!mine) return (
     <>

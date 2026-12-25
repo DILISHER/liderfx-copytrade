@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Nusxalash paneli, tanlanmagan hisob (push qilinmagan, ruxsat kutmoqda)
+- Balans paneli olib tashlandi; nusxalovchi kartasi: treyder nomi, «X dan nusxalayapsiz», o‘z hisobi, kichik on/off, «Lot va riskni sozlash». Treyder kartasi o‘zgarmadi.
+- Treyder tanlanmagan hisob hech kimni nusxalamaydi (o‘z treyderini ham). O‘z treyderi Treyderlar ro‘yxatida ko‘rinadi va tanlash tugmasi bor.
+- DIQQAT: push’dan keyin tanlanmagan nusxalovchilar to‘xtaydi, ochiq nusxalar avtomatik yopilmaydi — bitim yo‘q paytda push qilib, treyderni tanlash kerak. Build, 63/63, smoke 30/30; haqiqiy serverda sinalmagan.
+
 ## 2026-12-23 — Portfel kartalari va treyder tanlash (push qilinmagan, ruxsat kutmoqda)
 - Jami balans o‘rniga kichik panel faqat o‘z hisobiga nusxalaganda; kartada nom, rol, on/off; o‘chirish — savatcha; lot paneli ostida izoh.
 - Treyder faqat Treyderlar bo‘limida tanlanadi va o‘zgarmaydi (server 409). Tanlamagan nusxalovchi endi faqat o‘z treyderidan nusxalaydi (avval hammasidan). PC agent yangilash shart emas.

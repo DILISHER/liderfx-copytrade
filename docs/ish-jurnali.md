@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 (kech) — qaytish tugmasi va mayda tuzatishlar (push QILINMAGAN)
+- «Orqaga»: ichki oynalarda ☰ o‘rnida ← va Telegram BackButton (`src/hooks/useBack.ts`, App, TopBar). Treyder profili ro‘yxat ichida emas, alohida ochiladi.
+- Kapital paneli ixcham; saralash qidiruv ichida; «strategiya» so‘zi olindi (ru tilida ham o‘zbekcha); til tanlansa orqaga qaytadi; «Avatar URL» olindi; Asosiyda «Nusxalovchi».
+- Tekshirildi: build, backend testlari, namunada orqaga qaytish. Haqiqiy Telegram’da sinalmagan.
+
 ## 2026-12-25 — 11 ta ekran o‘zgarishi (push QILINMAGAN)
 - Asosiy: treyder tanlanmagan panel va «Yopilgan bitimlar tarixi» olindi, kapital shrifti kichraydi. Treyderlar: izoh, LIVE, xavf filtri olindi; kartalar ixcham; risk ikonkasi spidometr.
 - Portfel: pul haqidagi yozuv Yordam → Xavfsizlikka; login bir marta. Profil: «Nusxalovchi», Telegram rasmi (`GET /api/me/photo`).
@@ -89,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-23 — Ixcham nusxalash kartasi (push qilinmagan, ruxsat kutmoqda)
 - Yorliqlar: «Nusxalanayotgan hisob», Faol/Faolmas (qizil), bosilsa izoh. Agent 2 daqiqa jim bo‘lsa ham Faolmas. Lot sozlamasi ixcham qator, savatcha yonida.
 - `Portfolio`, `CopySettings`, `copyfx.css`. Build, test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.
-
-## 2026-12-23 — Nusxalash paneli, tanlanmagan hisob (push qilinmagan, ruxsat kutmoqda)
-- Balans paneli olib tashlandi; nusxalovchi kartasi: treyder nomi, «X dan nusxalayapsiz», o‘z hisobi, kichik on/off, «Lot va riskni sozlash». Treyder kartasi o‘zgarmadi.
-- Treyder tanlanmagan hisob hech kimni nusxalamaydi (o‘z treyderini ham). O‘z treyderi Treyderlar ro‘yxatida ko‘rinadi va tanlash tugmasi bor.
-- DIQQAT: push’dan keyin tanlanmagan nusxalovchilar to‘xtaydi, ochiq nusxalar avtomatik yopilmaydi — bitim yo‘q paytda push qilib, treyderni tanlash kerak. Build, 63/63, smoke 30/30; haqiqiy serverda sinalmagan.

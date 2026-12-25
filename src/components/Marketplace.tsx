@@ -31,6 +31,7 @@ export function Marketplace({
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('roi30d')
   const [realCount, setRealCount] = useState(0)
+  const [profileOpen, setProfileOpen] = useState(false)
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -61,32 +62,33 @@ export function Marketplace({
 
       {segment === 'traders' && (
         <>
-          <div className="search-box">
-            <Icon name="search" size={18} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={tr('searchPlaceholder')}
-            />
-            {query && <button onClick={() => setQuery('')} className="clear"><Icon name="close" size={14} /></button>}
-          </div>
+          {!profileOpen && (
+            <>
+              <div className="search-box has-sort">
+                <Icon name="search" size={18} />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={tr('searchPlaceholder')}
+                />
+                {query && <button onClick={() => setQuery('')} className="clear"><Icon name="close" size={14} /></button>}
+                <select className="sort-inline" aria-label="Saralash" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+                  <option value="roi30d">{tr('sortRoi')}</option>
+                  <option value="followers">{tr('sortFollowers')}</option>
+                  <option value="winRate">{tr('sortWinRate')}</option>
+                </select>
+              </div>
 
-          <div className="secondary-row">
-            <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-              <option value="roi30d">{tr('sortRoi')}</option>
-              <option value="followers">{tr('sortFollowers')}</option>
-              <option value="winRate">{tr('sortWinRate')}</option>
-            </select>
-          </div>
+              <div className="result-count">{list.length + realCount} {tr('tradersFound')}</div>
+            </>
+          )}
 
-          <div className="result-count">{list.length + realCount} {tr('tradersFound')}</div>
-
-          <div className="card-list">
-            <RealTraders query={query} onCount={setRealCount} />
-            {list.map((t) => (
+          <div className={profileOpen ? '' : 'card-list'}>
+            <RealTraders query={query} onCount={setRealCount} onProfile={setProfileOpen} />
+            {!profileOpen && list.map((t) => (
               <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
             ))}
-            {list.length + realCount === 0 && <div className="empty">{tr('notFound')}</div>}
+            {!profileOpen && list.length + realCount === 0 && <div className="empty">{tr('notFound')}</div>}
           </div>
         </>
       )}

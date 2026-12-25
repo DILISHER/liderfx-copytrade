@@ -146,7 +146,6 @@ export function Registration({ onDone }: { onDone: () => void }) {
         {required('lastName', 'Familiya', {})}
         {required('age', 'Yosh', { inputMode: 'numeric' })}
         {required('email', 'Email', { type: 'email', inputMode: 'email' })}
-        {optional('Avatar URL', form.photoUrl, (v) => update({ photoUrl: v }))}
       </section>
 
       {form.role === 'trader' && (

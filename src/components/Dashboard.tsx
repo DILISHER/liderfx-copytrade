@@ -174,7 +174,7 @@ export function Dashboard({
                     <button type="button" className="tcard-main" aria-expanded={openKey === key} onClick={() => setOpenKey((k) => (k === key ? null : key))}>
                       <span className={`pos-side ${buy ? 'buy' : 'sell'}`}>{buy ? 'BUY' : 'SELL'}</span>
                       <div className="tcard-id">
-                        <strong>{pos.symbol}{copy && <em className="tcard-role copier">Follower</em>}</strong>
+                        <strong>{pos.symbol}{copy && <em className="tcard-role copier">Nusxalovchi</em>}</strong>
                         <small>{pos.volume} lot · {pos.price_open} → {pos.price_current}</small>
                       </div>
                       <div className="tcard-pnl">

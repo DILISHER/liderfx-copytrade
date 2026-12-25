@@ -2,6 +2,7 @@ import { Channels } from './components/Channels'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BASKETS, SQUADS, TRADERS } from './data/mockData'
 import { useTelegram } from './hooks/useTelegram'
+import { useInnerBack } from './hooks/useBack'
 import type {
   AppNotification, Basket, Copy, NotificationSettings, NotificationType, Squad, SquadJoin, Tab, Trader,
 } from './types'
@@ -15,7 +16,7 @@ import { Notifications } from './components/Notifications'
 import { Profile } from './components/Profile'
 import { TraderDetail } from './components/TraderDetail'
 import { AmountModal } from './components/AmountModal'
-import { BottomNav } from './components/BottomNav'
+import { BottomNav, MAIN_TABS } from './components/BottomNav'
 import { TopBar } from './components/TopBar'
 import { DrawerMenu } from './components/DrawerMenu'
 import { Mt5AccountLink } from './components/Mt5AccountLink'
@@ -69,6 +70,8 @@ const TITLES: Partial<Record<Tab, string>> = {
   guide: 'Qo‘llanma',
   wins: 'Foydali bitimlar',
 }
+
+const isMainTab = (t: Tab) => MAIN_TABS.some((m) => m.id === t)
 
 const DEFAULT_SETTINGS: NotificationSettings = { trades: true, copy: true, risk: true, digest: false }
 
@@ -294,16 +297,45 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [copies, settings])
 
+  const history = useRef<Tab[]>([])
+  const inner = useInnerBack()
+  const backRef = useRef<(() => void) | null>(null)
+  const canBack = inner !== null || selected !== null || !isMainTab(tab)
+
+  // Telegram sarlavhasidagi va Android'dagi «Orqaga» tugmasi ham shu funksiyani chaqiradi.
+  useEffect(() => {
+    const button = window.Telegram?.WebApp?.BackButton
+    if (!button || !canBack || locked || revoked) return
+    const run = () => backRef.current?.()
+    button.onClick(run)
+    button.show()
+    return () => { button.offClick(run); button.hide() }
+  }, [canBack, locked, revoked])
+
   const copiedIds = useMemo(() => new Set(copies.map((c) => c.traderId)), [copies])
   const unread = notifications.filter((n) => !n.read).length
 
   const changeTab = (t: Tab) => {
     haptic('light')
     setSelected(null)
+    // Asosiy bo'limga o'tilsa tarix tozalanadi, ichki oynaga o'tilsa eslab qolinadi.
+    if (isMainTab(t)) history.current = []
+    else if (t !== tab) history.current.push(tab)
     setTab(t)
     // Yangi sahifa har doim tepadan ochilsin (eski scroll holati qolmasin).
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }))
   }
+
+  const goBack = () => {
+    haptic('light')
+    setSelected(null)
+    setTab(history.current.pop() ?? 'dashboard')
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }))
+  }
+
+  // «Orqaga»: avval ichki oyna yopiladi, keyin oldingi bo'limga qaytiladi.
+  const back = inner ? inner.run : selected ? () => setSelected(null) : !isMainTab(tab) ? goBack : null
+  backRef.current = back
 
   const openTrader = (t: Trader) => {
     haptic('light')
@@ -403,6 +435,7 @@ export default function App() {
           showBell={tab === 'dashboard'}
           mode={tab === 'dashboard' ? accountMode : null}
           onMenu={() => { haptic('light'); setDrawerOpen(true) }}
+          onBack={back}
           onBell={() => changeTab('notifications')}
         />
       )}
@@ -505,7 +538,7 @@ export default function App() {
                 }}
               />
             )}
-            {tab === 'language' && <LanguagePage language={language} onChange={setLanguage} />}
+            {tab === 'language' && <LanguagePage language={language} onChange={(v) => { setLanguage(v); goBack() }} />}
             {tab === 'devices' && <DevicesPage />}
             {tab === 'payments' && <div className="screen"><section className="panel"><p className="st-text">To‘lov usuli tayyorlanmoqda. Ulanganda shu yerda ko‘rinadi.</p></section></div>}
             {tab === 'mypage' && <div className="screen"><RealTraders mine /></div>}
