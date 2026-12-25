@@ -7,7 +7,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ## 2026-12-25 (kech) — qaytish tugmasi va mayda tuzatishlar (push QILINMAGAN)
 - «Orqaga»: ichki oynalarda ☰ o‘rnida ← va Telegram BackButton (`src/hooks/useBack.ts`, App, TopBar). Treyder profili ro‘yxat ichida emas, alohida ochiladi.
-- Kapital paneli ixcham; saralash qidiruv ichida; «strategiya» so‘zi olindi (ru tilida ham o‘zbekcha); til tanlansa orqaga qaytadi; «Avatar URL» olindi; Asosiyda «Nusxalovchi».
+- Kapital paneli ixcham; saralash qidiruv ichida; «strategiya» so‘zi olindi (yozuv tanlangan tilda); til tanlansa orqaga qaytadi; «Avatar URL» olindi; Asosiyda «Nusxalovchi».
 - Tekshirildi: build, backend testlari, namunada orqaga qaytish. Haqiqiy Telegram’da sinalmagan.
 
 ## 2026-12-25 — 11 ta ekran o‘zgarishi (push QILINMAGAN)

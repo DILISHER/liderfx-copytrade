@@ -28,7 +28,7 @@ const STRINGS = {
     referralLink: 'Реферальная ссылка', language: 'Язык', copy: 'Копировать', connect: 'Подключить', share: 'Поделиться', currentDevice: 'Текущее устройство',
     clearLocalData: 'Очистить локальные данные', profile: 'Профиль', securityPrivacy: 'Безопасность и конфиденциальность', support: 'Поддержка', about: 'О приложении',
     dashboard: 'Панель', results: 'Результаты', market: 'Трейдеры', portfolio: 'Портфель', leaderboard: 'Рейтинг', traders: 'Трейдеры', baskets: 'Корзины', squads: 'Группы',
-    marketplaceDesc: 'Трейдеры продают свои сигналы · copy-trading', live: 'LIVE', searchPlaceholder: 'Treyder qidirish...',
+    marketplaceDesc: 'Трейдеры продают свои сигналы · copy-trading', live: 'LIVE', searchPlaceholder: 'Поиск трейдера...',
     all: 'Все', risk: 'Риск', riskAll: 'Риск: все', low: 'Низкий', medium: 'Средний', high: 'Высокий', sortRoi: 'По ROI', sortFollowers: 'Подписчики', sortWinRate: 'Win %',
     tradersFound: 'трейдеров найдено', notFound: 'Ничего не найдено. Измените фильтры.', back: 'Назад', copyStart: 'Начать копирование', demo: 'Демо',
     notificationsTitle: 'Уведомления', test: 'Тест', markAll: 'Отметить всё прочитанным', unread: 'Непрочитанные',
