@@ -63,10 +63,8 @@ export function TraderPage({ p }: { p: TraderProfile }) {
         </div>
         {p.tradeMode && <span className={`mode-badge ${p.tradeMode === 'live' ? 'real' : 'demo'}`}>{p.tradeMode === 'live' ? 'REAL' : 'DEMO'}</span>}
       </div>
-      {(s?.symbols?.length ?? 0) > 0 && <div className="tags">{s!.symbols.map((t) => <span className="tag" key={t}>{t}</span>)}</div>}
-
-      <details className="panel tp-about">
-        <summary><span>Treyder haqida<small>{about.length ? about.map(([, v]) => v).join(' · ') : 'Ma’lumot kiritilmagan'}</small></span></summary>
+      <details className="tp-about">
+        <summary>Treyder haqida</summary>
         {about.length ? (
           <>
             {about.map(([label, v]) => <div className="tp-about-row" key={label}><small>{label}</small><b>{v}</b></div>)}

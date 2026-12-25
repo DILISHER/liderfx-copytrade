@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Lot paneli C varianti, «O‘suvchi lot», «Ishlamayabdi»
+- Qilindi: lot paneli bitta yopiq qator (matn o‘rtada), bosilsa ochiladi; «Avto lot» → «O‘suvchi lot» + qanday ishlashi haqida izoh; «Faol emas» → qizil «Ishlamayabdi».
+- Fayllar: CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css.
+- Tekshirildi: build, backend 64, smoke mt5 31, agent 11, preview 390/340px. Push qilinmadi, ruxsat kutilmoqda.
+
 ## 2026-12-23 — Avto lot (pog‘onali), yorliqlar, lot paneli variantlari
 - Qilindi: `lotMode: 'step'` (har N $ ga 0.01, standart 500); server agentga tayyor fix lot yuboradi (PC agentni yangilash shart emas). Portfelda Fix lot / Avto lot; «Nusxalanayotgan hisob» kichik oq; «Faol» → yashil «Ishlayabdi».
 - Fayllar: server/{index,mt5-accounts}.mjs, CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css, testlar.

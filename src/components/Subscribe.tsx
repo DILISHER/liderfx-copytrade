@@ -8,11 +8,18 @@ export function Subscribe({ p }: { p: TraderProfile }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [chosen, setChosen] = useState(false)
+  const [freeLogins, setFreeLogins] = useState<string[]>([])
   const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
     listMt5Accounts()
-      .then((data) => setChosen(data.accounts.some((a) => a.role === 'copier' && a.followTraderIds?.includes(p.id))))
+      .then((data) => {
+        const copiers = data.accounts.filter((a) => a.role === 'copier')
+        const free = copiers.filter((a) => !a.followTraderIds?.length)
+        setFreeLogins(free.map((a) => a.loginMasked))
+        // Keyin ulangan (treyderi yo'q) hisob bo'lsa tugma ochiq qoladi.
+        setChosen(!free.length && copiers.some((a) => a.followTraderIds?.includes(p.id)))
+      })
       .catch(() => {})
   }, [p.id])
 
@@ -32,6 +39,7 @@ export function Subscribe({ p }: { p: TraderProfile }) {
     }
     for (const a of free) await setMt5AccountSettings(a.id, { lotMode: a.lotMode, lotValue: a.lotValue, maxLot: a.maxLot, followTraderIds: [p.id] })
     setChosen(true)
+    setFreeLogins([])
     setMessage('Nusxalash yoqildi. Lot sozlamalari: Portfel.')
   })
 
@@ -39,7 +47,7 @@ export function Subscribe({ p }: { p: TraderProfile }) {
     <button type="button" className="btn-outline block" disabled><Icon name="check" size={15} /> Tanlangan treyder</button>
   ) : confirming ? (
     <>
-      <p className="st-text">Tanlangan treyderni keyin o‘zgartirib bo‘lmaydi. Davom etasizmi?</p>
+      <p className="st-text">{freeLogins.length ? `Ulanadigan hisob: ${freeLogins.join(', ')}. ` : ''}Tanlangan treyderni keyin o‘zgartirib bo‘lmaydi. Davom etasizmi?</p>
       <button type="button" className="btn-primary block" disabled={busy} onClick={() => { setConfirming(false); void follow() }}>Ha, nusxalash</button>
       <button type="button" className="btn-outline block" onClick={() => setConfirming(false)}>Bekor qilish</button>
     </>

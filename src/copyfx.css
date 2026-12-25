@@ -883,14 +883,13 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp-heat > div.up b { color: var(--up); }
 .tp-heat > div.down b { color: var(--down); }
 @keyframes tpTile { from { opacity: 0; transform: translateY(6px); } }
-.real-trader .panel.tp-about { padding: 9px 12px; gap: 8px; }
-.tp-about summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; font-weight: 700; font-size: 13px; }
+.tp-about { align-self: flex-start; display: flex; flex-direction: column; gap: 6px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.tp-about[open] { align-self: stretch; padding: 8px 12px; border-radius: 12px; }
+.tp-about summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; font-size: 12px; }
 .tp-about summary::-webkit-details-marker { display: none; }
 .tp-about summary::after { content: '▾'; color: var(--muted); }
 .tp-about[open] summary::after { content: '▴'; }
-.tp-about summary > span { min-width: 0; }
-.tp-about summary small { display: block; font-weight: 500; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tp-about[open] summary small { display: none; }
+.tp-about .st-text { margin: 4px 0 0; font-size: 11.5px; }
 .tp-about-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding-top: 6px; border-top: 1px solid var(--border); }
 .tp-about-row small { color: var(--muted); flex-shrink: 0; font-size: 12px; }
 .tp-about-row b { text-align: right; overflow-wrap: anywhere; min-width: 0; }

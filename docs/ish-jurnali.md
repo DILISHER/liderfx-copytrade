@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — keyin ulangan hisobga treyder tanlash (push QILINMAGAN)
+- Sabab: 55k nusxalovchiga treyder biriktirilmagan; boshqa hisob shu treyderni kuzatgani uchun tugma yopiq qolardi (`Subscribe.tsx`). Endi bo‘sh hisob bo‘lsa tugma ochiq.
+- Treyder profili: juftlik yorlig‘i olindi, o‘rnida ixcham «Treyder haqida».
+- Kutilmoqda: oylik natija uchun A/B/C variantdan tanlov (hozirgi kataklar yoqmadi).
+- Tekshirildi: build, testlar 68/68, namunada skrinshot. Haqiqiy hisobda sinalmagan.
+
 ## 2026-12-25 — obuna narxi, oylik natija, «Treyder haqida» (push qilindi)
 - «Obuna narxi» paneli treyder profilidan Profil → To‘lov usullariga (`PaymentsPage.tsx`). Oylik natija — rangli kataklar.
 - Profildagi server yozuvi o‘rniga bosib ochiladigan «Treyder haqida» (ro‘yxatdan o‘tishda to‘ldirilgan maydonlar; havola, @nom, telefon serverda olib tashlanadi). Backend ham o‘zgardi.
@@ -90,8 +96,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Qilindi: «Ishlayabdi/Ishlamayabdi» kichraytirildi, nuqta olib tashlandi; Risk menejment Lot/Sinov/Narx bo‘limlariga ajratildi, maydonlar kichik panelcha, izohlar «Izoh» ostida, nisbat jadvali o‘rniga tugmalar.
 - Fayllar: RiskGuide, LotCalc, PriceCalc, RgNote (yangi), copyfx.css.
 - Tekshirildi: build, backend 64, preview 390/340px. Maydon ko‘rinishi B/C taklif qilindi. Push qilinmadi.
-
-## 2026-12-23 — Lot paneli C varianti, «O‘suvchi lot», «Ishlamayabdi»
-- Qilindi: lot paneli bitta yopiq qator (matn o‘rtada), bosilsa ochiladi; «Avto lot» → «O‘suvchi lot» + qanday ishlashi haqida izoh; «Faol emas» → qizil «Ishlamayabdi».
-- Fayllar: CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css.
-- Tekshirildi: build, backend 64, smoke mt5 31, agent 11, preview 390/340px. Push qilinmadi, ruxsat kutilmoqda.
