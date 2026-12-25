@@ -326,12 +326,17 @@ function emptyProfiles(target) {
   const profiles = path.join(target, 'Profiles')
   try {
     if (fs.existsSync(profiles) && fs.lstatSync(profiles).isSymbolicLink()) fs.unlinkSync(profiles)
-    const charts = path.join(profiles, 'Charts')
-    fs.mkdirSync(path.join(charts, 'Default'), { recursive: true })
-    for (const profile of fs.readdirSync(charts)) {
-      const dir = path.join(charts, profile)
-      for (const file of fs.readdirSync(dir)) {
-        if (file.toLowerCase().endsWith('.chr')) fs.rmSync(path.join(dir, file), { force: true })
+    const root = fs.realpathSync(target)
+    // MT5 grafiklarni MQL5/Profiles ichida saqlaydi; ildizdagi Profiles — eski joylashuv.
+    for (const charts of [path.join(profiles, 'Charts'), path.join(target, 'MQL5', 'Profiles', 'Charts')]) {
+      fs.mkdirSync(path.join(charts, 'Default'), { recursive: true })
+      // Boshqa papkaga (masalan asosiy MT5 ga) bog'langan bo'lsa tegilmaydi.
+      if (!fs.realpathSync(charts).startsWith(root + path.sep)) continue
+      for (const profile of fs.readdirSync(charts)) {
+        const dir = path.join(charts, profile)
+        for (const file of fs.readdirSync(dir)) {
+          if (file.toLowerCase().endsWith('.chr')) fs.rmSync(path.join(dir, file), { force: true })
+        }
       }
     }
   } catch (error) {
@@ -340,24 +345,34 @@ function emptyProfiles(target) {
 }
 
 // MQL5 kutubxonasi (≈25 MB) ham har hisobda takrorlanmaydi: qidiruv terminalidagiga hardlink.
+// Faqat o'zgarmaydigan kod fayllari umumiy. Sozlama, grafik, shablon, log va ma'lumot
+// fayllari har hisobda o'ziniki — hisoblar bir-biriga aralashmaydi.
+const SHARED_MQL5_DIRS = ['include', 'experts', 'indicators', 'scripts', 'libraries', 'services']
+const SHARED_MQL5_FILES = /\.(mqh|mq5|ex5)$/i
+
 function linkMql5(target) {
-  const walk = (from, to, top) => {
+  const walk = (from, to) => {
     fs.mkdirSync(to, { recursive: true })
     for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-      if (top && ['logs', 'files'].includes(entry.name.toLowerCase())) continue
       const source = path.join(from, entry.name)
       const copy = path.join(to, entry.name)
       if (entry.isDirectory()) {
         if (fs.existsSync(copy) && fs.lstatSync(copy).isSymbolicLink()) continue
-        walk(source, copy, false)
-      } else if (entry.isFile() && !fs.existsSync(copy)) {
+        walk(source, copy)
+      } else if (entry.isFile() && SHARED_MQL5_FILES.test(entry.name) && !fs.existsSync(copy)) {
         try { fs.linkSync(source, copy) } catch {}
       }
     }
   }
   try {
     const source = path.join(FINDER_DIR, 'MQL5')
-    if (fs.existsSync(source)) walk(source, path.join(target, 'MQL5'), true)
+    if (!fs.existsSync(source)) return
+    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !SHARED_MQL5_DIRS.includes(entry.name.toLowerCase())) continue
+      const copy = path.join(target, 'MQL5', entry.name)
+      if (fs.existsSync(copy) && fs.lstatSync(copy).isSymbolicLink()) continue
+      walk(path.join(source, entry.name), copy)
+    }
   } catch (error) {
     log(`  MQL5 bog‘lanmadi (${target}):`, error.message)
   }

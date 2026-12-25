@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — umumiy fayllar xavfsizligi tuzatildi (push QILINMAGAN)
+- `vps/agent.mjs`: grafiklar `MQL5/Profiles` dan tozalanadi; umumiy faqat kod (.mqh/.mq5/.ex5), sozlama/grafik har hisobda alohida.
+- PC sinovi: ikki hisob bir vaqtda (…7897, …1414), har biri o‘z hisobida, 13–14 MB, umumiy fayllar o‘zgarmadi; testlar o‘tdi.
+- Tekshirilmadi: agent ichida to‘liq yo‘l, haqiqiy bitim. Eski hisoblarning MQL5 i hali alohida.
+
 ## 2026-12-25 — yangi hisob diskda 343 MB → ~13 MB (push QILINMAGAN)
 - `vps/agent.mjs`: exe fayllar `D:\LiderFX\mt5-base` dan hardlink; MQL5 qidiruv terminalidan hardlink; nusxa grafiksiz ochiladi; o‘chirilgan hisob papkasi tozalanadi.
 - O‘rnatilgan MT5 endi hisob uchun ishlatilmaydi (yangilanish so‘rardi); eski rejim: `MT5_USE_INSTALLED=1`.
