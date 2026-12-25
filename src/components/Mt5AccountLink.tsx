@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { backendGetState, backendPutState, forgetMt5Password, getBackendSession, linkMt5Account, listMt5Accounts, loginWithTelegram } from '../backend'
-import { loadSaved, mergeSaved, savedId, storeSaved, type SavedAccount } from '../utils/savedAccounts'
+import { loadSaved, markSaved, mergeSaved, savedId, savedPending, savedRevision, sentSaved, storeSaved, type SavedAccount } from '../utils/savedAccounts'
 
 // Broker (MT5 hisob) ulash ekrani. Ulangan hisoblar Portfelda boshqariladi; bu yerda eslab qolingan
 // ro'yxat turadi (nom berish, qayta ulash). Parol serverda shifrlangan saqlanadi, telefonga qaytmaydi.
@@ -30,12 +30,16 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     setSaved(list)
     storeSaved(list)
     const token = getBackendSession()
-    if (remote && token) void backendPutState(token, 'ct_saved_accounts_v1', list).catch(() => {})
+    if (remote && token) {
+      const sent = markSaved()
+      void backendPutState(token, 'ct_saved_accounts_v1', list).then(() => sentSaved(sent)).catch(() => {})
+    }
   }
 
   const refresh = async () => {
     const token = getBackendSession()
     if (!token) return
+    const before = savedRevision()
     try {
       const [data, remote] = await Promise.all([
         listMt5Accounts(),
@@ -46,7 +50,9 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
       setRoles(Object.fromEntries(data.accounts.map((item) => [savedId(item), item.role])))
       setWithPassword(data.savedPasswords.map(savedId))
       // Serverdagi ro'yxat o'qilmagan bo'lsa, uni ustidan yozib yubormaymiz.
-      persist(mergeSaved(loadSaved(), remote, data.accounts), remote !== undefined)
+      // Javob kelguncha nom yozilgan bo'lsa, eski ro'yxat uni bosib ketmasin.
+      const local = savedPending() || before !== savedRevision()
+      persist(mergeSaved(loadSaved(), local ? undefined : remote, data.accounts), remote !== undefined)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ma‘lumot olinmadi')
     }
@@ -120,10 +126,16 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
     setWithPassword((list) => list.filter((id) => id !== savedId(item)))
   }
 
+  const named = (id: string, name: string) => loadSaved().map((item) => (savedId(item) === id ? { ...item, name: name.trim() } : item))
+  // Yozilayotgan nom darhol telefonda saqlanadi; serverga maydondan chiqqanda yoki ✓ bosilganda ketadi.
+  const typeName = (id: string, name: string) => {
+    setEditing({ id, name })
+    storeSaved(named(id, name))
+    markSaved()
+  }
   const saveName = () => {
     if (!editing) return
-    const name = editing.name.trim()
-    persist(saved.map((item) => (savedId(item) === editing.id ? { ...item, name } : item)))
+    persist(named(editing.id, editing.name))
     setEditing(null)
   }
 
@@ -151,7 +163,7 @@ export function Mt5AccountLink({ onDone }: { onDone?: () => void } = {}) {
                   <div className="saved-acct" key={id}>
                     {editing?.id === id ? (
                       <>
-                        <input autoFocus maxLength={30} aria-label="Hisob nomi" placeholder="Hisobga nom bering" value={editing.name} onChange={(e) => setEditing({ id, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveName() }} />
+                        <input autoFocus maxLength={30} aria-label="Hisob nomi" placeholder="Hisobga nom bering" value={editing.name} onChange={(e) => typeName(id, e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') saveName() }} />
                         <button type="button" className="saved-btn ok" aria-label="Nomni saqlash" onClick={saveName}><Icon name="check" size={16} /></button>
                       </>
                     ) : (

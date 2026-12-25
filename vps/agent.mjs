@@ -538,6 +538,8 @@ function prepareTerminal(account) {
   return terminalExe(target)
 }
 
+const SELF_EXIT_WAIT_MS = 90000
+
 function launch(account) {
   if (!DRY) {
     // Eski worker yoki egasiz oyna qolmasin.
@@ -565,7 +567,15 @@ function launch(account) {
   })
   child.on('exit', (code) => {
     log(`  terminal yopildi (account ${account.login}), kod ${code}`)
-    if (running.get(account.id)?.child === child) running.delete(account.id)
+    if (running.get(account.id)?.child !== child) return
+    running.delete(account.id)
+    // Kod 0 — MT5 o'zi yopildi (odatda avtomatik yangilanish). Darhol qayta ochsak yangilanish
+    // buziladi va terminal qayta-qayta uzilaveradi, shuning uchun 90 soniya kutamiz.
+    if (code === 0) {
+      try { workers.get(account.id)?.child?.kill() } catch {}
+      workers.delete(account.id)
+      lastAttempt.set(account.id, Date.now() + SELF_EXIT_WAIT_MS - 60000)
+    }
   })
   child.on('error', (error) => {
     log(`  terminal ishga tushmadi (account ${account.login}):`, error.message)

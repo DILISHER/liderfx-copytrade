@@ -1,5 +1,13 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Holat yorliqlari oq yozuvda
+- «Ishlayabdi/Ishlamayabdi»: oq yozuv, to‘q yashil/qizil fon (copyfx.css). Build o‘tdi, preview ko‘rildi. Push qilinmadi.
+
+## 2026-12-23 — Kichik holat yorliqlari, ixcham «Risk menejment»
+- Qilindi: «Ishlayabdi/Ishlamayabdi» kichraytirildi, nuqta olib tashlandi; Risk menejment Lot/Sinov/Narx bo‘limlariga ajratildi, maydonlar kichik panelcha, izohlar «Izoh» ostida, nisbat jadvali o‘rniga tugmalar.
+- Fayllar: RiskGuide, LotCalc, PriceCalc, RgNote (yangi), copyfx.css.
+- Tekshirildi: build, backend 64, preview 390/340px. Maydon ko‘rinishi B/C taklif qilindi. Push qilinmadi.
+
 ## 2026-12-23 — Lot paneli C varianti, «O‘suvchi lot», «Ishlamayabdi»
 - Qilindi: lot paneli bitta yopiq qator (matn o‘rtada), bosilsa ochiladi; «Avto lot» → «O‘suvchi lot» + qanday ishlashi haqida izoh; «Faol emas» → qizil «Ishlamayabdi».
 - Fayllar: CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css.

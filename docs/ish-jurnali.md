@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — hisob nomi, qayta ulanish, balans (push QILINMAGAN)
+- Nom: ✓ bosilmasa yo‘qolardi; endi yozilgan zahoti saqlanadi, serverdagi eski ro‘yxat bosib ketmaydi.
+- Qayta ulanish: MT5 avtomatik yangilanishi (build 6410), agent kutmay qayta ochgan. `vps/agent.mjs` endi kod 0 bo‘lsa 90 s kutadi; zip qayta yig‘ildi.
+- Portfel: nusxalovchi kartasida treyder ismi o‘rnida balans.
+- Tekshirildi: build, testlar 68+24, agent smoke, namunada nom saqlanishi. 90 s kutish haqiqiy yangilanishda sinalmagan.
+- Push’dan keyin: kompyuterdagi agentni yangilash. Ochiq: XM hisobida «symbol topilmadi: BTCUSDm».
+
 ## 2026-12-25 — keyin ulangan hisobga treyder tanlash (push qilindi)
 - Sabab: 55k nusxalovchiga treyder biriktirilmagan; boshqa hisob shu treyderni kuzatgani uchun tugma yopiq qolardi (`Subscribe.tsx`). Endi bo‘sh hisob bo‘lsa tugma ochiq.
 - Treyder profili: juftlik yorlig‘i olindi, o‘rnida ixcham «Treyder haqida».
@@ -88,11 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ## 2026-12-23 — Risk menejment maydonlari (A variant) kattaroq
 - Foydalanuvchi A variantni tanladi. Panelchalar biroz kattalashdi; tor ekranda «Narx» 2 ustun. Build o‘tdi, preview 390/340px. Push qilinmadi.
-
-## 2026-12-23 — Holat yorliqlari oq yozuvda
-- «Ishlayabdi/Ishlamayabdi»: oq yozuv, to‘q yashil/qizil fon (copyfx.css). Build o‘tdi, preview ko‘rildi. Push qilinmadi.
-
-## 2026-12-23 — Kichik holat yorliqlari, ixcham «Risk menejment»
-- Qilindi: «Ishlayabdi/Ishlamayabdi» kichraytirildi, nuqta olib tashlandi; Risk menejment Lot/Sinov/Narx bo‘limlariga ajratildi, maydonlar kichik panelcha, izohlar «Izoh» ostida, nisbat jadvali o‘rniga tugmalar.
-- Fayllar: RiskGuide, LotCalc, PriceCalc, RgNote (yangi), copyfx.css.
-- Tekshirildi: build, backend 64, preview 390/340px. Maydon ko‘rinishi B/C taklif qilindi. Push qilinmadi.

@@ -703,6 +703,7 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 /* Portfel: hisob kartasi */
 .acct-trash { margin-left: auto; width: 40px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
 .cp-head { display: flex; align-items: center; gap: 10px; }
+.cp-head .cp-balance { font-size: 19px; font-variant-numeric: tabular-nums; }
 .cp-avatar { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; font-size: 13px; font-weight: 800; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .cp-me { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .cp-me strong { font-size: 13px !important; }

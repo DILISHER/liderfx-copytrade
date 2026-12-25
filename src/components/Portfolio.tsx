@@ -8,7 +8,7 @@ import { ChartLook } from './ChartLook'
 import { backendGetState, getBackendSession, getMt5Command, listMt5Accounts, listPublicTraders, peekMt5Accounts, peekPublicTraders, normalizeBalance, sendMt5Command, setMt5AccountPaused, unlinkMt5Account, waitForBackendSession, type Mt5Account, type PublicTrader } from '../backend'
 import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
-import { loadSaved, mergeSaved, savedId } from '../utils/savedAccounts'
+import { loadSaved, mergeSaved, savedId, savedPending } from '../utils/savedAccounts'
 
 // Portfel = ulangan MT5 hisoblar. Nusxalovchi kartasi: kimdan nusxalayotgani, o'z hisobi, lot va risk.
 // Pul ilovada emas, brokerda turadi (bu yozuv Yordam → Xavfsizlikda).
@@ -56,7 +56,7 @@ export function Portfolio() {
       const token = getBackendSession()
       if (!token) return
       const remote = await backendGetState(token, 'ct_saved_accounts_v1').catch(() => undefined)
-      if (!cancelled) setSaved(mergeSaved(loadSaved(), remote, []))
+      if (!cancelled) setSaved(mergeSaved(loadSaved(), savedPending() ? undefined : remote, []))
       const traders = await listPublicTraders().catch(() => [])
       if (!cancelled) setDirectory(traders)
     })()
@@ -250,7 +250,7 @@ export function Portfolio() {
               <div className="cp-head">
                 <span className="cp-avatar">{source ? source.slice(0, 2).toUpperCase() : '?'}</span>
                 <div className="acct-id">
-                  <strong>{source || 'Treyder tanlanmagan'}</strong>
+                  <strong className="cp-balance">{usd(bal)}</strong>
                   <small>{!source ? 'Hech kimni nusxalamayapsiz' : problem ? `${source}dan hozir nusxalanmayapti` : `${source}dan nusxalayapsiz`}</small>
                 </div>
                 {source && (

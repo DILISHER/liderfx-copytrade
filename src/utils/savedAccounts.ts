@@ -20,6 +20,22 @@ export function storeSaved(list: SavedAccount[]) {
   try { localStorage.setItem(KEY, JSON.stringify(list)) } catch { /* xotira yopiq */ }
 }
 
+// Serverga hali yetib bormagan o'zgarish bo'lsa, shu telefondagi ro'yxat ustun.
+const PENDING = 'ct_saved_accounts_pending'
+let revision = 0
+export const savedRevision = () => revision
+export function markSaved(): number {
+  try { localStorage.setItem(PENDING, '1') } catch { /* xotira yopiq */ }
+  return ++revision
+}
+export function sentSaved(sent: number) {
+  if (sent !== revision) return
+  try { localStorage.removeItem(PENDING) } catch { /* xotira yopiq */ }
+}
+export function savedPending(): boolean {
+  try { return localStorage.getItem(PENDING) === '1' } catch { return false }
+}
+
 // Serverdagi ro'yxat asosiy (olib tashlanganlari qaytmaydi); ulangan hisoblar doim qo'shiladi.
 export function mergeSaved(local: SavedAccount[], remote: unknown, accounts: { login: string; server: string }[]): SavedAccount[] {
   const list = Array.isArray(remote) ? clean(remote) : [...local]
