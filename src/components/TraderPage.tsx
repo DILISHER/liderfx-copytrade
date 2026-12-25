@@ -45,6 +45,8 @@ export function TraderPage({ p }: { p: TraderProfile }) {
   const axes = dnaInput ? traderAxes(dnaInput) : null
   const months = s?.months ?? []
   const monthMax = Math.max(1, ...months.map(([, v]) => Math.abs(v)))
+  // Oylar ketma-ket ko'paytiriladi (foizlar qo'shilmaydi).
+  const monthsTotal = Math.round((months.reduce((x, [, v]) => x * (1 + v / 100), 1) - 1) * 1000) / 10
   const counts = s?.symbolCounts ?? []
   const countSum = counts.reduce((a, [, n]) => a + n, 0) || 1
   const risks: [string, number | null][] = s ? [
@@ -120,13 +122,16 @@ export function TraderPage({ p }: { p: TraderProfile }) {
 
               {months.length > 0 && (
                 <div className="panel tp-monthly">
-                  <h3 className="st-title">Oylik natija</h3>
-                  <div className="tp-heat">
+                  <h3 className="st-title">Oylik natija<em>{months.length} oy: <b className={monthsTotal >= 0 ? 'up' : 'down'}>{signed(monthsTotal)}</b></em></h3>
+                  <div className="tp-mrings">
                     {months.map(([m, v], i) => (
-                      <div key={m} className={v >= 0 ? 'up' : 'down'} style={{ animationDelay: `${i * 0.05}s` }}>
-                        <i style={{ opacity: 0.1 + (Math.abs(v) / monthMax) * 0.24 }} />
+                      <div key={m}>
+                        <svg viewBox="0 0 48 48" role="img" aria-label={`${MONTHS[Number(m.slice(5)) - 1]} ${signed(v)}`} className={v >= 0 ? 'up' : 'down'}>
+                          <circle cx="24" cy="24" r="20" />
+                          <circle cx="24" cy="24" r="20" className="val" pathLength={100} style={{ strokeDasharray: `${(Math.abs(v) / monthMax) * 100} 100`, animationDelay: `${i * 0.08}s` }} />
+                          <text x="24" y="28">{signed(v)}</text>
+                        </svg>
                         <small>{MONTHS[Number(m.slice(5)) - 1]}</small>
-                        <b>{signed(v)}</b>
                       </div>
                     ))}
                   </div>

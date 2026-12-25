@@ -638,7 +638,6 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp-leg i { width: 9px; height: 9px; border-radius: 3px; }
 .tp-leg span { flex: 1; }
 @keyframes tpRing { from { stroke-dasharray: 0 100; } }
-@keyframes tpGrow { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { .tp * { animation: none !important; } }
 
 /* ===== Statistika bloklari ===== */
@@ -873,16 +872,19 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp-risk[open] { padding-bottom: 10px; }
 .tp-risk > .tp-bar { margin-bottom: 9px; }
 .tp-risk > .st-text { margin: 0; }
-.tp-heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
-.tp-heat > div { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--border); animation: tpTile .4s ease-out backwards; }
-.tp-heat i { position: absolute; inset: 0; background: var(--up); }
-.tp-heat > div.down i { background: var(--down); }
-.tp-heat small, .tp-heat b { position: relative; }
-.tp-heat small { font-size: 9.5px; color: var(--muted); }
-.tp-heat b { font-size: 13px; }
-.tp-heat > div.up b { color: var(--up); }
-.tp-heat > div.down b { color: var(--down); }
-@keyframes tpTile { from { opacity: 0; transform: translateY(6px); } }
+.tp-monthly h3.st-title { display: flex; justify-content: space-between; align-items: baseline; }
+.tp-monthly h3 em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); }
+.tp-mrings { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 8px 4px; }
+.tp-mrings > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tp-mrings small { font-size: 10.5px; color: var(--muted); }
+.tp-mrings svg { width: 54px; height: 54px; }
+.tp-mrings circle { fill: none; stroke: var(--border); stroke-width: 4; transform: rotate(-90deg); transform-origin: center; }
+.tp-mrings svg.up .val { stroke: var(--up); animation: tpRing .8s ease-out backwards; }
+.tp-mrings svg.down .val { stroke: var(--down); animation: tpRing .8s ease-out backwards; }
+.tp-mrings text { text-anchor: middle; font-size: 11px; font-weight: 700; }
+.tp-mrings svg.up text { fill: var(--up); }
+.tp-mrings svg.down text { fill: var(--down); }
+@keyframes tpRing { from { stroke-dasharray: 0 100; } }
 .tp-about { align-self: flex-start; display: flex; flex-direction: column; gap: 6px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
 .tp-about[open] { align-self: stretch; padding: 8px 12px; border-radius: 12px; }
 .tp-about summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; font-size: 12px; }
