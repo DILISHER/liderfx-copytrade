@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — yangi hisob diskda 343 MB → ~13 MB (push QILINMAGAN)
+- `vps/agent.mjs`: exe fayllar `D:\LiderFX\mt5-base` dan hardlink; MQL5 qidiruv terminalidan hardlink; nusxa grafiksiz ochiladi; o‘chirilgan hisob papkasi tozalanadi.
+- O‘rnatilgan MT5 endi hisob uchun ishlatilmaydi (yangilanish so‘rardi); eski rejim: `MT5_USE_INSTALLED=1`.
+- Tekshirildi: PC sinovi (ForexClub, ulandi, trade_allowed=true, 12.5 MB), testlar o‘tdi.
+- Tekshirilmadi: agent ichida to‘liq yo‘l (PC ga o‘rnatilmagan), grafiksiz nusxada haqiqiy bitim.
+- Keyingi: «push qil» → push, main, deploy, PC agentni yangilash (agent.mjs, find_broker.py); D:\LiderFX dagi lfx-* sinov fayllari va test-broker ni ruxsat bilan o‘chirish.
+
 ## 2026-12-25 — har qanday broker o‘zi ulanadi, nusxalar o‘zi yangilanmaydi (push QILINMAGAN)
 - Yangi broker ulanmasligi: MT5 server manzilini bilmagan. `vps/find_broker.py` alohida terminalda «Открыть счет» ga broker nomini yozib qidiradi; `agent.mjs` yangi hisobda o‘zi chaqiradi.
 - Yangilanish so‘rovi: nusxalardan MetaEditor/Tester o‘chirilgani uchun MT5 ularni qayta yuklardi. Endi o‘chirilmaydi, asosiy MT5 dan sinxronlanadi, nusxalarda liveupdate bloklanadi.
@@ -85,15 +92,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Bot/kanal rasmi: MT5 Android ko‘rinishi (holat satrisiz), “SELL…/OCHILDI/BITIM YOPILDI” yozuvlari olindi. Ilovadagi jonli grafik ham shu chizma: `shared/mt5-draw.mjs`.
 - Shamlar M1×60 → M5×100 + spred (mt5_worker.py, PC agent yangilangach; ungacha M1). Yangi: `@napi-rs/canvas`, `server/fonts/`.
 - Tekshirildi: build, backend 66, vps 24, smoke mt5 37, agent 11, namuna rasm. Render’da, haqiqiy MT5 va Telegramda sinalmagan.
-
-## 2026-12-23 — Jonli grafik va treyderning MT5 ranglari (push QILINMAGAN)
-- Interaktiv grafik arxivda: `arxiv/`, tag `arxiv/interaktiv-grafik`. Ilovada endi harakatsiz jonli M1 grafik, SL/TP yorliqlari bilan (shamlar yana 60 ta).
-- Treyder kartasida “Grafik ko‘rinishi” (4 ko‘rinish yoki o‘z ranglari) → `mt5_accounts.chart_theme`; bot/kanal skrinshotlari va nusxalovchi grafigi shu ranglarda.
-- Tekshirildi: build, backend 66, vps 24, smoke mt5 37, agent 11, preview. Haqiqiy MT5 va Telegramda sinalmagan.
-- ✕ ishlashi uchun push’dan keyin PC agentni yangilash kerak.
-
-## 2026-12-23 — Bitta bitimni yopish, MT5 ko‘rinishidagi grafik (push QILINMAGAN)
-- Portfelda nusxa bitim yonida ✕ (tasdiq bilan); buyruq `close:<ticket>` → agentga `close_one`. Grafik: M1/M5/M15, surish, zoom, kesishma, to‘liq ekran; shamlar 60→180.
-- Fayllar: server/{index,bot}.mjs, vps/{agent,copy}.mjs, mt5_worker.py, LiveChart, Portfolio, backend.ts, copyfx.css, testlar.
-- Tekshirildi: build, backend 65, vps 24, smoke mt5 33, agent 11, preview (namuna). Haqiqiy MT5 da sinalmagan.
-- Push’dan keyin PC agentni `LiderFX-ornatish.bat` bilan yangilash SHART (aks holda ✕ “agentni yangilang” deydi).

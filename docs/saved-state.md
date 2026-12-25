@@ -74,3 +74,4 @@ Pinggy (`pinggy-free.link`) va `loca.lt` Telegram tomonidan bloklanadi; Serveo v
 
 - `vps/`, `windows/` yoki agent fayllari o‘zgarsa, push’dan oldin `node scripts/build-windows-bundle.mjs` yurgizib `downloads/` ni ham commit qiling (server zipni repodan beradi).
 - PC’da agent `%LOCALAPPDATA%\LiderFX\app` dan ishlaydi; terminallar `D:\LiderFX\terminals` da (`D:\LiderFX\app` eski nusxa).
+- Nusxa exe fayllari `D:\LiderFX\mt5-base` dan hardlink; broker qidiruvi `D:\LiderFX\broker-finder` da.

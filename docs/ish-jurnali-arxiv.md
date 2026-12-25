@@ -1,5 +1,17 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Jonli grafik va treyderning MT5 ranglari (push QILINMAGAN)
+- Interaktiv grafik arxivda: `arxiv/`, tag `arxiv/interaktiv-grafik`. Ilovada endi harakatsiz jonli M1 grafik, SL/TP yorliqlari bilan (shamlar yana 60 ta).
+- Treyder kartasida “Grafik ko‘rinishi” (4 ko‘rinish yoki o‘z ranglari) → `mt5_accounts.chart_theme`; bot/kanal skrinshotlari va nusxalovchi grafigi shu ranglarda.
+- Tekshirildi: build, backend 66, vps 24, smoke mt5 37, agent 11, preview. Haqiqiy MT5 va Telegramda sinalmagan.
+- ✕ ishlashi uchun push’dan keyin PC agentni yangilash kerak.
+
+## 2026-12-23 — Bitta bitimni yopish, MT5 ko‘rinishidagi grafik (push QILINMAGAN)
+- Portfelda nusxa bitim yonida ✕ (tasdiq bilan); buyruq `close:<ticket>` → agentga `close_one`. Grafik: M1/M5/M15, surish, zoom, kesishma, to‘liq ekran; shamlar 60→180.
+- Fayllar: server/{index,bot}.mjs, vps/{agent,copy}.mjs, mt5_worker.py, LiveChart, Portfolio, backend.ts, copyfx.css, testlar.
+- Tekshirildi: build, backend 65, vps 24, smoke mt5 33, agent 11, preview (namuna). Haqiqiy MT5 da sinalmagan.
+- Push’dan keyin PC agentni `LiderFX-ornatish.bat` bilan yangilash SHART (aks holda ✕ “agentni yangilang” deydi).
+
 ## 2026-12-23 — Asosiy: treyder kartasi va ochiq bitimlar (push QILINMAGAN)
 - Avvalgi push (9feea8e) Render sayt va backendda live.
 - Qilindi: Asosiyda nusxalanayotgan treyder kartasi (RealCard), ostida ochiq bitim qatorlari («Follower», bosilsa grafik). Eski Equity qatori va mini-grafik olib tashlandi.

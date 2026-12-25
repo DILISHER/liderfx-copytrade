@@ -269,21 +269,122 @@ const SMALL_COPY_SETTINGS = [
 const UNUSED_BINARIES = new Set(['uninstall.exe'])
 const SYNC_BINARIES = ['terminal64.exe', 'metaeditor64.exe', 'metatester64.exe']
 
-// Asosiy MT5 yangilangan bo'lsa, nusxa ham shu fayllarni oladi.
-function syncBinaries(target) {
+// Dastur fayllari (≈200 MB) har hisobga ko'chirilmaydi: D diskda bitta nusxa turadi,
+// hisob papkalari unga hardlink bo'ladi. Asosiy MT5 yangilansa, yangi nusxa olinadi.
+const BASE_DIR = path.join(path.dirname(TERMINALS_DIR), 'mt5-base')
+
+function sharedBinary(source) {
+  const info = fs.statSync(source)
+  const cached = path.join(BASE_DIR, `${path.basename(source).toLowerCase()}.${Math.round(info.mtimeMs / 1000)}.${info.size}`)
+  if (!fs.existsSync(cached)) {
+    fs.mkdirSync(BASE_DIR, { recursive: true })
+    fs.copyFileSync(source, `${cached}.tmp`)
+    fs.utimesSync(`${cached}.tmp`, info.atime, info.mtime)
+    fs.renameSync(`${cached}.tmp`, cached)
+    // Hech bir hisob ishlatmayotgan eski versiyalar diskda qolmasin.
+    const prefix = `${path.basename(source).toLowerCase()}.`
+    for (const name of fs.readdirSync(BASE_DIR)) {
+      const old = path.join(BASE_DIR, name)
+      if (old === cached || !name.startsWith(prefix)) continue
+      try { if (fs.statSync(old).nlink < 2) fs.rmSync(old, { force: true }) } catch {}
+    }
+  }
+  return cached
+}
+
+function linkBinaries(target) {
   if (!TERMINAL) return
   for (const name of SYNC_BINARIES) {
+    const source = path.join(path.dirname(TERMINAL), name)
+    const copy = path.join(target, name)
     try {
-      const source = path.join(path.dirname(TERMINAL), name)
-      const copy = path.join(target, name)
       if (!fs.existsSync(source)) continue
-      if (fs.existsSync(copy) && fs.statSync(copy).mtimeMs >= fs.statSync(source).mtimeMs - 2000) continue
-      fs.copyFileSync(source, copy)
+      const shared = sharedBinary(source)
+      if (fs.existsSync(copy)) {
+        const have = fs.statSync(copy, { bigint: true })
+        const want = fs.statSync(shared, { bigint: true })
+        // Allaqachon umumiy fayl yoki nusxadagisi yangiroq — tegilmaydi.
+        if (have.ino === want.ino || have.mtimeMs > want.mtimeMs + 2000n) continue
+      }
+      try {
+        fs.rmSync(`${copy}.lfx`, { force: true })
+        fs.linkSync(shared, `${copy}.lfx`)
+        fs.rmSync(copy, { force: true })
+        fs.renameSync(`${copy}.lfx`, copy)
+      } catch {
+        fs.rmSync(`${copy}.lfx`, { force: true })
+        if (!fs.existsSync(copy)) fs.copyFileSync(shared, copy)
+      }
     } catch (error) {
-      log(`  ${name} yangilanmadi (${target}):`, error.message)
+      log(`  ${name} tayyorlanmadi (${target}):`, error.message)
     }
   }
 }
+
+// Nusxa grafiksiz ochiladi: ochiq grafiklar har hisobga ≈100 MB narx tarixi yuklatardi.
+function emptyProfiles(target) {
+  const profiles = path.join(target, 'Profiles')
+  try {
+    if (fs.existsSync(profiles) && fs.lstatSync(profiles).isSymbolicLink()) fs.unlinkSync(profiles)
+    const charts = path.join(profiles, 'Charts')
+    fs.mkdirSync(path.join(charts, 'Default'), { recursive: true })
+    for (const profile of fs.readdirSync(charts)) {
+      const dir = path.join(charts, profile)
+      for (const file of fs.readdirSync(dir)) {
+        if (file.toLowerCase().endsWith('.chr')) fs.rmSync(path.join(dir, file), { force: true })
+      }
+    }
+  } catch (error) {
+    log(`  grafik profili tozalanmadi (${target}):`, error.message)
+  }
+}
+
+// MQL5 kutubxonasi (≈25 MB) ham har hisobda takrorlanmaydi: qidiruv terminalidagiga hardlink.
+function linkMql5(target) {
+  const walk = (from, to, top) => {
+    fs.mkdirSync(to, { recursive: true })
+    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+      if (top && ['logs', 'files'].includes(entry.name.toLowerCase())) continue
+      const source = path.join(from, entry.name)
+      const copy = path.join(to, entry.name)
+      if (entry.isDirectory()) {
+        if (fs.existsSync(copy) && fs.lstatSync(copy).isSymbolicLink()) continue
+        walk(source, copy, false)
+      } else if (entry.isFile() && !fs.existsSync(copy)) {
+        try { fs.linkSync(source, copy) } catch {}
+      }
+    }
+  }
+  try {
+    const source = path.join(FINDER_DIR, 'MQL5')
+    if (fs.existsSync(source)) walk(source, path.join(target, 'MQL5'), true)
+  } catch (error) {
+    log(`  MQL5 bog‘lanmadi (${target}):`, error.message)
+  }
+}
+
+// O'chirilgan hisobning papkasi butunlay olib tashlanadi (hammasi qayta yaratiladigan fayllar).
+function removeTerminalCopy(id) {
+  if (DRY || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return
+  const dir = path.join(TERMINALS_DIR, id)
+  if (!fs.existsSync(dir)) return
+  try {
+    killTerminalAt(terminalExe(dir))
+    // Junction'lar avval uziladi, asosiy MT5 papkasiga tegilmasin.
+    for (const parent of [dir, path.join(dir, 'MQL5')]) {
+      if (!fs.existsSync(parent)) continue
+      for (const name of fs.readdirSync(parent)) {
+        const entry = path.join(parent, name)
+        if (fs.lstatSync(entry).isSymbolicLink()) fs.unlinkSync(entry)
+      }
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+    log(`  o‘chirilgan hisob papkasi tozalandi: ${id}`)
+  } catch (error) {
+    log(`  papka o‘chirilmadi (${id}):`, error.message)
+  }
+}
+let orphansRemoved = false
 
 // Nusxalar o'zi yangilanmaydi: MT5 yangilanish papkasi o'rniga bo'sh fayl qo'yiladi.
 // Papka nomi — o'rnatilgan yo'lning (katta harflarda, UTF-16) MD5 i.
@@ -482,7 +583,7 @@ function copyTerminalTree(sourceDir, target) {
     const lower = name.toLowerCase()
     const srcPath = path.join(sourceDir, name)
     const dstPath = path.join(target, name)
-    if (UNUSED_BINARIES.has(lower)) continue
+    if (UNUSED_BINARIES.has(lower) || SYNC_BINARIES.includes(lower) || lower === 'profiles') continue
     if (lower === 'bases' || lower === 'logs' || lower === 'temp' || lower === 'tester') {
       fs.mkdirSync(dstPath, { recursive: true })
       continue
@@ -519,6 +620,7 @@ function copyTerminalTree(sourceDir, target) {
   for (const extra of ['Bases/Default/History', 'Bases/Default/Alerts', 'MQL5/Logs', 'MQL5/Files']) {
     fs.mkdirSync(path.join(target, extra), { recursive: true })
   }
+  linkBinaries(target)
 }
 
 // Har ishga tushishda nusxalarni kichraytiramiz: narx tarixi, tiklar, jurnallar va
@@ -543,7 +645,8 @@ function prepareTerminal(account) {
   const target = path.join(TERMINALS_DIR, account.id)
   const exe = terminalExe(target)
   if (fs.existsSync(exe)) {
-    syncBinaries(target)
+    linkBinaries(target)
+    emptyProfiles(target)
     blockLiveUpdate(target)
     seedServers(target)
     prepareCommonIni(target)
@@ -575,6 +678,7 @@ function prepareTerminal(account) {
   if (!fs.existsSync(terminalExe(target))) {
     throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
   }
+  emptyProfiles(target)
   blockLiveUpdate(target)
   seedServers(target)
   prepareCommonIni(target)
@@ -620,7 +724,8 @@ async function findBroker(account, dataDir, main = false) {
     const config = path.join(FINDER_DIR, 'config')
     fs.mkdirSync(config, { recursive: true })
     for (const name of ['accounts.dat', 'lfx-login.ini']) fs.rmSync(path.join(config, name), { force: true })
-    syncBinaries(FINDER_DIR)
+    linkBinaries(FINDER_DIR)
+    emptyProfiles(FINDER_DIR)
     blockLiveUpdate(FINDER_DIR)
     const list = path.join(config, 'servers.dat')
     const destination = path.join(dataDir, 'config', 'servers.dat')
@@ -649,6 +754,8 @@ async function findBroker(account, dataDir, main = false) {
 }
 
 const SELF_EXIT_WAIT_MS = 90000
+// Hisoblar o'rnatilgan (foydalanuvchining o'z) MT5 ida ochilmaydi: u yangilanish so'rab to'xtab qolardi.
+const USE_INSTALLED = process.env.MT5_USE_INSTALLED === '1'
 
 function launch(account) {
   if (!DRY) {
@@ -804,8 +911,9 @@ async function sync() {
         continue
       }
       if (!workers.has(account.id) && account.status === 'deployed') {
-        const workerTerminal = index === 0 ? TERMINAL : terminalExe(path.join(TERMINALS_DIR, account.id))
-        startWorker(account, workerTerminal, index === 0 ? '0' : '1')
+        const installed = USE_INSTALLED && index === 0
+        const workerTerminal = installed ? TERMINAL : terminalExe(path.join(TERMINALS_DIR, account.id))
+        startWorker(account, workerTerminal, installed ? '0' : '1')
       }
       const state = workers.get(account.id)
       // Telefonda qayta ulangan (rol o'zgargan) bo'lsa, holatni tiklaymiz.
@@ -831,7 +939,7 @@ async function sync() {
     lastAttempt.set(account.id, Date.now())
     log(`  ${account.login} (${account.role}, ${account.accountType}): ishga tushirilmoqda`)
     try {
-      const useSingle = index === 0 && Boolean(TERMINAL)
+      const useSingle = USE_INSTALLED && index === 0 && Boolean(TERMINAL)
       let terminalPath = ''
       let handle = null
 
@@ -845,6 +953,7 @@ async function sync() {
         if (!DRY && !fs.existsSync(terminalExe(target))) {
           prepareTerminal(account)
           await findBroker(account, target)
+          linkMql5(target)
         }
         handle = launch(account)
         terminalPath = handle.child ? terminalExe(path.join(TERMINALS_DIR, account.id)) : ''
@@ -886,6 +995,15 @@ async function sync() {
     log(`  hisob o‘chirilgan, terminal yopilmoqda: ${handle.login}`)
     try { handle.child?.kill() } catch {}
     running.delete(id)
+    removeTerminalCopy(id)
+  }
+
+  // Agent o'chiq paytida o'chirilgan hisoblar papkalari (ro'yxat bo'sh kelsa tegilmaydi).
+  if (!orphansRemoved && accounts.length) {
+    orphansRemoved = true
+    let names = []
+    try { names = fs.readdirSync(TERMINALS_DIR) } catch {}
+    for (const name of names) if (!accounts.some((account) => account.id === name)) removeTerminalCopy(name)
   }
 }
 
