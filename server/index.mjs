@@ -242,6 +242,10 @@ if (usePostgres) {
   pgPool = new Pool({
     connectionString: DATABASE_URL,
     ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+    // Baza boshqa qit'ada: har safar yangi ulanish ochish yarim soniyadan ko'p oladi, shuning uchun ochiq ushlab turamiz.
+    max: 6,
+    idleTimeoutMillis: 5 * 60 * 1000,
+    keepAlive: true,
   })
   await pgPool.query(postgresSchema)
   await pgPool.query(CHAT_SCHEMA)
@@ -369,14 +373,20 @@ async function traderProfile(accountId, viewerId) {
   const account = (await dbQuery("SELECT id, user_id, server, account_type, trade_mode FROM mt5_accounts WHERE id = ? AND role = 'trader'", [accountId]))[0]
   if (!account) return null
   const userId = Number(account.user_id)
-  const user = await getUser(userId)
-  let reg = {}
-  try { reg = JSON.parse((await getState(userId, 'ct_registration_v1'))?.value ?? '{}') } catch {}
-  const stats = (await dbQuery('SELECT stats, updated_at FROM trader_stats WHERE account_id = ?', [accountId]))[0]
-  const proofs = await dbQuery("SELECT firm, phase, account_size, payout FROM prop_proofs WHERE user_id = ? AND status = 'approved' ORDER BY reviewed_at DESC", [userId])
-  const registered = reg.role === 'trader'
-  const unlocked = await subs.hasAccess(viewerId, accountId, userId)
   const own = Number(viewerId) === userId
+  const [user, state, statsRows, proofs, unlocked, price, paidUntil] = await Promise.all([
+    getUser(userId),
+    getState(userId, 'ct_registration_v1'),
+    dbQuery('SELECT stats, updated_at FROM trader_stats WHERE account_id = ?', [accountId]),
+    dbQuery("SELECT firm, phase, account_size, payout FROM prop_proofs WHERE user_id = ? AND status = 'approved' ORDER BY reviewed_at DESC", [userId]),
+    subs.hasAccess(viewerId, accountId, userId),
+    subs.price(accountId),
+    own ? 0 : subs.paidUntil(viewerId, accountId),
+  ])
+  let reg = {}
+  try { reg = JSON.parse(state?.value ?? '{}') } catch {}
+  const stats = statsRows[0]
+  const registered = reg.role === 'trader'
   return {
     id: account.id,
     name: [reg.firstName, reg.lastName].filter(Boolean).join(' ') || user?.first_name || 'Treyder',
@@ -391,10 +401,10 @@ async function traderProfile(accountId, viewerId) {
       ? parsePositionsJson((await getPositionsMap([accountId])).get(accountId)?.positions ?? '[]')
         .map((p) => ({ symbol: p.symbol, side: Number(p.type) === 1 ? 'SELL' : 'BUY', entry: p.price_open }))
       : [],
-    price: await subs.price(accountId),
+    price,
     locked: !unlocked,
     own,
-    paidUntil: own ? null : (await subs.paidUntil(viewerId, accountId)) || null,
+    paidUntil: own ? null : paidUntil || null,
     stats: stats ? JSON.parse(stats.stats) : null,
     score: ratingScore(stats ? JSON.parse(stats.stats) : null, proofs),
     statsUpdatedAt: stats?.updated_at ?? null,
@@ -1275,6 +1285,8 @@ function cors(req, res) {
   }
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+  // Brauzer har so'rovdan oldin ruxsatni qayta so'ramasin.
+  res.setHeader('Access-Control-Max-Age', '86400')
 }
 
 async function sendTelegramMessage(userId, text) {
@@ -2230,7 +2242,7 @@ const server = http.createServer(async (req, res) => {
       const user = parsed.user
       if (!user?.id) return send(res, 401, { ok: false, error: 'Telegram user topilmadi' })
 
-      await upsertUser(
+      const saveUser = upsertUser(
         user.id,
         user.username ?? null,
         user.first_name ?? null,
@@ -2244,7 +2256,8 @@ const server = http.createServer(async (req, res) => {
       const deviceId = /^[A-Za-z0-9-]{8,64}$/.test(String(rawDevice ?? ''))
         ? String(rawDevice)
         : crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 32)
-      if (!(await devices.login(user.id, deviceId, label))) {
+      const [, allowed] = await Promise.all([saveUser, devices.login(user.id, deviceId, label)])
+      if (!allowed) {
         return send(res, 403, { ok: false, code: 'device_revoked', error: 'Bu qurilma hisobdan chiqarib tashlangan' })
       }
       const session = createSession(user.id, deviceId)
@@ -2597,14 +2610,14 @@ const server = http.createServer(async (req, res) => {
         own: Number(row.user_id) === Number(userId),
       }))
       // Umumiy ro'yxatga faqat "Treyder" sifatida ro'yxatdan o'tganlar chiqadi.
-      for (let i = 0; i < rows.length; i++) {
+      await Promise.all(rows.map(async (row, i) => {
         let reg = null
-        try { reg = JSON.parse((await getState(Number(rows[i].user_id), 'ct_registration_v1'))?.value ?? 'null') } catch {}
+        try { reg = JSON.parse((await getState(Number(row.user_id), 'ct_registration_v1'))?.value ?? 'null') } catch {}
         traders[i].listed = reg?.role === 'trader'
-        if (!traders[i].listed) continue
+        if (!traders[i].listed) return
         traders[i].ownerName = [reg.firstName, reg.lastName].filter(Boolean).join(' ') || traders[i].ownerName
-        traders[i].score = (await traderProfile(rows[i].id, userId))?.score ?? 0
-      }
+        traders[i].score = (await traderProfile(row.id, userId))?.score ?? 0
+      }))
       return send(res, 200, { ok: true, traders })
     }
 
@@ -2624,11 +2637,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/mt5/accounts') {
-      const rows = await listMt5Accounts(userId)
-      const positionsMap = await getPositionsMap(rows.map((row) => row.id))
+      // So'rovlar birga ketadi (birin-ketin emas).
+      const [[rows, positionsMap], tokenInfo, savedPasswords] = await Promise.all([
+        listMt5Accounts(userId).then(async (list) => [list, await getPositionsMap(list.map((row) => row.id))]),
+        getUserAgentTokenInfo(userId).catch(() => ({ hasToken: false })),
+        listSavedPasswords(userId),
+      ])
       const accounts = rows.map((row) => publicAccount(row, positionsMap.get(row.id)))
-      const tokenInfo = await getUserAgentTokenInfo(userId).catch(() => ({ hasToken: false }))
-      const savedPasswords = await listSavedPasswords(userId)
       return send(res, 200, { ok: true, accounts, savedPasswords, agentConfigured: Boolean(MT5_AGENT_TOKEN) || tokenInfo.hasToken })
     }
 

@@ -1,3 +1,4 @@
+import { recall, remember } from './utils/cache'
 // Backend bilan ulanish. VITE_API_BASE bo'sh bo'lsa, so'rovlar shu domenning o'ziga
 // (same-origin) ketadi — Mini App backend ichidan tarqatilganda shu rejim ishlaydi.
 // initDataUnsafe ishonchsiz; server initData ni HMAC bilan tekshiradi.
@@ -93,7 +94,12 @@ export const addChannel = (channel: string) => call('/api/channels', 'POST', { c
 export const setChannelEnabled = (chatId: string, enabled: boolean) => call(`/api/channels/${chatId}`, 'PUT', { enabled })
 export const removeChannel = (chatId: string) => call(`/api/channels/${chatId}`, 'DELETE')
 export interface PropProof { id: string; firm: string; phase: string; payout: number | null; status: 'pending' | 'approved' | 'rejected' }
-export const getTraderProfile = async (id: string): Promise<TraderProfile> => (await call(`/api/traders/${id}/profile`)).profile
+export const getTraderProfile = async (id: string): Promise<TraderProfile> => {
+  const profile = (await call(`/api/traders/${id}/profile`)).profile as TraderProfile
+  remember(`profile:${id}`, profile, { ...profile, positions: [] })
+  return profile
+}
+export const peekTraderProfile = (id: string) => recall<TraderProfile>(`profile:${id}`)
 export const listPropProofs = async (): Promise<PropProof[]> => (await call('/api/prop-proofs')).proofs ?? []
 export const sendPropProof = (body: unknown) => call('/api/prop-proofs', 'POST', body)
 
@@ -236,8 +242,12 @@ export async function listMt5Accounts(): Promise<{ accounts: Mt5Account[]; agent
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, { headers: authHeaders() })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Hisoblar olinmadi')
-  return { accounts: data.accounts ?? [], agentConfigured: Boolean(data.agentConfigured), savedPasswords: data.savedPasswords ?? [] }
+  const result = { accounts: (data.accounts ?? []) as Mt5Account[], agentConfigured: Boolean(data.agentConfigured), savedPasswords: data.savedPasswords ?? [] }
+  // Ochiq bitimlar telefonga yozib qo‘yilmaydi: ilova qayta ochilganda eskisi ko‘rinib qolmasin.
+  remember('accounts', result.accounts, result.accounts.map((a) => ({ ...a, positions: [] })))
+  return result
 }
+export const peekMt5Accounts = () => recall<Mt5Account[]>('accounts')
 
 export async function linkMt5Account(input: { login: string; server: string; password: string; role: 'trader' | 'copier'; accountType: 'demo' | 'live' | 'prop'; confirmLive?: boolean }): Promise<Mt5Account> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts`, {
@@ -359,8 +369,11 @@ export async function listPublicTraders(): Promise<PublicTrader[]> {
   const response = await fetch(`${API_BASE}/api/traders`, { headers: authHeaders() })
   const data = await response.json()
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Treyderlar olinmadi')
-  return (data.traders ?? []) as PublicTrader[]
+  const traders = (data.traders ?? []) as PublicTrader[]
+  remember('traders', traders)
+  return traders
 }
+export const peekPublicTraders = () => recall<PublicTrader[]>('traders')
 
 export async function createAgentToken(): Promise<string> {
   const response = await fetch(`${API_BASE}/api/agent/token`, { method: 'POST', headers: authHeaders(), body: '{}' })
@@ -406,8 +419,11 @@ export async function getMt5History(accountId?: string, limit = 200): Promise<Mt
   const response = await fetch(`${API_BASE}/api/mt5/history?${qs.toString()}`, { headers: authHeaders() })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Tarix olinmadi')
-  return (data.trades ?? []) as Mt5ClosedTrade[]
+  const trades = (data.trades ?? []) as Mt5ClosedTrade[]
+  if (!accountId) remember('history', trades)
+  return trades
 }
+export const peekMt5History = () => recall<Mt5ClosedTrade[]>('history')
 
 export async function setMt5AccountRole(id: string, role: 'trader' | 'copier'): Promise<void> {
   const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(id)}`, {

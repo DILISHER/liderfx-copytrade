@@ -19,12 +19,13 @@ export interface ClosedPoint { time: number; profit: number }
 
 // Kapital = hisoblar equity yig'indisi. Davr o'zgarishi va grafik yopilgan bitimlardan hisoblanadi
 // (pul kiritish/yechish hisobga olinmaydi).
-export function CapitalCard({ equity, balance, free, trades, loading }: {
+export function CapitalCard({ equity, balance, free, trades, loading, updating = false }: {
   equity: number | null
   balance: number | null
   free: number | null
   trades: ClosedPoint[]
   loading: boolean
+  updating?: boolean
 }) {
   const [period, setPeriod] = useState('30k')
   const shown = useCountUp(equity ?? 0)
@@ -43,7 +44,7 @@ export function CapitalCard({ equity, balance, free, trades, loading }: {
 
   return (
     <section className="panel cap-card">
-      <div className="label-sm">Umumiy kapital<InfoTip term="equity" />
+      <div className="label-sm">Umumiy kapital<InfoTip term="equity" />{updating && <em className="cap-updating">yangilanmoqda…</em>}
         <button type="button" className="eye-btn" aria-pressed={hidden} aria-label={hidden ? 'Balansni ko‘rsatish' : 'Balansni yashirish'} onClick={toggleHidden}><Icon name={hidden ? 'eyeOff' : 'eye'} size={17} /></button>
       </div>
       <div className="cap-value">{loading ? '…' : equity == null ? '—' : hidden ? '••••••' : `$${money(shown, 2)}`}</div>

@@ -25,6 +25,9 @@ export function deviceLabel(userAgent, platform) {
 export function createDeviceStore(query) {
   const find = async (userId, deviceId) =>
     (await query('SELECT revoked FROM user_devices WHERE user_id = ? AND device_id = ?', [userId, deviceId]))[0]
+  // Har bir so'rovda bazaga borib tekshirmaslik uchun ruxsat 30 soniya eslab turiladi.
+  const active = new Map()
+  const key = (userId, deviceId) => `${userId}:${deviceId}`
   return {
     // false — qurilma chiqarib tashlangan, kirishga ruxsat yo'q.
     async login(userId, deviceId, label) {
@@ -37,8 +40,11 @@ export function createDeviceStore(query) {
       return true
     },
     async isActive(userId, deviceId) {
+      if ((active.get(key(userId, deviceId)) ?? 0) > Date.now()) return true
       const row = await find(userId, deviceId)
-      return Boolean(row) && !Number(row.revoked)
+      const ok = Boolean(row) && !Number(row.revoked)
+      if (ok) active.set(key(userId, deviceId), Date.now() + 30000)
+      return ok
     },
     async touch(userId, deviceId) {
       await query('UPDATE user_devices SET last_seen = ? WHERE user_id = ? AND device_id = ?', [new Date().toISOString(), userId, deviceId])
@@ -53,6 +59,7 @@ export function createDeviceStore(query) {
     async setRevoked(userId, deviceId, revoked) {
       if (!(await find(userId, deviceId))) return false
       await query('UPDATE user_devices SET revoked = ? WHERE user_id = ? AND device_id = ?', [revoked ? 1 : 0, userId, deviceId])
+      active.delete(key(userId, deviceId))
       return true
     },
   }

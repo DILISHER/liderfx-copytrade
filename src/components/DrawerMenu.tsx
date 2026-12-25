@@ -1,6 +1,6 @@
 import { useHideBalance } from '../hooks/useHideBalance'
 import { useEffect, useState } from 'react'
-import { getBackendSession, listMt5Accounts, normalizeBalance, type Mt5Account } from '../backend'
+import { getBackendSession, listMt5Accounts, normalizeBalance, peekMt5Accounts, type Mt5Account } from '../backend'
 import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
 import { Icon } from './Icons'
@@ -52,7 +52,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
   }, [open, onClose])
 
   // Suzuvchi hisob paneli: ulangan hisoblar umumiy equity/balansi (menyu ochilganda yangilanadi).
-  const [accounts, setAccounts] = useState<Mt5Account[] | null>(null)
+  const [accounts, setAccounts] = useState<Mt5Account[] | null>(() => peekMt5Accounts() ?? null)
   useEffect(() => {
     if (!open || !getBackendSession()) return
     let cancelled = false

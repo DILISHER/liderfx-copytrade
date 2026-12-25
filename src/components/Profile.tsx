@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { backendGetState, getBackendSession, getMyPhoto, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
+import { backendGetState, getBackendSession, getMyPhoto, listMt5Accounts, peekMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
 import { Icon } from './Icons'
 import { PinInput } from './LockScreen'
 import { LANGUAGE_OPTIONS, type LanguageId } from '../i18n'
@@ -72,7 +72,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, language,
   )
   const name = user ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Mehmon'
   const sub = user?.username ? `@${user.username}` : isTelegram ? 'Telegram foydalanuvchisi' : 'Brauzer rejimi — Telegram ichida oching'
-  const [accounts, setAccounts] = useState<Mt5Account[] | null>(null)
+  const [accounts, setAccounts] = useState<Mt5Account[] | null>(() => peekMt5Accounts() ?? null)
 
   useEffect(() => {
     let cancelled = false

@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Faqat fix lot, yorliqlar ustma-ust (push qilinmagan, ruxsat kutmoqda)
+- Lot: bitta qator (− 0.01 +), proporsional va foiz olib tashlandi; serverda eski sozlamalar 0.01 lot deb olinadi (baza o‘zgarmaydi). «Faol» izohi va kompyuter eslatmasi olib tashlandi.
+- `server/index.mjs`, `Portfolio`, `CopySettings`, `CopyHelp`, `GuidePage`. Build, 63/63, smoke o‘tdi; haqiqiy serverda sinalmagan.
+- Keyingi: foydalanuvchi balans formulasini tanlaydi (pog‘onali lot taklif qilindi).
+
 ## 2026-12-23 — Ixcham nusxalash kartasi (push qilinmagan, ruxsat kutmoqda)
 - Yorliqlar: «Nusxalanayotgan hisob», Faol/Faolmas (qizil), bosilsa izoh. Agent 2 daqiqa jim bo‘lsa ham Faolmas. Lot sozlamasi ixcham qator, savatcha yonida.
 - `Portfolio`, `CopySettings`, `copyfx.css`. Build, test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.

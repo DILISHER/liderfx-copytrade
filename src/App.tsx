@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BASKETS, SQUADS, TRADERS } from './data/mockData'
 import { useTelegram } from './hooks/useTelegram'
 import { useBackHandler, useInnerBack } from './hooks/useBack'
+import { forgetCache } from './utils/cache'
 import type {
   AppNotification, Basket, Copy, NotificationSettings, NotificationType, Squad, SquadJoin, Tab, Trader,
 } from './types'
@@ -426,6 +427,7 @@ export default function App() {
     changeTab('connect')
   }
 
+  if (revoked) forgetCache()
   if (revoked) return <div className="lock"><h2>Qurilma chiqarib tashlangan</h2><p>Kirish uchun asosiy qurilmangizdan Profil → Ulangan qurilmalar bo‘limida ruxsat bering.</p></div>
   if (locked) return <LockScreen onUnlock={() => setLocked(false)} />
 

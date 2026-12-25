@@ -31,8 +31,7 @@ export function TraderDetail({ trader, copy, onBack, onStop }: Props) {
   return (
     <div className="screen detail">
       <div className="detail-head">
-        <button className="back-btn" onClick={onBack}><Icon name="arrow" size={18} /></button>
-        <span>Treyder profili</span>
+        <button className="back-btn" onClick={onBack} aria-label="Orqaga"><Icon name="arrow" size={18} /></button>
       </div>
 
       <div className="detail-hero">

@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — tezlashtirish va treyder profili (push QILINMAGAN)
+- Sabab: server Oregon (bepul tarif), baza Tokio, so‘rovlar birin-ketin. Endi parallel, ulanish ochiq turadi, qurilma tekshiruvi 30 s keshda, CORS keshlanadi.
+- Ilova oxirgi ma’lumot bilan darhol ochiladi (`src/utils/cache.ts`, «yangilanmoqda…»). Treyder profili: sarlavha olindi, ko‘rsatkichlar va oylik natija ixcham, Risk bosib ochiladi.
+- Tekshirildi: build, testlar, mahalliy Postgres + 100 ms kechikishda 2–3 barobar tez. Haqiqiy serverda o‘lchanmagan.
+- Keyingi (ruxsat kerak): server va bazani bitta yaqin mintaqaga (Frankfurt) ko‘chirish; bepul tarif uxlashi.
+
 ## 2026-12-25 — «Orqaga» ilovani yopib qo‘yishi tuzatildi (push QILINMAGAN)
 - Bo‘limlar tarixi saqlanadi: orqaga → oldingi bo‘lim → Asosiy. Menyu/oyna ochiq bo‘lsa avval u yopiladi. Asosiyda Telegram yopishdan oldin so‘raydi (`enableClosingConfirmation`).
 - Fayllar: `src/App.tsx`, `src/hooks/useTelegram.ts`.
@@ -90,8 +96,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Fayllar: server/{index,mt5-accounts}.mjs, CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css, testlar.
 - Tekshirildi: build, backend 64, smoke mt5 31, agent 11, preview 390/340px. Haqiqiy server/agentda sinalmagan.
 - Lot paneli uchun A/B/C ko‘rinish taklif qilindi, tanlov kutilmoqda. Push qilinmadi.
-
-## 2026-12-23 — Faqat fix lot, yorliqlar ustma-ust (push qilinmagan, ruxsat kutmoqda)
-- Lot: bitta qator (− 0.01 +), proporsional va foiz olib tashlandi; serverda eski sozlamalar 0.01 lot deb olinadi (baza o‘zgarmaydi). «Faol» izohi va kompyuter eslatmasi olib tashlandi.
-- `server/index.mjs`, `Portfolio`, `CopySettings`, `CopyHelp`, `GuidePage`. Build, 63/63, smoke o‘tdi; haqiqiy serverda sinalmagan.
-- Keyingi: foydalanuvchi balans formulasini tanlaydi (pog‘onali lot taklif qilindi).

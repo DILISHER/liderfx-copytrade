@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getBackendSession, getMt5History, getTraderProfile, listMt5Accounts, listPublicTraders, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade, type PublicTrader, type TraderProfile } from '../backend'
+import { getBackendSession, getMt5History, getTraderProfile, listMt5Accounts, listPublicTraders, peekMt5Accounts, peekMt5History, peekPublicTraders, peekTraderProfile, normalizeBalance, waitForBackendSession, type Mt5Account, type Mt5ClosedTrade, type PublicTrader, type TraderProfile } from '../backend'
 import { money } from '../utils/format'
 import { InfoTip } from './InfoTip'
 import { CapitalCard } from './CapitalCard'
@@ -25,11 +25,13 @@ export function Dashboard({
   onSeeAllTraders: () => void
   onOpenPortfolio: () => void
 }) {
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
-  const [history, setHistory] = useState<Mt5ClosedTrade[]>([])
-  const [status, setStatus] = useState<Status>(() => (getBackendSession() ? 'ready' : 'loading'))
+  const [accounts, setAccounts] = useState<Mt5Account[]>(() => peekMt5Accounts() ?? [])
+  const [history, setHistory] = useState<Mt5ClosedTrade[]>(() => peekMt5History() ?? [])
+  const [status, setStatus] = useState<Status>(() => (peekMt5Accounts() ? 'ready' : 'loading'))
+  // false — ekrandagi raqamlar oxirgi saqlangani, serverdan hali yangilanmagan.
+  const [fresh, setFresh] = useState(false)
   const [error, setError] = useState('')
-  const [directory, setDirectory] = useState<PublicTrader[]>([])
+  const [directory, setDirectory] = useState<PublicTrader[]>(() => peekPublicTraders() ?? [])
   const [openKey, setOpenKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -39,7 +41,9 @@ export function Dashboard({
   }, [])
 
   // Nusxalanayotgan treyderlarning kartadagi ko‘rsatkichlari.
-  const [profiles, setProfiles] = useState<Record<string, TraderProfile>>({})
+  const [profiles, setProfiles] = useState<Record<string, TraderProfile>>(() => Object.fromEntries(
+    (peekMt5Accounts() ?? []).flatMap((a) => a.followTraderIds ?? []).flatMap((id) => { const p = peekTraderProfile(id); return p ? [[id, p]] : [] }),
+  ))
   const followedKey = [...new Set(accounts.filter((a) => a.role === 'copier').flatMap((a) => a.followTraderIds ?? []))].sort().join(',')
   useEffect(() => {
     let cancelled = false
@@ -65,6 +69,7 @@ export function Dashboard({
         ])
         if (cancelled) return
         setAccounts(acc.accounts)
+        setFresh(true)
         setHistory(Array.isArray(hist) ? hist : [])
         setError('')
       } catch (err) {
@@ -141,7 +146,7 @@ export function Dashboard({
       {error && <p className="mt5-error">{error}</p>}
 
       <QuoteTicker />
-      <CapitalCard equity={totals.balance == null ? null : totals.equity} balance={totals.balance} free={totals.free} trades={closedPoints} loading={loading} />
+      <CapitalCard equity={totals.balance == null ? null : totals.equity} balance={totals.balance} free={totals.free} trades={closedPoints} loading={loading} updating={!fresh && !loading && accounts.length > 0} />
 
       <div className="stats3 two">
         <div><small>Ochiq P&amp;L<InfoTip term="openpl" /></small><b className={totals.open >= 0 ? 'up' : 'down'}>{loading ? '…' : signedUsd(totals.open)}</b></div>
@@ -158,12 +163,12 @@ export function Dashboard({
           <section className="home-follow" key={a.id}>
             {ids.map((id) => <RealCard key={id} t={publicOf(id)} p={profiles[id]} onOpen={onSeeAllTraders} noButton />)}
               <div className="home-cap">
-                <span>Ochiq bitimlar ({positions.length}) · {a.loginMasked}</span>
+                <span>Ochiq bitimlar{fresh || positions.length ? ` (${positions.length})` : ''} · {a.loginMasked}</span>
                 <span className={`badge ${a.paused ? '' : a.status === 'deployed' ? 'ok' : 'warn'}`}>
                   {a.paused ? 'Pauza' : a.status === 'deployed' ? 'Faol' : 'Kutilmoqda'}
                 </span>
               </div>
-              {positions.length === 0 && <p className="label-sm home-empty">Hozir ochiq bitim yo‘q.</p>}
+              {positions.length === 0 && <p className="label-sm home-empty">{fresh ? 'Hozir ochiq bitim yo‘q.' : 'Bitimlar yangilanmoqda…'}</p>}
               {positions.map((pos) => {
                 const buy = pos.type === 0
                 const pnl = normalizeBalance(num(pos.profit), a.currency) || 0

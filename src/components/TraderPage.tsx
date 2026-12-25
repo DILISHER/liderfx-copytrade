@@ -47,10 +47,6 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
 
   return (
     <section className="real-trader tp">
-      <div className="detail-head">
-        <span>Treyder profili</span>
-      </div>
-
       <div className="detail-hero">
         <div className="avatar lg"><span>{p.name.slice(0, 2).toUpperCase()}</span></div>
         <div className="detail-title">
@@ -110,7 +106,7 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
               </div>
 
               {months.length > 0 && (
-                <div className="panel">
+                <div className="panel tp-monthly">
                   <h3 className="st-title">Oylik natija</h3>
                   <div className="tp-months">
                     {months.map(([m, v], i) => (
@@ -124,8 +120,8 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
                 </div>
               )}
 
-              <div className="panel">
-                <h3 className="st-title">Risk</h3>
+              <details className="panel tp-risk">
+                <summary>Risk</summary>
                 {risks.map(([label, v], i) => (
                   <div className="tp-bar" key={label}>
                     <div><span>{label}</span><b>{pc(v)}</b></div>
@@ -133,7 +129,7 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
                   </div>
                 ))}
                 <p className="st-text">SL qo‘yilgan bitimlar: {s.withSlPct}%.{s.withSlPct < 100 && ' SL qo‘yilmagan bitimlar riskka qo‘shilmagan.'}</p>
-              </div>
+              </details>
 
               {counts.length > 0 && (
                 <div className="panel">

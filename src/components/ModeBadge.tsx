@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getBackendSession, listMt5Accounts, type Mt5Account } from '../backend'
+import { getBackendSession, listMt5Accounts, peekMt5Accounts, type Mt5Account } from '../backend'
 
 export type Mode = 'demo' | 'real'
 
@@ -13,7 +13,10 @@ function accountMode(a: Mt5Account): Mode | null {
 
 // Ulangan hisoblardan bittasi ham real bo'lsa REAL ko'rsatiladi.
 export function useAccountMode(refreshKey: string): Mode | null {
-  const [mode, setMode] = useState<Mode | null>(null)
+  const [mode, setMode] = useState<Mode | null>(() => {
+    const modes = (peekMt5Accounts() ?? []).map(accountMode)
+    return modes.includes('real') ? 'real' : modes.includes('demo') ? 'demo' : null
+  })
   useEffect(() => {
     let cancelled = false
     let timer = 0

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getBackendSession, getTraderProfile, listPublicTraders, waitForBackendSession, type PublicTrader, type TraderProfile } from '../backend'
+import { useEffect, useRef, useState } from 'react'
+import { getBackendSession, getTraderProfile, listPublicTraders, peekPublicTraders, peekTraderProfile, waitForBackendSession, type PublicTrader, type TraderProfile } from '../backend'
 import { Icon } from './Icons'
 import { InfoTip } from './InfoTip'
 import { RiskMeter } from './TraderCard'
@@ -22,23 +22,32 @@ const riskOf = (drawdown: number): RiskLevel => (drawdown < 8 ? 'low' : drawdown
 
 // mine: profildagi "Mening treyder sahifam"; aks holda Treyderlar bo'limida ro'yxatdan o'tgan treyderlar.
 export function RealTraders({ mine = false, query = '', onCount, onProfile }: { mine?: boolean; query?: string; onCount?: (n: number) => void; onProfile?: (open: boolean) => void }) {
-  const [stats, setStats] = useState<Record<string, TraderProfile>>({})
-  const [list, setList] = useState<PublicTrader[] | null>(null)
+  // Avval oxirgi saqlangan ro'yxat ko'rsatiladi, keyin serverdagisi bilan almashadi.
+  const visible = (items: PublicTrader[]) => items.filter((t) => (mine ? t.own : t.listed || t.own)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+  const [stats, setStats] = useState<Record<string, TraderProfile>>(() => Object.fromEntries(
+    (peekPublicTraders() ?? []).flatMap((t) => { const p = peekTraderProfile(t.id); return p ? [[t.id, p]] : [] }),
+  ))
+  const [list, setList] = useState<PublicTrader[] | null>(() => { const items = peekPublicTraders(); return items ? visible(items) : null })
+  const wanted = useRef('')
   const [profile, setProfile] = useState<TraderProfile | null>(null)
   const [error, setError] = useState('')
 
   const open = (id: string) => {
     setError('')
-    getTraderProfile(id).then(setProfile).catch((e) => setError(e instanceof Error ? e.message : 'Ochilmadi'))
+    wanted.current = id
+    const saved = peekTraderProfile(id)
+    if (saved) setProfile(saved)
+    getTraderProfile(id).then((p) => { if (wanted.current === id) setProfile(p) }).catch((e) => setError(e instanceof Error ? e.message : 'Ochilmadi'))
   }
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       if (!getBackendSession()) await waitForBackendSession(8000)
-      const items = getBackendSession() ? await listPublicTraders().catch(() => []) : []
+      const items = getBackendSession() ? await listPublicTraders().catch(() => null) : null
       if (cancelled) return
-      const shown = items.filter((t) => (mine ? t.own : t.listed || t.own)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      if (!items) { setList((previous) => previous ?? []); return }
+      const shown = visible(items)
       setList(shown)
       if (mine && shown.length === 1) open(shown[0].id)
       if (!mine) for (const t of shown) getTraderProfile(t.id).then((p) => { if (!cancelled) setStats((x) => ({ ...x, [t.id]: p })) }).catch(() => {})
@@ -51,7 +60,7 @@ export function RealTraders({ mine = false, query = '', onCount, onProfile }: { 
   useEffect(() => { onCount?.(found.length) }, [found.length, onCount])
 
   const opened = profile !== null
-  useBackHandler(opened ? () => setProfile(null) : null)
+  useBackHandler(opened ? () => { wanted.current = ''; setProfile(null) } : null)
   useEffect(() => {
     onProfile?.(opened)
     if (opened) window.scrollTo({ top: 0, behavior: 'auto' })

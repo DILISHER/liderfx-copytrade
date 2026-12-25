@@ -859,3 +859,24 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .cap-card .cap-periods button { min-height: 26px; font-size: 11px; border-radius: 7px; }
 .cap-card .cap-note { margin-top: 5px; font-size: 9.5px; line-height: 1.3; }
 .topbar-back svg { transform: rotate(180deg); }
+
+.cap-updating { margin-left: 8px; font-style: normal; font-weight: 500; font-size: 10px; color: var(--muted); }
+
+/* Treyder profili: ko‘rsatkichlar ixcham, risk bosilganda ochiladi */
+.tp .tags { margin-bottom: 0; }
+.detail .detail-head { margin-bottom: 8px; }
+.tp .stats-strip > div, .detail .stats-strip > div { padding: 6px 4px; }
+.tp .stats-strip small, .detail .stats-strip small { font-size: 9.5px; margin-bottom: 1px; }
+.tp .stats-strip strong, .detail .stats-strip strong { font-size: 13.5px; }
+.real-trader .panel.tp-monthly { padding: 9px 12px; gap: 4px; }
+.tp-monthly h3.st-title { margin: 0; font-size: 12.5px; }
+.tp-monthly .tp-months span { height: 40px; }
+.tp-monthly .tp-months > div { gap: 2px; font-size: 9.5px; }
+.real-trader .panel.tp-risk { display: block; padding: 0 12px; }
+.tp-risk summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-size: 13.5px; font-weight: 700; cursor: pointer; list-style: none; }
+.tp-risk summary::-webkit-details-marker { display: none; }
+.tp-risk summary::after { content: '▾'; color: var(--muted); transition: transform .2s; }
+.tp-risk[open] summary::after { transform: rotate(180deg); }
+.tp-risk[open] { padding-bottom: 10px; }
+.tp-risk > .tp-bar { margin-bottom: 9px; }
+.tp-risk > .st-text { margin: 0; }

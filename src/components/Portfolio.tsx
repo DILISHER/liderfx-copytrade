@@ -5,7 +5,7 @@ import { RiskGuide } from './RiskGuide'
 import { Icon } from './Icons'
 import { LiveChart } from './LiveChart'
 import { ChartLook } from './ChartLook'
-import { backendGetState, getBackendSession, getMt5Command, listMt5Accounts, listPublicTraders, normalizeBalance, sendMt5Command, setMt5AccountPaused, unlinkMt5Account, waitForBackendSession, type Mt5Account, type PublicTrader } from '../backend'
+import { backendGetState, getBackendSession, getMt5Command, listMt5Accounts, listPublicTraders, peekMt5Accounts, peekPublicTraders, normalizeBalance, sendMt5Command, setMt5AccountPaused, unlinkMt5Account, waitForBackendSession, type Mt5Account, type PublicTrader } from '../backend'
 import { money } from '../utils/format'
 import { useRegRole } from '../hooks/useRegRole'
 import { loadSaved, mergeSaved, savedId } from '../utils/savedAccounts'
@@ -30,8 +30,9 @@ const signed = (v: number) => `${v >= 0 ? '+' : '−'}$${money(Math.abs(v), 2)}`
 
 export function Portfolio() {
   const registeredTrader = useRegRole() === 'trader'
-  const [accounts, setAccounts] = useState<Mt5Account[]>([])
-  const [loading, setLoading] = useState(true)
+  const [accounts, setAccounts] = useState<Mt5Account[]>(() => peekMt5Accounts() ?? [])
+  const [loading, setLoading] = useState(() => !peekMt5Accounts())
+  const [fresh, setFresh] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [confirmCmd, setConfirmCmd] = useState<{ accountId: string; type: 'close_all' | 'breakeven' } | null>(null)
@@ -45,7 +46,7 @@ export function Portfolio() {
   // Yorliq bosilganda ochiladigan izoh.
   const [info, setInfo] = useState<{ id: string; kind: 'role' | 'status' } | null>(null)
   const toggleInfo = (id: string, kind: 'role' | 'status') => setInfo((prev) => (prev?.id === id && prev.kind === kind ? null : { id, kind }))
-  const [directory, setDirectory] = useState<PublicTrader[]>([])
+  const [directory, setDirectory] = useState<PublicTrader[]>(() => peekPublicTraders() ?? [])
 
   // Foydalanuvchi hisoblarga bergan nomlar va treyderlar nomi.
   useEffect(() => {
@@ -124,7 +125,7 @@ export function Portfolio() {
       if (!getBackendSession()) return
       try {
         const data = await listMt5Accounts()
-        if (!cancelled) setAccounts(data.accounts)
+        if (!cancelled) { setAccounts(data.accounts); setFresh(true) }
       } catch {
         // Backend vaqtincha javob bermasa, oxirgi ma'lumot qoladi.
       } finally {
@@ -162,7 +163,7 @@ export function Portfolio() {
       )}
 
       {accounts.length > 0 && (
-        <div className="section-head"><h3>Ulangan hisoblar ({accounts.length})</h3></div>
+        <div className="section-head"><h3>Ulangan hisoblar ({accounts.length})</h3>{!fresh && accounts.length > 0 && <small className="cap-updating">yangilanmoqda…</small>}</div>
       )}
 
       {accounts.map((account) => {
