@@ -20,7 +20,7 @@ test('ochilish bilmasi: O‘zgartirildi tarixi abzasda, narx va vaqt bilan', () 
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, commandTypeForAction, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -151,4 +151,12 @@ test('yopilish TP/SAVE/XAVFSIZ sabablari', () => {
     tp: 1.095, sl: 1.0862, tpExpProfit: 200, slExpLoss: 100, origin: '🤖',
   })
   assert.equal(xav.split('\n')[4], '<b>🛡️ XAVFSIZ → SL ga tegib yopildi · 💰 +24💲</b>')
+})
+
+test('brokerOffsetMs: broker soati farqi hisobga olinadi, eski vaqt o‘zgarmaydi', () => {
+  const now = Date.UTC(2026, 11, 25, 19, 16, 30)
+  assert.equal(brokerOffsetMs(now + 2 * 3600000 - 3000, now), -2 * 3600000)
+  assert.equal(brokerOffsetMs(now - 4000, now), 0)
+  assert.equal(brokerOffsetMs(now - 17 * 60000, now), 0)
+  assert.equal(brokerOffsetMs(0, now), 0)
 })

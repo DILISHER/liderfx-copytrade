@@ -584,8 +584,9 @@ def stream_loop():
                     try:
                         deals = mt5.history_deals_get(
                             position=gone_ticket,
-                            date_from=datetime.fromtimestamp(max(0, old_info["time"] - 3600), tz=timezone.utc),
-                            date_to=datetime.fromtimestamp(stamp + 3600, tz=timezone.utc),
+                            # Vaqtlar broker soatida (UTC dan ±14 soat): oraliq keng olinadi.
+                            date_from=datetime.fromtimestamp(max(0, old_info["time"] - 86400), tz=timezone.utc),
+                            date_to=datetime.fromtimestamp(stamp + 86400, tz=timezone.utc),
                         )
                     except Exception:
                         deals = None

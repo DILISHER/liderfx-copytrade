@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — yopilish xabari yo‘qolishi va vaqtlar (push QILINMAGAN)
+- Sabab: Telegram `fetch failed` (bitta yopilish kanalga bormagan); XM/ForexClub soati UTC+2 — «0 soniya», noto‘g‘ri Open/Close.
+- `server/index.mjs`, `server/bot.mjs`: vaqt haqiqiy vaqtga o‘tkaziladi; Telegramga 3 marta qayta urinish.
+- `vps/mt5_worker.py`: yopilgan bitim tarixi oralig‘i ±1 kun (PC agentga ham o‘rnatish kerak).
+- Testlar o‘tdi; jonli bitimda tekshirilmagan. «Funded Pips Uzb» boshqa Telegram hisobidan ulangan — xabar bormaydi.
+
 ## 2026-12-26 — push, deploy, PC agent yangilandi, hisob papkalari qayta yaratildi
 - `main` va ishchi branch e740f16; Render backend va sayt live. PC: `agent.mjs`, `find_broker.py` o‘rnatildi.
 - Ochiq bitim yo‘qligi tekshirildi; 5 hisob o‘zi qayta yaratildi, broker qidirildi, ulandi (trade_allowed=true).
@@ -89,8 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 ## 2026-12-24 — SL/TP yozuvidan narx olib tashlandi (push QILINMAGAN)
 - Grafikda chiziq ustida faqat `SL −$…` / `TP +$…`; o‘ng chetdagi narx teglari qoldi (`shared/mt5-draw.mjs`).
 - Tekshirildi: build, backend testlari, namuna rasm.
-
-## 2026-12-24 — PC agent yangilandi; zip eskirib qolgani topildi (bu qism push QILINMAGAN)
-- a4eb21e da `downloads/liderfx-mt5-windows.zip` qayta yig‘ilmagan edi. PC’ga agent.mjs, copy.mjs, mt5_worker.py to‘g‘ridan-to‘g‘ri yozildi, agent qayta yoqildi (D:\LiderFX\LiderFX-agent-qayta-yoqish.bat).
-- Lokal: zip qayta yig‘ildi; o‘rnatuvchi band `app` papkasida to‘xtamaydi (`windows/LiderFX-ornatish.bat`).
-- Keyingi: push ruxsatidan keyin zip serverga chiqadi. Unga qadar o‘rnatuvchini yurgizmang (eski agentni qaytaradi).

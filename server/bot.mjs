@@ -136,6 +136,15 @@ export function fmtClock(ms) {
   return Number.isFinite(date.getTime()) ? clockFmt.format(date) : '--:--'
 }
 
+// MT5 vaqtni broker soati bo'yicha beradi (masalan UTC+2). Hodisa hozirgina bo'lgan bo'lsa,
+// farq yarim soatga karrali bo'ladi — shu farqni qaytaradi, aks holda 0.
+export function brokerOffsetMs(brokerMs, nowMs = Date.now()) {
+  if (!(brokerMs > 0)) return 0
+  const delta = nowMs - brokerMs
+  const offset = Math.round(delta / 1800000) * 1800000
+  return Math.abs(delta - offset) <= 120000 && Math.abs(offset) <= 14 * 3600000 ? offset : 0
+}
+
 export function fmtDuration(ms) {
   const totalSec = Math.max(0, Math.round((Number(ms) || 0) / 1000))
   const h = Math.floor(totalSec / 3600)

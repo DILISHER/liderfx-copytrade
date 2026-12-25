@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-24 — PC agent yangilandi; zip eskirib qolgani topildi (bu qism push QILINMAGAN)
+- a4eb21e da `downloads/liderfx-mt5-windows.zip` qayta yig‘ilmagan edi. PC’ga agent.mjs, copy.mjs, mt5_worker.py to‘g‘ridan-to‘g‘ri yozildi, agent qayta yoqildi (D:\LiderFX\LiderFX-agent-qayta-yoqish.bat).
+- Lokal: zip qayta yig‘ildi; o‘rnatuvchi band `app` papkasida to‘xtamaydi (`windows/LiderFX-ornatish.bat`).
+- Keyingi: push ruxsatidan keyin zip serverga chiqadi. Unga qadar o‘rnatuvchini yurgizmang (eski agentni qaytaradi).
+
 ## 2026-12-24 — a4eb21e push + deploy; keyin ochilish nuqtasi va SL/TP puli (bu qismi push QILINMAGAN)
 - Branch va main = a4eb21e, Render backend va static live. Push oldidan ochiq bitim yo‘q edi.
 - Yangi (lokal): grafikda kirish chizig‘i ochilgan shamdan strelka bilan, SL/TP yonida pul (`moneyAt`, shared/mt5-draw.mjs). Bot, kanal, ilova bir xil.

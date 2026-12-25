@@ -8,7 +8,7 @@ import { traderAbout, validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
-import { buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
@@ -1305,14 +1305,26 @@ async function sendTelegramMessage(userId, text) {
 
 // ---- Telegram bot: grafik-vijdet xabarlari + SAVE/XAVFSIZ inline tugmalari (polling) ----
 
+// Tarmoq uzilsa (fetch failed) xabar yo'qolmasin: 1, 3 va 8 soniyadan keyin qayta urinadi.
+async function telegramFetch(url, options, timeoutMs = 15000) {
+  for (const waitMs of [1000, 3000, 8000, 0]) {
+    try {
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) })
+    } catch (error) {
+      // TypeError — ulanish bo'lmadi; taymautda takrorlanmaydi (xabar yetgan bo'lishi mumkin).
+      if (!waitMs || error?.name !== 'TypeError') throw error
+      await new Promise((resolve) => setTimeout(resolve, waitMs))
+    }
+  }
+}
+
 async function tgSend(method, payload, timeoutMs = 15000) {
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
-  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+  const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(timeoutMs),
-  })
+  }, timeoutMs)
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
     const err = new Error(`Telegram ${method}: ${data.description ?? response.status}`)
@@ -1510,7 +1522,8 @@ function trackOpen(account, pos) {
   if (!account) return
   const key = trackerKey(account.id, pos.ticket)
   if (tradeTrackers.has(key)) return
-  const openedAt = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
+  const brokerOpenedAt = Number(pos.time) * 1000
+  const openedAt = brokerOpenedAt > 0 ? brokerOpenedAt + brokerOffsetMs(brokerOpenedAt) : Date.now()
   tradeTrackers.set(key, {
     accountId: account.id, ticket: Number(pos.ticket), userId: account.user_id, role: account.role,
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
@@ -1581,9 +1594,7 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null
   if (parseMode) form.append('parse_mode', parseMode)
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
-  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(15000),
-  })
+  const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
     const err = new Error(`Telegram sendPhoto: ${data.description ?? response.status}`)
@@ -1628,7 +1639,8 @@ function openMessage(account, pos, candles, theme) {
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
     openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency,
   }
-  const openedAtMs = Number(pos.time) > 0 ? Number(pos.time) * 1000 : Date.now()
+  const brokerOpenedAt = Number(pos.time) * 1000
+  const openedAtMs = brokerOpenedAt > 0 ? brokerOpenedAt + brokerOffsetMs(brokerOpenedAt) : Date.now()
   const contract = contractFor(pos, pos.symbol)
   const caption = buildOpenCaption({
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
@@ -1693,10 +1705,13 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const entry = Number(info.openPrice) || tr?.entry || 0
   const closePrice = Number(info.closePrice) || tr?.lastPrice || 0
   const profit = Number(info.profit) || 0
-  const openedAt = (tr && Number(tr.openedAt) > 0 && Number(tr.openedAt) < (Number(info.closeTime) > 0 ? Number(info.closeTime) * 1000 : Date.now()))
+  // Yopilish vaqti broker soatida kelsa, haqiqiy vaqtga o'tkaziladi; ochilish ham shu farq bilan.
+  const brokerClosedAt = Number(info.closeTime) * 1000
+  const offset = brokerOffsetMs(brokerClosedAt)
+  const closedAt = brokerClosedAt > 0 ? brokerClosedAt + offset : Date.now()
+  const openedAt = Number(tr?.openedAt) > 0 && Number(tr.openedAt) <= closedAt
     ? Number(tr.openedAt)
-    : (Number(info.openTime) > 0 ? Number(info.openTime) * 1000 : (tr?.openedAt ?? Date.now()))
-  const closedAt = Number(info.closeTime) > 0 ? Number(info.closeTime) * 1000 : Date.now()
+    : (Number(info.openTime) > 0 ? Number(info.openTime) * 1000 + offset : closedAt)
   const sl = Number(info.sl) || tr?.sl || 0
   const tp = Number(info.tp) || tr?.tp || 0
   const tradeSymbol = info.symbol || tr?.symbol || ''
@@ -1777,9 +1792,7 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
   form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: caption.slice(0, 1024) }))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
   form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
-  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(15000),
-  })
+  const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, { method: 'POST', body: form })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
     const err = new Error(`Telegram editMessageMedia: ${data.description ?? response.status}`)
