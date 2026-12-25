@@ -5,7 +5,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-25 — hisob nomi, qayta ulanish, balans (push QILINMAGAN)
+## 2026-12-25 — hisob nomi, qayta ulanish, balans (push qilindi)
 - Nom: ✓ bosilmasa yo‘qolardi; endi yozilgan zahoti saqlanadi, serverdagi eski ro‘yxat bosib ketmaydi.
 - Qayta ulanish: MT5 avtomatik yangilanishi (build 6410), agent kutmay qayta ochgan. `vps/agent.mjs` endi kod 0 bo‘lsa 90 s kutadi; zip qayta yig‘ildi.
 - Portfel: nusxalovchi kartasida treyder ismi o‘rnida balans.
