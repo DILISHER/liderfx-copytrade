@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — «Orqaga» ilovani yopib qo‘yishi tuzatildi (push QILINMAGAN)
+- Bo‘limlar tarixi saqlanadi: orqaga → oldingi bo‘lim → Asosiy. Menyu/oyna ochiq bo‘lsa avval u yopiladi. Asosiyda Telegram yopishdan oldin so‘raydi (`enableClosingConfirmation`).
+- Fayllar: `src/App.tsx`, `src/hooks/useTelegram.ts`.
+- Tekshirildi: build, testlar, namunada 5 ta yo‘l. Haqiqiy telefonda sinalmagan.
+
 ## 2026-12-25 (kech) — qaytish tugmasi va mayda tuzatishlar (ruxsat berildi: push, main, deploy)
 - «Orqaga»: ichki oynalarda ☰ o‘rnida ← va Telegram BackButton (`src/hooks/useBack.ts`, App, TopBar). Treyder profili ro‘yxat ichida emas, alohida ochiladi.
 - Kapital paneli ixcham; saralash qidiruv ichida; «strategiya» so‘zi olindi (yozuv tanlangan tilda); til tanlansa orqaga qaytadi; «Avatar URL» olindi; Asosiyda «Nusxalovchi».
@@ -90,7 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Lot: bitta qator (− 0.01 +), proporsional va foiz olib tashlandi; serverda eski sozlamalar 0.01 lot deb olinadi (baza o‘zgarmaydi). «Faol» izohi va kompyuter eslatmasi olib tashlandi.
 - `server/index.mjs`, `Portfolio`, `CopySettings`, `CopyHelp`, `GuidePage`. Build, 63/63, smoke o‘tdi; haqiqiy serverda sinalmagan.
 - Keyingi: foydalanuvchi balans formulasini tanlaydi (pog‘onali lot taklif qilindi).
-
-## 2026-12-23 — Ixcham nusxalash kartasi (push qilinmagan, ruxsat kutmoqda)
-- Yorliqlar: «Nusxalanayotgan hisob», Faol/Faolmas (qizil), bosilsa izoh. Agent 2 daqiqa jim bo‘lsa ham Faolmas. Lot sozlamasi ixcham qator, savatcha yonida.
-- `Portfolio`, `CopySettings`, `copyfx.css`. Build, test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.

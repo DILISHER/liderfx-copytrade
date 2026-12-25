@@ -12,7 +12,7 @@ interface WebApp {
   ready: () => void
   expand: () => void
   close: () => void
-  enableClosingConfirmation: () => void
+  enableClosingConfirmation?: () => void
   initData?: string
   initDataUnsafe?: { user?: TgUser }
   colorScheme?: string
@@ -45,6 +45,8 @@ export function useTelegram() {
     if (!tg) return
     tg.ready()
     tg.expand()
+    // Asosiy ekranda «Orqaga» ilovani birdan yopmasin — Telegram avval so'raydi.
+    tg.enableClosingConfirmation?.()
     // initDataUnsafe faqat UI uchun; backend initData ni serverda tekshiradi.
     setUser(tg.initDataUnsafe?.user ?? null)
     setInitData(tg.initData ?? '')

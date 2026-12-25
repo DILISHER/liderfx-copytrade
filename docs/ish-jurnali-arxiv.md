@@ -1,5 +1,9 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Ixcham nusxalash kartasi (push qilinmagan, ruxsat kutmoqda)
+- Yorliqlar: «Nusxalanayotgan hisob», Faol/Faolmas (qizil), bosilsa izoh. Agent 2 daqiqa jim bo‘lsa ham Faolmas. Lot sozlamasi ixcham qator, savatcha yonida.
+- `Portfolio`, `CopySettings`, `copyfx.css`. Build, test 63/63, namuna ko‘rinishda tekshirildi; haqiqiy serverda sinalmagan.
+
 ## 2026-12-23 — Nusxalash paneli, tanlanmagan hisob (push qilinmagan, ruxsat kutmoqda)
 - Balans paneli olib tashlandi; nusxalovchi kartasi: treyder nomi, «X dan nusxalayapsiz», o‘z hisobi, kichik on/off, «Lot va riskni sozlash». Treyder kartasi o‘zgarmadi.
 - Treyder tanlanmagan hisob hech kimni nusxalamaydi (o‘z treyderini ham). O‘z treyderi Treyderlar ro‘yxatida ko‘rinadi va tanlash tugmasi bor.

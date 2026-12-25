@@ -2,7 +2,7 @@ import { Channels } from './components/Channels'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BASKETS, SQUADS, TRADERS } from './data/mockData'
 import { useTelegram } from './hooks/useTelegram'
-import { useInnerBack } from './hooks/useBack'
+import { useBackHandler, useInnerBack } from './hooks/useBack'
 import type {
   AppNotification, Basket, Copy, NotificationSettings, NotificationType, Squad, SquadJoin, Tab, Trader,
 } from './types'
@@ -299,8 +299,11 @@ export default function App() {
 
   const history = useRef<Tab[]>([])
   const inner = useInnerBack()
+  // Menyu yoki oyna ochiq bo'lsa, «Orqaga» avval uni yopadi.
+  useBackHandler(drawerOpen ? () => setDrawerOpen(false) : null)
+  useBackHandler(modal ? () => setModal(null) : null)
   const backRef = useRef<(() => void) | null>(null)
-  const canBack = inner !== null || selected !== null || !isMainTab(tab)
+  const canBack = inner !== null || selected !== null || tab !== 'dashboard'
 
   // Telegram sarlavhasidagi va Android'dagi «Orqaga» tugmasi ham shu funksiyani chaqiradi.
   useEffect(() => {
@@ -315,12 +318,13 @@ export default function App() {
   const copiedIds = useMemo(() => new Set(copies.map((c) => c.traderId)), [copies])
   const unread = notifications.filter((n) => !n.read).length
 
-  const changeTab = (t: Tab) => {
+  // replace: forma yopilib boshqa bo'limga o'tganda (orqaga qilganda forma qayta ochilmasin).
+  const changeTab = (t: Tab, replace = false) => {
     haptic('light')
     setSelected(null)
-    // Asosiy bo'limga o'tilsa tarix tozalanadi, ichki oynaga o'tilsa eslab qolinadi.
-    if (isMainTab(t)) history.current = []
-    else if (t !== tab) history.current.push(tab)
+    // Qayerdan kelinganini eslab qolamiz. Asosiy ekran — boshlanish nuqtasi.
+    if (t === 'dashboard') history.current = []
+    else if (t !== tab && !replace) history.current = [...history.current, tab].slice(-30)
     setTab(t)
     // Yangi sahifa har doim tepadan ochilsin (eski scroll holati qolmasin).
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }))
@@ -329,12 +333,14 @@ export default function App() {
   const goBack = () => {
     haptic('light')
     setSelected(null)
-    setTab(history.current.pop() ?? 'dashboard')
+    let previous = history.current.pop()
+    while (previous === tab) previous = history.current.pop()
+    setTab(previous ?? 'dashboard')
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }))
   }
 
   // «Orqaga»: avval ichki oyna yopiladi, keyin oldingi bo'limga qaytiladi.
-  const back = inner ? inner.run : selected ? () => setSelected(null) : !isMainTab(tab) ? goBack : null
+  const back = inner ? inner.run : selected ? () => setSelected(null) : tab !== 'dashboard' ? goBack : null
   backRef.current = back
 
   const openTrader = (t: Trader) => {
@@ -435,7 +441,8 @@ export default function App() {
           showBell={tab === 'dashboard'}
           mode={tab === 'dashboard' ? accountMode : null}
           onMenu={() => { haptic('light'); setDrawerOpen(true) }}
-          onBack={back}
+          // Asosiy 4 bo'limda menyu qoladi; ← faqat ichki oynalarda.
+          onBack={!isMainTab(tab) || (inner && !drawerOpen && !modal) ? back : null}
           onBell={() => changeTab('notifications')}
         />
       )}
@@ -467,7 +474,7 @@ export default function App() {
                 onOpenPortfolio={() => changeTab('portfolio')}
               />
             )}
-            {tab === 'connect' && <div className="screen"><Mt5AccountLink onDone={() => changeTab('portfolio')} /></div>}
+            {tab === 'connect' && <div className="screen"><Mt5AccountLink onDone={() => changeTab('portfolio', true)} /></div>}
             {tab === 'results' && <ResultsPage />}
             {tab === 'journal' && <JournalPage />}
             {tab === 'risk' && <RiskPage />}
@@ -526,7 +533,7 @@ export default function App() {
                 onNotificationsChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
               />
             )}
-            {tab === 'register' && <Registration onDone={() => changeTab('profile')} />}
+            {tab === 'register' && <Registration onDone={() => changeTab('profile', true)} />}
             {tab === 'security' && (
               <SecurityCenter
                 onClearLocalData={() => {
