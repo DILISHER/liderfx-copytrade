@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Asosiy: treyder kartasi va ochiq bitimlar (push QILINMAGAN)
+- Avvalgi push (9feea8e) Render sayt va backendda live.
+- Qilindi: Asosiyda nusxalanayotgan treyder kartasi (RealCard), ostida ochiq bitim qatorlari («Follower», bosilsa grafik). Eski Equity qatori va mini-grafik olib tashlandi.
+- Fayllar: Dashboard.tsx, RealTrader.tsx, copyfx.css. Tekshirildi: build, backend 64, preview 390/340px (namuna ma’lumot). Ruxsat kutilmoqda.
+
 ## 2026-12-23 — Push + deploy (ruxsat bilan, branch + main)
 - Shu kungi portfel/lot/risk o‘zgarishlari push qilindi. Oldin bazada tekshirildi: ochiq bitim yo‘q.
 - Treyder tanlamagan nusxalovchilar endi nusxalamaydi — Treyderlar bo‘limida tanlash kerak.

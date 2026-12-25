@@ -264,8 +264,45 @@ const SMALL_COPY_SETTINGS = [
   ['common', 'NewsEnable', '0'],
 ]
 
-// Nusxada kerak bo'lmagan dasturlar (MetaEditor ochilsa, har nusxada qayta kompilyatsiya qiladi).
-const UNUSED_BINARIES = new Set(['metaeditor64.exe', 'metatester64.exe', 'uninstall.exe'])
+// Nusxada kerak bo'lmagan dasturlar. MetaEditor va Tester o'chirilmaydi: ular yo'q bo'lsa MT5
+// ularni yuklab olib, yangilanish uchun ruxsat so'raydi va hisob to'xtab qoladi.
+const UNUSED_BINARIES = new Set(['uninstall.exe'])
+const SYNC_BINARIES = ['terminal64.exe', 'metaeditor64.exe', 'metatester64.exe']
+
+// Asosiy MT5 yangilangan bo'lsa, nusxa ham shu fayllarni oladi.
+function syncBinaries(target) {
+  if (!TERMINAL) return
+  for (const name of SYNC_BINARIES) {
+    try {
+      const source = path.join(path.dirname(TERMINAL), name)
+      const copy = path.join(target, name)
+      if (!fs.existsSync(source)) continue
+      if (fs.existsSync(copy) && fs.statSync(copy).mtimeMs >= fs.statSync(source).mtimeMs - 2000) continue
+      fs.copyFileSync(source, copy)
+    } catch (error) {
+      log(`  ${name} yangilanmadi (${target}):`, error.message)
+    }
+  }
+}
+
+// Nusxalar o'zi yangilanmaydi: MT5 yangilanish papkasi o'rniga bo'sh fayl qo'yiladi.
+// Papka nomi — o'rnatilgan yo'lning (katta harflarda, UTF-16) MD5 i.
+function blockLiveUpdate(target) {
+  if (process.platform !== 'win32') return
+  try {
+    const hash = crypto.createHash('md5').update(Buffer.from(target.toUpperCase(), 'utf16le')).digest('hex').toUpperCase()
+    const dir = path.join(metaquotesBase(), hash)
+    const block = path.join(dir, 'liveupdate')
+    fs.mkdirSync(dir, { recursive: true })
+    if (fs.existsSync(block)) {
+      if (!fs.statSync(block).isDirectory()) return
+      fs.rmSync(block, { recursive: true, force: true })
+    }
+    fs.writeFileSync(block, '')
+  } catch (error) {
+    log(`  yangilanish o‘chirilmadi (${target}):`, error.message)
+  }
+}
 
 function prepareCommonIni(dataDir) {
   if (!dataDir) return
@@ -310,6 +347,8 @@ function prepareAllTerminals() {
 function seedServers(target) {
   const configDir = path.join(target, 'config')
   const destination = path.join(configDir, 'servers.dat')
+  // Broker qidiruvi bilan olingan ro'yxat boshqa terminalnikiga almashtirilmaydi.
+  if (fs.existsSync(path.join(configDir, 'lfx-servers.keep'))) return true
   let best = null
   try {
     const candidates = []
@@ -503,7 +542,13 @@ function prepareTerminal(account) {
   // terminal yonida saqlaydi, shuning uchun bitta papkani bo'lishib bo'lmaydi.
   const target = path.join(TERMINALS_DIR, account.id)
   const exe = terminalExe(target)
-  if (fs.existsSync(exe)) { seedServers(target); prepareCommonIni(target); return exe }
+  if (fs.existsSync(exe)) {
+    syncBinaries(target)
+    blockLiveUpdate(target)
+    seedServers(target)
+    prepareCommonIni(target)
+    return exe
+  }
 
   if (!TERMINAL) {
     throw new Error('MT5_TERMINAL ko‘rsatilmagan (terminal64.exe yo‘li)')
@@ -530,12 +575,77 @@ function prepareTerminal(account) {
   if (!fs.existsSync(terminalExe(target))) {
     throw new Error(`nusxa ichida terminal64.exe yo‘q: ${target}`)
   }
+  blockLiveUpdate(target)
   seedServers(target)
   prepareCommonIni(target)
   // Nusxaga manba terminalning hisoblar ro'yxati ko'chib o'tmasin:
   // bo'lmasa MT5 boshqa (egasi) hisob bilan ulanib, login dialogi ochishi mumkin.
   try { fs.rmSync(path.join(target, 'config', 'accounts.dat'), { force: true }) } catch {}
   return terminalExe(target)
+}
+
+// Yangi broker: MT5 server manzilini bilmasa, alohida terminalda broker nomi qidiriladi.
+const FINDER_DIR = path.join(path.dirname(TERMINALS_DIR), 'broker-finder')
+const brokerSearches = new Map() // "accountId:server" -> vaqt
+
+function runFindBroker(python, exe, server) {
+  return new Promise((resolve) => {
+    const child = spawn(python, ['-u', path.join(process.cwd(), 'vps', 'find_broker.py'), exe, server], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    })
+    let out = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    const timer = setTimeout(() => { try { child.kill() } catch {} }, 180000)
+    child.on('error', (error) => { clearTimeout(timer); resolve({ ok: false, error: error.message }) })
+    child.on('exit', () => {
+      clearTimeout(timer)
+      const lines = out.trim().split(/\r?\n/).filter(Boolean)
+      try { resolve(JSON.parse(lines[lines.length - 1])) } catch { resolve({ ok: false, error: 'javob o‘qilmadi' }) }
+    })
+  })
+}
+
+// Topilgan serverlar ro'yxati dataDir ga qo'yiladi. main — foydalanuvchining o'z MT5 i:
+// qidiruv uning ro'yxati ustiga qo'shiladi, shunda oldingi brokerlari yo'qolmaydi.
+async function findBroker(account, dataDir, main = false) {
+  if (DRY || process.platform !== 'win32' || !TERMINAL || !dataDir) return false
+  const python = findPython()
+  if (!python) return false
+  brokerSearches.set(`${account.id}:${account.server}`, Date.now())
+  const exe = terminalExe(FINDER_DIR)
+  try {
+    if (!fs.existsSync(exe)) copyTerminalTree(path.dirname(TERMINAL), FINDER_DIR)
+    killTerminalAt(exe)
+    const config = path.join(FINDER_DIR, 'config')
+    fs.mkdirSync(config, { recursive: true })
+    for (const name of ['accounts.dat', 'lfx-login.ini']) fs.rmSync(path.join(config, name), { force: true })
+    syncBinaries(FINDER_DIR)
+    blockLiveUpdate(FINDER_DIR)
+    const list = path.join(config, 'servers.dat')
+    const destination = path.join(dataDir, 'config', 'servers.dat')
+    if (main && fs.existsSync(destination)) {
+      fs.copyFileSync(destination, list)
+      fs.copyFileSync(destination, `${destination}.lfx-bak`)
+    } else {
+      seedServers(FINDER_DIR)
+    }
+    prepareCommonIni(FINDER_DIR)
+    log(`  ${account.login}: broker serveri qidirilmoqda (“${account.server}”)...`)
+    const result = await runFindBroker(python, exe, account.server)
+    killTerminalAt(exe)
+    log(`  ${account.login}: qidiruv natijasi — ${result.ok ? 'topildi' : 'topilmadi'} ${result.error || JSON.stringify(result.rows || [])}`)
+    if (!result.ok || !fs.existsSync(list)) return false
+    fs.mkdirSync(path.dirname(destination), { recursive: true })
+    fs.copyFileSync(list, destination)
+    const now = new Date()
+    fs.utimesSync(destination, now, now)
+    if (!main) fs.writeFileSync(path.join(dataDir, 'config', 'lfx-servers.keep'), '')
+    return true
+  } catch (error) {
+    log(`  ${account.login}: broker qidiruvida xato —`, error.message)
+    return false
+  }
 }
 
 const SELF_EXIT_WAIT_MS = 90000
@@ -730,6 +840,12 @@ async function sync() {
         handle = launchDirect(account)
         terminalPath = TERMINAL
       } else {
+        // Yangi nusxa: broker ro'yxatda bo'lmasligi mumkin, avval qidirib olamiz.
+        const target = path.join(TERMINALS_DIR, account.id)
+        if (!DRY && !fs.existsSync(terminalExe(target))) {
+          prepareTerminal(account)
+          await findBroker(account, target)
+        }
         handle = launch(account)
         terminalPath = handle.child ? terminalExe(path.join(TERMINALS_DIR, account.id)) : ''
       }
@@ -901,7 +1017,9 @@ function neverConnected(dataDir, login) {
   try {
     const buf = fs.readFileSync(file)
     const text = buf.includes(0) ? buf.toString('utf16le') : buf.toString('utf8')
-    return !text.includes(`Network\t'${login}'`)
+    // Faqat oxirgi ishga tushishdan keyingi qatorlar hisobga olinadi.
+    const start = text.lastIndexOf('MetaTrader 5 x64 build')
+    return !text.slice(Math.max(0, start)).includes(`Network\t'${login}'`)
   } catch {
     return false
   }
@@ -948,8 +1066,19 @@ async function checkTerminal(account, handle) {
   }
   let detail = explainTerminal(handle.dataDir)
   // Jurnalda tarmoqqa urinish umuman yo'q: MT5 bu broker serverining manzilini bilmaydi.
-  if (isCopy && /IPC|-10005/i.test(base) && neverConnected(handle.dataDir, account.login)) {
-    detail = `MT5 “${account.server}” serverini topa olmayapti. Asosiy MT5 da Файл → Открыть счет → broker nomini qidiring, so‘ng MT5 ni yoping`
+  if (/IPC|-10005|javob bermadi/i.test(base) && neverConnected(handle.dataDir, account.login)) {
+    const searched = brokerSearches.get(`${account.id}:${account.server}`) || 0
+    if (Date.now() - searched > 3600000) {
+      reopenCopy(account, handle)
+      await reportStatus(account.id, 'pending', `Broker serveri qidirilmoqda: ${account.server}`.slice(0, 300))
+      if (await findBroker(account, handle.dataDir, !isCopy)) {
+        lastAttempt.delete(account.id)
+        launchFailures.delete(account.id)
+        await reportStatus(account.id, 'pending', 'Broker serveri topildi, qayta ulanmoqda')
+        return
+      }
+    }
+    detail = `“${account.server}” serveri topilmadi. Server nomini broker xatidagidek aniq yozib, hisobni qayta ulang`
   }
   const message = detail ? `${base} · ${detail}` : base
   await reportStatus(account.id, 'error', `MT5: ${message}`.slice(0, 300))

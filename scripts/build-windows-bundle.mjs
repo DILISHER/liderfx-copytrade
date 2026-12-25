@@ -18,6 +18,7 @@ const files = [
   ['windows/8-TEST-ORDER.bat', 'windows/8-TEST-ORDER.bat'],
   ['vps/mt5_worker.py', 'vps/mt5_worker.py'],
   ['vps/history.py', 'vps/history.py'],
+  ['vps/find_broker.py', 'vps/find_broker.py'],
   ['vps/liderfx_symbols.py', 'vps/liderfx_symbols.py'],
   ['vps/copy.mjs', 'vps/copy.mjs'],
   ['scripts/install-python.ps1', 'scripts/install-python.ps1'],
