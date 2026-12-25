@@ -66,7 +66,7 @@ export function RealTraders({ mine = false, query = '', onCount, onProfile }: { 
     if (opened) window.scrollTo({ top: 0, behavior: 'auto' })
   }, [opened, onProfile])
 
-  if (profile) return <TraderPage p={profile} onChanged={() => open(profile.id)} />
+  if (profile) return <TraderPage p={profile} />
   if (mine && list?.length === 0) return <section className="panel"><p className="st-text">Treyder hisobi ulanmagan. Profil → Broker ulash → Treyder.</p></section>
   if (!mine) return (
     <>

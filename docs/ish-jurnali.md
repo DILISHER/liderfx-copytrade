@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — obuna narxi, oylik natija, «Treyder haqida» (push QILINMAGAN)
+- «Obuna narxi» paneli treyder profilidan Profil → To‘lov usullariga (`PaymentsPage.tsx`). Oylik natija — rangli kataklar.
+- Profildagi server yozuvi o‘rniga bosib ochiladigan «Treyder haqida» (ro‘yxatdan o‘tishda to‘ldirilgan maydonlar; havola, @nom, telefon serverda olib tashlanadi). Backend ham o‘zgardi.
+- Tekshirildi: build, testlar 68/68, namunaviy ma’lumotda skrinshot. Haqiqiy serverda sinalmagan.
+
 ## 2026-12-25 — tezlashtirish va treyder profili (push QILINMAGAN)
 - Sabab: server Oregon (bepul tarif), baza Tokio, so‘rovlar birin-ketin. Endi parallel, ulanish ochiq turadi, qurilma tekshiruvi 30 s keshda, CORS keshlanadi.
 - Ilova oxirgi ma’lumot bilan darhol ochiladi (`src/utils/cache.ts`, «yangilanmoqda…»). Treyder profili: sarlavha olindi, ko‘rsatkichlar va oylik natija ixcham, Risk bosib ochiladi.
@@ -90,9 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Qilindi: lot paneli bitta yopiq qator (matn o‘rtada), bosilsa ochiladi; «Avto lot» → «O‘suvchi lot» + qanday ishlashi haqida izoh; «Faol emas» → qizil «Ishlamayabdi».
 - Fayllar: CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css.
 - Tekshirildi: build, backend 64, smoke mt5 31, agent 11, preview 390/340px. Push qilinmadi, ruxsat kutilmoqda.
-
-## 2026-12-23 — Avto lot (pog‘onali), yorliqlar, lot paneli variantlari
-- Qilindi: `lotMode: 'step'` (har N $ ga 0.01, standart 500); server agentga tayyor fix lot yuboradi (PC agentni yangilash shart emas). Portfelda Fix lot / Avto lot; «Nusxalanayotgan hisob» kichik oq; «Faol» → yashil «Ishlayabdi».
-- Fayllar: server/{index,mt5-accounts}.mjs, CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css, testlar.
-- Tekshirildi: build, backend 64, smoke mt5 31, agent 11, preview 390/340px. Haqiqiy server/agentda sinalmagan.
-- Lot paneli uchun A/B/C ko‘rinish taklif qilindi, tanlov kutilmoqda. Push qilinmadi.

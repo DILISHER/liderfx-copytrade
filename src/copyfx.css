@@ -630,11 +630,6 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp-ring small, .tp-nums small { color: var(--muted); font-size: 11px; }
 .tp-nums div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .real-trader .tp-nums { justify-content: space-around; }
-.tp-months { display: flex; gap: 8px; }
-.tp-months > div { flex: 1; min-width: 0; max-width: 56px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; }
-.tp-months span { height: 90px; width: 100%; display: flex; align-items: flex-end; }
-.tp-months i { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--up); transform-origin: bottom; animation: tpGrow .7s ease-out backwards; }
-.tp-months i.down { background: var(--down); }
 .tp-bar > div { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 5px; }
 .tp-bar p { height: 6px; border-radius: 6px; background: var(--surface-2); margin: 0; overflow: hidden; }
 .tp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f0a63a, #ef4d5a); transform-origin: left; animation: barFill .8s ease-out backwards; }
@@ -870,8 +865,6 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp .stats-strip strong, .detail .stats-strip strong { font-size: 13.5px; }
 .real-trader .panel.tp-monthly { padding: 9px 12px; gap: 4px; }
 .tp-monthly h3.st-title { margin: 0; font-size: 12.5px; }
-.tp-monthly .tp-months span { height: 40px; }
-.tp-monthly .tp-months > div { gap: 2px; font-size: 9.5px; }
 .real-trader .panel.tp-risk { display: block; padding: 0 12px; }
 .tp-risk summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-size: 13.5px; font-weight: 700; cursor: pointer; list-style: none; }
 .tp-risk summary::-webkit-details-marker { display: none; }
@@ -880,3 +873,24 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp-risk[open] { padding-bottom: 10px; }
 .tp-risk > .tp-bar { margin-bottom: 9px; }
 .tp-risk > .st-text { margin: 0; }
+.tp-heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+.tp-heat > div { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--border); animation: tpTile .4s ease-out backwards; }
+.tp-heat i { position: absolute; inset: 0; background: var(--up); }
+.tp-heat > div.down i { background: var(--down); }
+.tp-heat small, .tp-heat b { position: relative; }
+.tp-heat small { font-size: 9.5px; color: var(--muted); }
+.tp-heat b { font-size: 13px; }
+.tp-heat > div.up b { color: var(--up); }
+.tp-heat > div.down b { color: var(--down); }
+@keyframes tpTile { from { opacity: 0; transform: translateY(6px); } }
+.real-trader .panel.tp-about { padding: 9px 12px; gap: 8px; }
+.tp-about summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; font-weight: 700; font-size: 13px; }
+.tp-about summary::-webkit-details-marker { display: none; }
+.tp-about summary::after { content: '▾'; color: var(--muted); }
+.tp-about[open] summary::after { content: '▴'; }
+.tp-about summary > span { min-width: 0; }
+.tp-about summary small { display: block; font-weight: 500; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-about[open] summary small { display: none; }
+.tp-about-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding-top: 6px; border-top: 1px solid var(--border); }
+.tp-about-row small { color: var(--muted); flex-shrink: 0; font-size: 12px; }
+.tp-about-row b { text-align: right; overflow-wrap: anywhere; min-width: 0; }

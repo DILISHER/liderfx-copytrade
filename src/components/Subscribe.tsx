@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { listMt5Accounts, setMt5AccountSettings, setTraderPrice, type TraderProfile } from '../backend'
+import { listMt5Accounts, setMt5AccountSettings, type TraderProfile } from '../backend'
 import { Icon } from './Icons'
 
-// Obuna qulfi va nusxalashni boshlash; treyderning o'ziga — narx belgilash.
-export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () => void }) {
+// Obuna qulfi va nusxalashni boshlash. Treyder o'z narxini To'lov usullarida belgilaydi.
+export function Subscribe({ p }: { p: TraderProfile }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [price, setPrice] = useState(String(p.price || ''))
   const [chosen, setChosen] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
@@ -50,19 +49,11 @@ export function Subscribe({ p, onChanged }: { p: TraderProfile; onChanged: () =>
 
   if (p.own) {
     return (
-      <>
       <div className="panel">
-        <h3 className="st-title">Obuna narxi</h3>
-        <label className="cfx-field"><span>30 kun uchun, $. 0 — bepul</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="30" /></label>
-        <button type="button" className="btn-primary block" disabled={busy || price === ''} onClick={() => void run(async () => { await setTraderPrice(p.id, Number(price)); setMessage('Saqlandi'); onChanged() })}>Narxni saqlash</button>
-        {message && <p className="mt5-ok">{message}</p>}
-      </div>
-      <div className="panel">
-        <p className="st-text">Bu sizning treyder hisobingiz. Undan o‘z nusxalovchi hisobingizga nusxalashingiz mumkin.</p>
+        <p className="st-text">Bu sizning treyder hisobingiz. Undan o‘z nusxalovchi hisobingizga nusxalashingiz mumkin. Obuna narxi: Profil → To‘lov usullari.</p>
         {copyControls}
         {error && <p className="mt5-error">{error}</p>}
       </div>
-      </>
     )
   }
 

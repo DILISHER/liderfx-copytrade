@@ -33,3 +33,12 @@ export function validateRegistration(input) {
     },
   }
 }
+
+// Treyder sahifasidagi "Treyder haqida": username yopiq, shuning uchun havola, @nom va telefon olib tashlanadi.
+const CONTACT = /(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:me|com|ru|uz|net|org)\b(?:\/\S*)?|@[\p{L}\p{N}_.]+|\+\d[\d\s()-]{7,}\d|\d{9,}/giu
+
+export function traderAbout(reg) {
+  if (reg?.role !== 'trader') return null
+  return Object.fromEntries(['tradingSince', 'propCompanies', 'results', 'risk', 'signalType']
+    .map((key) => [key, text(reg[key]).replace(CONTACT, '').replace(/\s{2,}/g, ' ').trim()]))
+}

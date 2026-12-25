@@ -4,7 +4,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import { mkdirSync, createReadStream, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { validateRegistration } from './registration.mjs'
+import { traderAbout, validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
@@ -391,6 +391,7 @@ async function traderProfile(accountId, viewerId) {
     id: account.id,
     name: [reg.firstName, reg.lastName].filter(Boolean).join(' ') || user?.first_name || 'Treyder',
     server: account.server,
+    about: traderAbout(reg),
     tradeMode: account.trade_mode ?? null,
     tradingSince: registered ? reg.tradingSince || null : null,
     // Ijtimoiy tarmoqlar hozircha yopiq: serverdan chiqmaydi.

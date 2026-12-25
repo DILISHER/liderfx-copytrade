@@ -33,6 +33,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { RiskPage } from './components/RiskPage'
 import { GuidePage } from './components/GuidePage'
 import { Registration } from './components/Registration'
+import { PaymentsPage } from './components/PaymentsPage'
 import { isLanguageId, LanguageContext, type LanguageId } from './i18n'
 import { backendGetState, backendPutState, loginWithTelegram } from './backend'
 
@@ -549,7 +550,7 @@ export default function App() {
             )}
             {tab === 'language' && <LanguagePage language={language} onChange={(v) => { setLanguage(v); goBack() }} />}
             {tab === 'devices' && <DevicesPage />}
-            {tab === 'payments' && <div className="screen"><section className="panel"><p className="st-text">To‘lov usuli tayyorlanmoqda. Ulanganda shu yerda ko‘rinadi.</p></section></div>}
+            {tab === 'payments' && <PaymentsPage />}
             {tab === 'mypage' && <div className="screen"><RealTraders mine /></div>}
             {tab === 'channels' && <Channels />}
             {tab === 'following' && <FollowingPage onOpenMarket={() => changeTab('market')} />}

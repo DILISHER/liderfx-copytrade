@@ -17,10 +17,17 @@ const signed = (v: number) => `${v > 0 ? '+' : ''}${v}%`
 const day = (s: number) => new Date(s * 1000).toLocaleDateString('ru-RU')
 const PERIODS = [[7, '7 kun'], [30, '30 kun'], [90, '90 kun'], [0, 'Hammasi']] as const
 
-export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () => void }) {
+export function TraderPage({ p }: { p: TraderProfile }) {
   const s = p.stats
   const [view, setView] = useState<'overview' | 'dna' | 'trades'>('overview')
   const [period, setPeriod] = useState<number>(30)
+
+  // Treyder ro'yxatdan o'tishda o'zi to'ldirgan ma'lumotlar.
+  const a = p.about
+  const about: [string, string][] = ([
+    ['Savdo boshlagan', a?.tradingSince ? `${a.tradingSince}-yildan` : ''], ['Signal turi', a?.signalType ?? ''],
+    ['Prop kompaniyalar', a?.propCompanies ?? ''], ['Ko‘rsatkichlar', a?.results ?? ''], ['Risk', a?.risk ?? ''],
+  ] as [string, string][]).filter(([, v]) => v)
 
   // Tanlangan davrdagi egri: davr boshidagi qiymatga nisbatan foiz.
   const curve = s?.curve ?? []
@@ -56,9 +63,17 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
         </div>
         {p.tradeMode && <span className={`mode-badge ${p.tradeMode === 'live' ? 'real' : 'demo'}`}>{p.tradeMode === 'live' ? 'REAL' : 'DEMO'}</span>}
       </div>
-      <div className="tags">
-        {[...(s?.symbols ?? []), p.server, p.tradingSince ? `${p.tradingSince}-yildan` : null].filter(Boolean).map((t) => <span className="tag" key={t}>{t}</span>)}
-      </div>
+      {(s?.symbols?.length ?? 0) > 0 && <div className="tags">{s!.symbols.map((t) => <span className="tag" key={t}>{t}</span>)}</div>}
+
+      <details className="panel tp-about">
+        <summary><span>Treyder haqida<small>{about.length ? about.map(([, v]) => v).join(' · ') : 'Ma’lumot kiritilmagan'}</small></span></summary>
+        {about.length ? (
+          <>
+            {about.map(([label, v]) => <div className="tp-about-row" key={label}><small>{label}</small><b>{v}</b></div>)}
+            <p className="st-text">Treyder o‘zi kiritgan, tekshirilmagan.</p>
+          </>
+        ) : <p className="st-text">{p.own ? 'To‘ldirish: Profil → Ro‘yxatdan o‘tish.' : 'Treyder hali ma’lumot to‘ldirmagan.'}</p>}
+      </details>
 
       {!s ? <div className="panel"><p className="st-text">Broker tarixi hali tahlil qilinmagan.</p></div> : (
         <>
@@ -108,12 +123,12 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
               {months.length > 0 && (
                 <div className="panel tp-monthly">
                   <h3 className="st-title">Oylik natija</h3>
-                  <div className="tp-months">
+                  <div className="tp-heat">
                     {months.map(([m, v], i) => (
-                      <div key={m}>
-                        <b className={v >= 0 ? 'up' : 'down'}>{signed(v)}</b>
-                        <span><i className={v >= 0 ? 'up' : 'down'} style={{ height: `${Math.max(4, (Math.abs(v) / monthMax) * 100)}%`, animationDelay: `${i * 0.08}s` }} /></span>
+                      <div key={m} className={v >= 0 ? 'up' : 'down'} style={{ animationDelay: `${i * 0.05}s` }}>
+                        <i style={{ opacity: 0.1 + (Math.abs(v) / monthMax) * 0.24 }} />
                         <small>{MONTHS[Number(m.slice(5)) - 1]}</small>
+                        <b>{signed(v)}</b>
                       </div>
                     ))}
                   </div>
@@ -188,7 +203,7 @@ export function TraderPage({ p, onChanged }: { p: TraderProfile; onChanged: () =
         </div>
       )}
 
-      <Subscribe key={p.id} p={p} onChanged={onChanged} />
+      <Subscribe key={p.id} p={p} />
     </section>
   )
 }

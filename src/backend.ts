@@ -80,6 +80,7 @@ export interface TraderStats {
 export interface TraderProfile {
   id: string; name: string; server: string; tradeMode: 'demo' | 'live' | null; tradingSince: string | null
   socials: { telegram?: string; instagram?: string; youtube?: string }
+  about?: { tradingSince: string; propCompanies: string; results: string; risk: string; signalType: string } | null
   score?: number
   price?: number; locked?: boolean; own?: boolean; paidUntil?: number | null
   fee?: number | null

@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-23 — Avto lot (pog‘onali), yorliqlar, lot paneli variantlari
+- Qilindi: `lotMode: 'step'` (har N $ ga 0.01, standart 500); server agentga tayyor fix lot yuboradi (PC agentni yangilash shart emas). Portfelda Fix lot / Avto lot; «Nusxalanayotgan hisob» kichik oq; «Faol» → yashil «Ishlayabdi».
+- Fayllar: server/{index,mt5-accounts}.mjs, CopySettings, Portfolio, CopyHelp, GuidePage, copyfx.css, testlar.
+- Tekshirildi: build, backend 64, smoke mt5 31, agent 11, preview 390/340px. Haqiqiy server/agentda sinalmagan.
+- Lot paneli uchun A/B/C ko‘rinish taklif qilindi, tanlov kutilmoqda. Push qilinmadi.
+
 ## 2026-12-23 — Faqat fix lot, yorliqlar ustma-ust (push qilinmagan, ruxsat kutmoqda)
 - Lot: bitta qator (− 0.01 +), proporsional va foiz olib tashlandi; serverda eski sozlamalar 0.01 lot deb olinadi (baza o‘zgarmaydi). «Faol» izohi va kompyuter eslatmasi olib tashlandi.
 - `server/index.mjs`, `Portfolio`, `CopySettings`, `CopyHelp`, `GuidePage`. Build, 63/63, smoke o‘tdi; haqiqiy serverda sinalmagan.
