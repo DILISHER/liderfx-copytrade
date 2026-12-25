@@ -111,6 +111,15 @@ export async function loginWithTelegram(initData: string): Promise<BackendSessio
   return data as BackendSession
 }
 
+// Telegram profil rasmi (bir marta olinadi). Rasm yo'q yoki yashirilgan bo'lsa null.
+let myPhoto: Promise<string | null> | null = null
+export function getMyPhoto(): Promise<string | null> {
+  myPhoto ??= fetch(`${API_BASE}/api/me/photo`, { headers: { Authorization: `Bearer ${currentSession}` } })
+    .then(async (r) => (r.ok && r.headers.get('content-type')?.startsWith('image/') ? URL.createObjectURL(await r.blob()) : null))
+    .catch(() => { myPhoto = null; return null })
+  return myPhoto
+}
+
 export async function backendGetState(session: string, key: string): Promise<unknown> {
   const response = await fetch(`${API_BASE}/api/state/${encodeURIComponent(key)}`, {
     headers: { Authorization: `Bearer ${session}` },

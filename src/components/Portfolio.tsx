@@ -11,7 +11,7 @@ import { useRegRole } from '../hooks/useRegRole'
 import { loadSaved, mergeSaved, savedId } from '../utils/savedAccounts'
 
 // Portfel = ulangan MT5 hisoblar. Nusxalovchi kartasi: kimdan nusxalayotgani, o'z hisobi, lot va risk.
-// Pul ilovada emas, brokerda turadi: depozit va yechish faqat broker kabinetida.
+// Pul ilovada emas, brokerda turadi (bu yozuv Yordam → Xavfsizlikda).
 
 // Agent har 15 soniyada yangilab turadi; 2 daqiqa jim bo'lsa, kompyuter bilan aloqa yo'q.
 const STALE_MS = 120_000
@@ -152,11 +152,6 @@ export function Portfolio() {
 
   return (
     <div className="screen pf2">
-      <p className="pf-safe">
-        <Icon name="shield" size={16} />
-        <span>Pul ilovada saqlanmaydi, u brokerdagi hisobingizda turadi. Depozit va yechishni broker kabinetida qiling. CopyFX pul yechish huquqini hech qachon so‘ramaydi.</span>
-      </p>
-
       {loading && <div className="dash-skeleton" style={{ height: 120 }} />}
 
       {!loading && accounts.length === 0 && (
@@ -237,7 +232,7 @@ export function Portfolio() {
                 <div className="acct-id">
                   <strong>{nameOf(account)}</strong>
                   <small>{account.server}</small>
-                  <small>{account.loginMasked}</small>
+                  {!nameOf(account).includes(account.loginMasked) && <small>{account.loginMasked}</small>}
                 </div>
                 {chips}
               </div>
@@ -265,7 +260,7 @@ export function Portfolio() {
                 <div className="acct-id">
                   <strong>{nameOf(account)}</strong>
                   <small>{account.server}</small>
-                  <small>{account.loginMasked}</small>
+                  {!nameOf(account).includes(account.loginMasked) && <small>{account.loginMasked}</small>}
                 </div>
                 {chips}
               </div>

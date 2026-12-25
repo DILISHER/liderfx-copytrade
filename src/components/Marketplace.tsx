@@ -6,7 +6,7 @@ import { Squads } from './Squads'
 import { BASKET_SQUAD } from '../features'
 import { Icon } from './Icons'
 import { useT } from '../i18n'
-import type { Basket, RiskLevel, Squad, SquadJoin, Trader } from '../types'
+import type { Basket, Squad, SquadJoin, Trader } from '../types'
 
 type SortKey = 'roi30d' | 'followers' | 'winRate'
 type Segment = 'traders' | 'baskets' | 'squads'
@@ -29,26 +29,22 @@ export function Marketplace({
   const tr = useT()
   const [segment, setSegment] = useState<Segment>('traders')
   const [query, setQuery] = useState('')
-  const [risk, setRisk] = useState<RiskLevel | 'all'>('all')
   const [sort, setSort] = useState<SortKey>('roi30d')
   const [realCount, setRealCount] = useState(0)
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
     return traders
-      .filter((t) => risk === 'all' || t.risk === risk)
       .filter((t) => !q || `${t.name} ${t.handle} ${t.specialties.join(' ')}`.toLowerCase().includes(q))
       .sort((a, b) => b[sort] - a[sort])
-  }, [traders, query, risk, sort])
+  }, [traders, query, sort])
 
   return (
     <div className="screen">
       <header className="page-head">
         <div>
           <h1>{tr('traders')}</h1>
-          <p>{tr('marketplaceDesc')}</p>
         </div>
-        <div className="live-badge"><i /> {tr('live')}</div>
       </header>
 
       {BASKET_SQUAD && <div className="segmented">
@@ -76,13 +72,6 @@ export function Marketplace({
           </div>
 
           <div className="secondary-row">
-            <div className="filter-scroll small">
-              {(['all', 'low', 'medium', 'high'] as const).map((r) => (
-                <button key={r} className={`chip tiny ${risk === r ? 'active' : ''}`} onClick={() => setRisk(r)}>
-                  {r === 'all' ? tr('riskAll') : r === 'low' ? tr('low') : r === 'medium' ? tr('medium') : tr('high')}
-                </button>
-              ))}
-            </div>
             <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
               <option value="roi30d">{tr('sortRoi')}</option>
               <option value="followers">{tr('sortFollowers')}</option>
@@ -93,7 +82,7 @@ export function Marketplace({
           <div className="result-count">{list.length + realCount} {tr('tradersFound')}</div>
 
           <div className="card-list">
-            <RealTraders query={query} risk={risk} onCount={setRealCount} />
+            <RealTraders query={query} onCount={setRealCount} />
             {list.map((t) => (
               <TraderCard key={t.id} trader={t} copied={copiedIds.has(t.id)} onOpen={onOpen} />
             ))}

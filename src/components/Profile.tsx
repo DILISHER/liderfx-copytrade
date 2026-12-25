@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { backendGetState, getBackendSession, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
+import { backendGetState, getBackendSession, getMyPhoto, listMt5Accounts, waitForBackendSession, type Mt5Account } from '../backend'
 import { Icon } from './Icons'
 import { PinInput } from './LockScreen'
 import { LANGUAGE_OPTIONS, type LanguageId } from '../i18n'
@@ -89,6 +89,19 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, language,
     return () => { cancelled = true }
   }, [])
 
+  // Telegram profil rasmi: initData har doim ham bermaydi, shuning uchun serverdan olinadi.
+  const [photo, setPhoto] = useState<string | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      if (!getBackendSession()) await waitForBackendSession(8000)
+      const url = getBackendSession() ? await getMyPhoto() : null
+      if (!cancelled) setPhoto(url)
+    })()
+    return () => { cancelled = true }
+  }, [])
+  const avatar = photo ?? user?.photo_url
+
   const total = accounts?.length
   const running = accounts?.filter((a) => a.status === 'deployed').length
   const followers = accounts?.filter((a) => a.role === 'copier').length
@@ -97,8 +110,8 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, language,
     <div className="screen">
       <section className="panel">
         <div className="pf-head">
-          {user?.photo_url
-            ? <img className="pf-avatar" src={user.photo_url} alt="" />
+          {avatar
+            ? <img className="pf-avatar" src={avatar} alt="" />
             : <div className="pf-avatar">{name.slice(0, 1).toUpperCase()}</div>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="pf-name">{name}</div>
@@ -108,7 +121,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, language,
         <div className="pf-stats">
           <div><small>MT5 hisoblar</small><b>{total ?? '…'}</b></div>
           <div><small>Ishlayabdi</small><b>{running ?? '…'}</b></div>
-          <div><small>Follower</small><b>{followers ?? '…'}</b></div>
+          <div><small>Nusxalovchi</small><b>{followers ?? '…'}</b></div>
         </div>
       </section>
 

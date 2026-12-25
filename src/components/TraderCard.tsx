@@ -19,13 +19,17 @@ function Avatar({ t, size = 42 }: { t: Trader; size?: number }) {
   )
 }
 
-// Risk darajasi: 3 ta ustun (past 1, o'rtacha 2, yuqori 3). Yangi raqam o'ylab topilmaydi, faqat mavjud daraja.
+// Risk darajasi: spidometr (past — chapda, o'rtacha — o'rtada, yuqori — o'ngda). Faqat mavjud daraja ko'rsatiladi.
 export function RiskMeter({ level }: { level: Trader['risk'] }) {
   const n = level === 'low' ? 1 : level === 'medium' ? 2 : 3
+  const [x, y] = level === 'low' ? [4.8, 8.6] : level === 'medium' ? [9, 5.6] : [13.2, 8.6]
   return (
-    <span className={`rk3 ${level}`} aria-hidden="true">
-      {[1, 2, 3].map((i) => <i key={i} className={i <= n ? 'on' : ''} />)}
-    </span>
+    <svg className={`rk-gauge ${level}`} width="18" height="13" viewBox="0 0 18 13" fill="none" strokeLinecap="round" aria-hidden="true">
+      <path d="M2 11a7 7 0 0 1 14 0" stroke="var(--border)" strokeWidth="2.4" />
+      <path d="M2 11a7 7 0 0 1 14 0" stroke="currentColor" strokeWidth="2.4" pathLength={3} strokeDasharray={`${n} 3`} />
+      <path d={`M9 11L${x} ${y}`} stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="9" cy="11" r="1.6" fill="currentColor" />
+    </svg>
   )
 }
 

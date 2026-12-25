@@ -18,13 +18,12 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 type Status = 'loading' | 'ready' | 'no-session'
 
 export function Dashboard({
-  traders, onOpenTrader, onSeeAllTraders, onOpenPortfolio, onOpenHistory,
+  traders, onOpenTrader, onSeeAllTraders, onOpenPortfolio,
 }: {
   traders: Trader[]
   onOpenTrader: (t: Trader) => void
   onSeeAllTraders: () => void
   onOpenPortfolio: () => void
-  onOpenHistory: () => void
 }) {
   const [accounts, setAccounts] = useState<Mt5Account[]>([])
   const [history, setHistory] = useState<Mt5ClosedTrade[]>([])
@@ -122,7 +121,8 @@ export function Dashboard({
   }, [accounts, history])
 
   // Nusxa qabul qiluvchi hisoblar va ular tanlagan treyderlar.
-  const copiers = accounts.filter((x) => x.role === 'copier')
+  // Treyder tanlamagan hisob asosiyda ko‘rsatilmaydi — tanlash Treyderlar bo‘limida.
+  const copiers = accounts.filter((x) => x.role === 'copier' && (x.followTraderIds?.length ?? 0) > 0)
   const publicOf = (id: string): PublicTrader => {
     const pub = directory.find((t) => t.id === id)
     if (pub) return pub
@@ -156,14 +156,7 @@ export function Dashboard({
         const positions = a.positions ?? []
         return (
           <section className="home-follow" key={a.id}>
-            {ids.length === 0 && (
-              <div className="panel home-none">
-                <span>Treyder tanlanmagan · {a.loginMasked}</span>
-                <button type="button" className="link-btn" onClick={onSeeAllTraders}>Tanlash</button>
-              </div>
-            )}
             {ids.map((id) => <RealCard key={id} t={publicOf(id)} p={profiles[id]} onOpen={onSeeAllTraders} noButton />)}
-            {ids.length > 0 && (<>
               <div className="home-cap">
                 <span>Ochiq bitimlar ({positions.length}) · {a.loginMasked}</span>
                 <span className={`badge ${a.paused ? '' : a.status === 'deployed' ? 'ok' : 'warn'}`}>
@@ -194,10 +187,8 @@ export function Dashboard({
                 )
               })}
               <div className="home-foot">
-                <button type="button" className="link-btn" onClick={onOpenHistory}>Yopilgan bitimlar tarixi</button>
                 <button type="button" className="link-btn" onClick={onOpenPortfolio}>Boshqarish</button>
               </div>
-            </>)}
           </section>
         )
       })}

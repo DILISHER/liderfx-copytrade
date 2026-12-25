@@ -432,7 +432,6 @@ export default function App() {
                 onOpenTrader={openTrader}
                 onSeeAllTraders={() => changeTab('market')}
                 onOpenPortfolio={() => changeTab('portfolio')}
-                onOpenHistory={() => changeTab('results')}
               />
             )}
             {tab === 'connect' && <div className="screen"><Mt5AccountLink onDone={() => changeTab('portfolio')} /></div>}

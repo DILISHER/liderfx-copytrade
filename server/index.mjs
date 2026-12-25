@@ -1309,6 +1309,16 @@ async function tgSend(method, payload, timeoutMs = 15000) {
   return data.result
 }
 
+async function telegramPhoto(userId) {
+  const { photos } = await tgSend('getUserProfilePhotos', { user_id: userId, limit: 1 })
+  const sizes = photos?.[0] ?? []
+  const size = sizes.find((s) => s.width >= 160) ?? sizes.at(-1)
+  if (!size) return null
+  const { file_path: filePath } = await tgSend('getFile', { file_id: size.file_id })
+  const response = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`, { signal: AbortSignal.timeout(15000) })
+  return response.ok ? Buffer.from(await response.arrayBuffer()) : null
+}
+
 // Bitim tarixi: ochilish + SL/TP o'zgarishlari (vaqtlari bilan) — yopilish skrinshoti uchun.
 const tradeTrackers = new Map()
 const notifiedCloses = new Map() // "accountId:ticket" -> ts (takroriy yopilish xabarini bloklash)
@@ -2472,6 +2482,14 @@ const server = http.createServer(async (req, res) => {
     const { userId, deviceId } = verifySession(req.headers.authorization)
     if (!(await devices.isActive(userId, deviceId))) {
       return send(res, 401, { ok: false, code: 'device_revoked', error: 'Bu qurilma hisobdan chiqarib tashlangan' })
+    }
+
+    // Profil rasmi: Telegram'dan olinadi, bot tokeni brauzerga chiqmaydi.
+    if (req.method === 'GET' && url.pathname === '/api/me/photo') {
+      const photo = await telegramPhoto(userId).catch(() => null)
+      if (!photo) return send(res, 404, { ok: false, error: 'Rasm yo‘q' })
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': photo.length, 'Cache-Control': 'private, max-age=3600' })
+      return res.end(photo)
     }
 
     if (req.method === 'GET' && url.pathname === '/api/devices') {
