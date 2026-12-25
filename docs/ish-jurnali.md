@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — push, deploy, PC agent yangilandi, hisob papkalari qayta yaratildi
+- `main` va ishchi branch e740f16; Render backend va sayt live. PC: `agent.mjs`, `find_broker.py` o‘rnatildi.
+- Ochiq bitim yo‘qligi tekshirildi; 5 hisob o‘zi qayta yaratildi, broker qidirildi, ulandi (trade_allowed=true).
+- Hajm: hisobga 12–19 MB, umumiy exe 206 MB; eski papkalar (1,3 GB) o‘chirildi.
+- Tekshirilmadi: yangi usulda haqiqiy bitim nusxalash (foydalanuvchi sinov bitimi ochadi).
+- D:\LiderFX da `lfx-*` sinov fayllari va `test-broker` qoldi (o‘chirishga ruxsat so‘ralgan).
+
 ## 2026-12-26 — umumiy fayllar xavfsizligi tuzatildi (push QILINMAGAN)
 - `vps/agent.mjs`: grafiklar `MQL5/Profiles` dan tozalanadi; umumiy faqat kod (.mqh/.mq5/.ex5), sozlama/grafik har hisobda alohida.
 - PC sinovi: ikki hisob bir vaqtda (…7897, …1414), har biri o‘z hisobida, 13–14 MB, umumiy fayllar o‘zgarmadi; testlar o‘tdi.
@@ -87,13 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - a4eb21e da `downloads/liderfx-mt5-windows.zip` qayta yig‘ilmagan edi. PC’ga agent.mjs, copy.mjs, mt5_worker.py to‘g‘ridan-to‘g‘ri yozildi, agent qayta yoqildi (D:\LiderFX\LiderFX-agent-qayta-yoqish.bat).
 - Lokal: zip qayta yig‘ildi; o‘rnatuvchi band `app` papkasida to‘xtamaydi (`windows/LiderFX-ornatish.bat`).
 - Keyingi: push ruxsatidan keyin zip serverga chiqadi. Unga qadar o‘rnatuvchini yurgizmang (eski agentni qaytaradi).
-
-## 2026-12-24 — a4eb21e push + deploy; keyin ochilish nuqtasi va SL/TP puli (bu qismi push QILINMAGAN)
-- Branch va main = a4eb21e, Render backend va static live. Push oldidan ochiq bitim yo‘q edi.
-- Yangi (lokal): grafikda kirish chizig‘i ochilgan shamdan strelka bilan, SL/TP yonida pul (`moneyAt`, shared/mt5-draw.mjs). Bot, kanal, ilova bir xil.
-- Tekshirildi: build, backend testlari, namuna rasm. Haqiqiy bitimda sinalmagan.
-
-## 2026-12-24 — Skrinshot MT5 mobil ekrani bilan bir xil (push QILINMAGAN)
-- Bot/kanal rasmi: MT5 Android ko‘rinishi (holat satrisiz), “SELL…/OCHILDI/BITIM YOPILDI” yozuvlari olindi. Ilovadagi jonli grafik ham shu chizma: `shared/mt5-draw.mjs`.
-- Shamlar M1×60 → M5×100 + spred (mt5_worker.py, PC agent yangilangach; ungacha M1). Yangi: `@napi-rs/canvas`, `server/fonts/`.
-- Tekshirildi: build, backend 66, vps 24, smoke mt5 37, agent 11, namuna rasm. Render’da, haqiqiy MT5 va Telegramda sinalmagan.
