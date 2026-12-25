@@ -1075,6 +1075,14 @@ function startWorker(account, terminalPath, portable) {
         state.profit = Number.isFinite(state.equity) && Number.isFinite(state.balance)
           ? state.equity - state.balance
           : state.positions.reduce((sum, item) => sum + (Number(item.profit) || 0), 0)
+        // Treyderda bitim ochildi/yopildi/o'zgardi: navbatdagi taymerni kutmasdan darhol nusxalaymiz.
+        if (state.account.role === 'trader') {
+          const signature = state.positions.map((p) => `${p.ticket}:${p.volume}:${p.sl}:${p.tp}`).join('|')
+          if (signature !== state.tradeSignature) {
+            state.tradeSignature = signature
+            copyTick()
+          }
+        }
         // Serverga pozitsiyalar: o'zgarishda darhol (nusxa oqimi tez bo'lsin), o'zgarmasa 15 soniyada bir.
         const json = JSON.stringify(state.positions)
         const now = Date.now()

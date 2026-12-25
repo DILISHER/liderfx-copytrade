@@ -21,9 +21,22 @@ class SymbolAliasTest(unittest.TestCase):
         self.assertEqual(canonical_symbol('JP225'), canonical_symbol('JPN225'))
 
     def test_forex_va_metallar(self):
-        self.assertIsNone(canonical_symbol('EURUSD'))
+        self.assertIsNone(canonical_symbol('AAPL'))
         self.assertEqual(canonical_symbol('GOLD'), canonical_symbol('XAUUSD'))
         self.assertEqual(canonical_symbol('SILVER.cash'), canonical_symbol('XAGUSD'))
+
+    def test_broker_qoshimchalari(self):
+        # Exness "m" qo'shadi, XM qo'shmaydi — bir xil juftlik deb topilishi kerak.
+        self.assertEqual(canonical_symbol('BTCUSDm'), canonical_symbol('BTCUSD'))
+        self.assertEqual(canonical_symbol('EURUSDm'), canonical_symbol('EURUSD'))
+        self.assertEqual(canonical_symbol('GBPJPYc'), canonical_symbol('GBPJPY#'))
+        self.assertEqual(canonical_symbol('EURUSDmicro'), 'EURUSD')
+        self.assertEqual(canonical_symbol('XAUUSDm'), canonical_symbol('GOLD'))
+
+    def test_boshqa_juftlik_aralashmaydi(self):
+        self.assertNotEqual(canonical_symbol('XAUEURm'), canonical_symbol('GOLD'))
+        self.assertNotEqual(canonical_symbol('BTCUSDT'), canonical_symbol('BTCUSD'))
+        self.assertNotEqual(canonical_symbol('EURUSDm'), canonical_symbol('EURGBP'))
 
     def test_normalize(self):
         self.assertEqual(normalize_symbol('US 30.cash'), 'US30CASH')

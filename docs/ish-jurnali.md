@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-25 — XM simvol nomi va nusxa tezligi (push QILINMAGAN)
+- XM sababi: treyder (Exness) `BTCUSDm`, XM’da `BTCUSD` — nom mos kelmagan. Forexda ham shunday edi; `XAUEURm` esa oltin (XAUUSD) deb ochilishi mumkin edi.
+- `vps/liderfx_symbols.py`: juftliklarda broker qo‘shimchasi (m, c, micro...) olib tashlanadi; testlar `vps/test_symbols.py`.
+- Tezlik (MT5 jurnali): agent ~0.1 s da yuboradi, broker bajarishi 0.4–1.7 s (ping ~220 ms). `vps/agent.mjs`: treyderda o‘zgarish bo‘lsa darhol nusxalanadi.
+- Tekshirildi: symbol testlari 6, vps 24, backend 68, agent va akkaunt smoke. Haqiqiy XM bitimida sinalmagan.
+- Keyingi: ruxsatdan so‘ng push + PC’da agent.mjs va liderfx_symbols.py yangilanadi.
+
 ## 2026-12-25 — hisob nomi, qayta ulanish, balans (push qilindi)
 - Nom: ✓ bosilmasa yo‘qolardi; endi yozilgan zahoti saqlanadi, serverdagi eski ro‘yxat bosib ketmaydi.
 - Qayta ulanish: MT5 avtomatik yangilanishi (build 6410), agent kutmay qayta ochgan. `vps/agent.mjs` endi kod 0 bo‘lsa 90 s kutadi; zip qayta yig‘ildi.
@@ -88,10 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Avvalgi push (9feea8e) Render sayt va backendda live.
 - Qilindi: Asosiyda nusxalanayotgan treyder kartasi (RealCard), ostida ochiq bitim qatorlari («Follower», bosilsa grafik). Eski Equity qatori va mini-grafik olib tashlandi.
 - Fayllar: Dashboard.tsx, RealTrader.tsx, copyfx.css. Tekshirildi: build, backend 64, preview 390/340px (namuna ma’lumot). Ruxsat kutilmoqda.
-
-## 2026-12-23 — Push + deploy (ruxsat bilan, branch + main)
-- Shu kungi portfel/lot/risk o‘zgarishlari push qilindi. Oldin bazada tekshirildi: ochiq bitim yo‘q.
-- Treyder tanlamagan nusxalovchilar endi nusxalamaydi — Treyderlar bo‘limida tanlash kerak.
-
-## 2026-12-23 — Risk menejment maydonlari (A variant) kattaroq
-- Foydalanuvchi A variantni tanladi. Panelchalar biroz kattalashdi; tor ekranda «Narx» 2 ustun. Build o‘tdi, preview 390/340px. Push qilinmadi.

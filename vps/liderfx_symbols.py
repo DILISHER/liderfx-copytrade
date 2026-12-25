@@ -3,6 +3,8 @@
 Bu fayl MetaTrader5 ga bog'lanmaydi, shuning uchun alohida testlanadi.
 """
 
+import re
+
 INDEX_ALIASES = [
     ["US30", "DJ30", "DOW30", "DOWJONES", "WS30", "USA30", "DJIA", "YM"],
     ["NAS100", "USTEC", "US100", "NDX100", "NASDAQ100", "USATEC", "NQ"],
@@ -26,6 +28,13 @@ INDEX_ALIASES = [
 
 MARKET_SUFFIXES = ("CASH", "SPOT", "INDEX", "IDX", "CFD", "TRADE", "RAW", "ECN", "ZERO", "PRO")
 
+# Juftliklar (valyuta, metall, kripto): broker nom oxiriga o'z belgisini qo'shadi
+# (Exness "BTCUSDm", XM "BTCUSD" / "EURUSDmicro"). Belgi olib tashlansa bir xil juftlik.
+PAIR_RE = re.compile(
+    r"^([A-Z]{3,10}?(?:USDT|USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD|SGD|HKD|NOK|SEK|DKK|PLN|HUF|CZK|TRY|ZAR|MXN|CNH|THB|BTC))"
+    r"(?:M|C|Z|R|I|E|B|MICRO|STD|VIP|PLUS)?$"
+)
+
 
 def normalize_symbol(name):
     return "".join(ch for ch in str(name).upper() if ch.isalnum())
@@ -43,6 +52,9 @@ def canonical_symbol(name):
     value = strip_market_suffix(name)
     if not value:
         return None
+    pair = PAIR_RE.match(value)
+    if pair:
+        return pair.group(1)
     for group in INDEX_ALIASES:
         keys = {strip_market_suffix(alias) for alias in group}
         if value in keys:
