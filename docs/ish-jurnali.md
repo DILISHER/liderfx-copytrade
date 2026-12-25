@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — vaqt/xabar tuzatishi deploy qilindi, PC tozalandi
+- 0c54baa `main`+branch, Render live; PC da `mt5_worker.py` yangilandi, 5 hisob qayta ulandi.
+- D:\LiderFX dagi eski/sinov fayllari va C: dagi eski MT5 nusxalari (~1,1 GB) Korzinkaga ko‘chirildi (bo‘shatilmadi).
+- Qoldi: `terminals`, `mt5-base`, `broker-finder`, `relay.env`, ikki `.bat`, `lfx-tozala.*` hisoboti.
+- Tekshirilmadi: jonli bitimda yangi vaqt va qayta urinish.
+
 ## 2026-12-26 — yopilish xabari yo‘qolishi va vaqtlar (push QILINMAGAN)
 - Sabab: Telegram `fetch failed` (bitta yopilish kanalga bormagan); XM/ForexClub soati UTC+2 — «0 soniya», noto‘g‘ri Open/Close.
 - `server/index.mjs`, `server/bot.mjs`: vaqt haqiqiy vaqtga o‘tkaziladi; Telegramga 3 marta qayta urinish.
@@ -87,11 +93,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Chiqdi: ochilgan nuqtadan strelka, to‘liq kirish chizig‘i (SELL qizil, BUY yashil), SL/TP da faqat pul, yangi agent zip, o‘rnatuvchi tuzatishi. PC agent yangi kodda.
 - Ertaga: (1) haqiqiy bitimda bot/kanal rasmi va bitta bitimni yopishni sinash; (2) ForexClub hisobi ulanmayapti (server topilmayapti), qayta ulash; (3) treyder tanlamagan nusxalovchilar treyder tanlasin, lot 0.01.
 - Keyinroq: to‘lov usuli, AI agent, yurist savollari, sent hisoblar loti, C-tozalash.bat.
-
-## 2026-12-24 — Kirish chizig‘i rangli, butun kenglikda (push QILINMAGAN)
-- SELL — qizil, BUY — yashil; chiziq, strelka, yozuv va narx tegi bir rangda (`shared/mt5-draw.mjs`).
-- Tekshirildi: build, backend testlari, SELL va BUY namuna rasmi.
-
-## 2026-12-24 — SL/TP yozuvidan narx olib tashlandi (push QILINMAGAN)
-- Grafikda chiziq ustida faqat `SL −$…` / `TP +$…`; o‘ng chetdagi narx teglari qoldi (`shared/mt5-draw.mjs`).
-- Tekshirildi: build, backend testlari, namuna rasm.

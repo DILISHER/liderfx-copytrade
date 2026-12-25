@@ -1,5 +1,13 @@
 # Ish jurnali arxivi
 
+## 2026-12-24 — Kirish chizig‘i rangli, butun kenglikda (push QILINMAGAN)
+- SELL — qizil, BUY — yashil; chiziq, strelka, yozuv va narx tegi bir rangda (`shared/mt5-draw.mjs`).
+- Tekshirildi: build, backend testlari, SELL va BUY namuna rasmi.
+
+## 2026-12-24 — SL/TP yozuvidan narx olib tashlandi (push QILINMAGAN)
+- Grafikda chiziq ustida faqat `SL −$…` / `TP +$…`; o‘ng chetdagi narx teglari qoldi (`shared/mt5-draw.mjs`).
+- Tekshirildi: build, backend testlari, namuna rasm.
+
 ## 2026-12-24 — PC agent yangilandi; zip eskirib qolgani topildi (bu qism push QILINMAGAN)
 - a4eb21e da `downloads/liderfx-mt5-windows.zip` qayta yig‘ilmagan edi. PC’ga agent.mjs, copy.mjs, mt5_worker.py to‘g‘ridan-to‘g‘ri yozildi, agent qayta yoqildi (D:\LiderFX\LiderFX-agent-qayta-yoqish.bat).
 - Lokal: zip qayta yig‘ildi; o‘rnatuvchi band `app` papkasida to‘xtamaydi (`windows/LiderFX-ornatish.bat`).
