@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-24 (yakun) — push, main va deploy ruxsati berildi; ertaga davom etiladi
+- Chiqdi: ochilgan nuqtadan strelka, to‘liq kirish chizig‘i (SELL qizil, BUY yashil), SL/TP da faqat pul, yangi agent zip, o‘rnatuvchi tuzatishi. PC agent yangi kodda.
+- Ertaga: (1) haqiqiy bitimda bot/kanal rasmi va bitta bitimni yopishni sinash; (2) ForexClub hisobi ulanmayapti (server topilmayapti), qayta ulash; (3) treyder tanlamagan nusxalovchilar treyder tanlasin, lot 0.01.
+- Keyinroq: to‘lov usuli, AI agent, yurist savollari, sent hisoblar loti, C-tozalash.bat.
+
 ## 2026-12-24 — Kirish chizig‘i rangli, butun kenglikda (push QILINMAGAN)
 - SELL — qizil, BUY — yashil; chiziq, strelka, yozuv va narx tegi bir rangda (`shared/mt5-draw.mjs`).
 - Tekshirildi: build, backend testlari, SELL va BUY namuna rasmi.

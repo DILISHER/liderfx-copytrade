@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — pul topish rejasi (kod o‘zgarmadi, push QILINMAGAN)
+- Hujjat: «LiderFX: pul topish va rivojlantirish rejasi» https://claude.ai/artifact/B6VK8VaErTG1C8PwSpvFA7
+- Taklif: statistika/reyting → tayyorgarlik → Stars to‘lovi va tariflar → darsliklar → trend filtri.
+- Muhim: Telegram ichida raqamli sotuv faqat Stars; «CopyFX» RoboForex nomi; litsenziya bo‘yicha yurist kerak.
+- Keyingi: foydalanuvchi rejani ko‘rib savollarga javob beradi, keyin 1-bosqich.
+
 ## 2026-12-26 — vaqt/xabar tuzatishi deploy qilindi, PC tozalandi
 - 0c54baa `main`+branch, Render live; PC da `mt5_worker.py` yangilandi, 5 hisob qayta ulandi.
 - D:\LiderFX dagi eski/sinov fayllari va C: dagi eski MT5 nusxalari (~1,1 GB) Korzinkaga ko‘chirildi (bo‘shatilmadi).
@@ -88,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Asosiy: treyder tanlanmagan panel va «Yopilgan bitimlar tarixi» olindi, kapital shrifti kichraydi. Treyderlar: izoh, LIVE, xavf filtri olindi; kartalar ixcham; risk ikonkasi spidometr.
 - Portfel: pul haqidagi yozuv Yordam → Xavfsizlikka; login bir marta. Profil: «Nusxalovchi», Telegram rasmi (`GET /api/me/photo`).
 - Tekshirildi: build, backend testlari, mt5:accounts smoke, namuna skrinshotlar. Telegram rasmi haqiqiy botda sinalmagan.
-
-## 2026-12-24 (yakun) — push, main va deploy ruxsati berildi; ertaga davom etiladi
-- Chiqdi: ochilgan nuqtadan strelka, to‘liq kirish chizig‘i (SELL qizil, BUY yashil), SL/TP da faqat pul, yangi agent zip, o‘rnatuvchi tuzatishi. PC agent yangi kodda.
-- Ertaga: (1) haqiqiy bitimda bot/kanal rasmi va bitta bitimni yopishni sinash; (2) ForexClub hisobi ulanmayapti (server topilmayapti), qayta ulash; (3) treyder tanlamagan nusxalovchilar treyder tanlasin, lot 0.01.
-- Keyinroq: to‘lov usuli, AI agent, yurist savollari, sent hisoblar loti, C-tozalash.bat.
