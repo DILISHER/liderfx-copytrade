@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — nom CopyLider, TON/kripto rad etildi (kod o‘zgarmadi, push QILINMAGAN)
+- Qaror: ilova nomi «CopyLider»; to‘lov TON/kripto orqali bo‘lmaydi (demak Stars ham yo‘q).
+- Taklif (tasdiq kutilmoqda): alohida saytda Payme/Click, mini appda to‘lov tugmasiz; obuna 400k/600k/1,2 mln so‘m, ulush 30/70; treyder tarifi 150k/300k/600k.
+- Xavf: Telegram bot/mini app raqamli xizmatni faqat Stars bilan sotishni talab qiladi.
+- Kutilmoqda: to‘lov usuli, ulush va narx, YaTT/firma/o‘zini o‘zi band qilgan maqomi.
+
 ## 2026-12-26 — narxlar qayta ko‘rildi (kod o‘zgarmadi, push QILINMAGAN)
 - Foydalanuvchi: oldingi narxlar va 20% ulush juda arzon. Yangi taklif: ulush 30/70; obuna 1500/2500/5000 Stars; treyder tarifi 1000/2000/4000.
 - Nom: foydalanuvchi CopyMoney, Copy Lider, Lider Copy ni so‘radi; tavsiya «LiderCopy».
@@ -89,8 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Ilova oxirgi ma’lumot bilan darhol ochiladi (`src/utils/cache.ts`, «yangilanmoqda…»). Treyder profili: sarlavha olindi, ko‘rsatkichlar va oylik natija ixcham, Risk bosib ochiladi.
 - Tekshirildi: build, testlar, mahalliy Postgres + 100 ms kechikishda 2–3 barobar tez. Haqiqiy serverda o‘lchanmagan.
 - Keyingi (ruxsat kerak): server va bazani bitta yaqin mintaqaga (Frankfurt) ko‘chirish; bepul tarif uxlashi.
-
-## 2026-12-25 — «Orqaga» ilovani yopib qo‘yishi tuzatildi (push QILINMAGAN)
-- Bo‘limlar tarixi saqlanadi: orqaga → oldingi bo‘lim → Asosiy. Menyu/oyna ochiq bo‘lsa avval u yopiladi. Asosiyda Telegram yopishdan oldin so‘raydi (`enableClosingConfirmation`).
-- Fayllar: `src/App.tsx`, `src/hooks/useTelegram.ts`.
-- Tekshirildi: build, testlar, namunada 5 ta yo‘l. Haqiqiy telefonda sinalmagan.
