@@ -5,7 +5,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { sign } from '@telegram-apps/init-data-node'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -88,17 +87,6 @@ test('nusxa: qo‘lda SL/TP, kechikib ochilish, ochilmaslik va broker farqi izoh
     await call('cp', 'copy-events', { kind: 'detached', symbol: 'XAUUSD', side: 'buy', ticket: 20, sourceTicket: 10 })
     await sleep(1500)
     assert.ok(texts().some((t) => t.includes('sizniki OCHIQ qoldi')), 'ochiq qoldi xabari')
-
-    // Ilova ochilganda mintaqa saqlanadi: keyingi xabarlarda vaqt oddiy matn.
-    const initData = sign({ user: { id: 43, first_name: 'A' } }, '1:test', new Date())
-    const auth = await fetch(`http://127.0.0.1:${port}/api/auth/telegram`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData, deviceId: 'device-test-1', tz: 'Asia/Dubai' }) })
-    assert.equal(auth.status, 200, await auth.text())
-    await call('cp', 'positions', { positions: [sell(7778, 6666), pos(30, { price_open: 5555 })] })
-    await sleep(2500)
-    const fresh = texts().filter((t) => t.includes('5555.00') && t.includes('OCHILDI'))
-    assert.ok(fresh.length, 'yangi ochilish xabari')
-    assert.match(fresh.at(-1), /Open: \d{2}:\d{2}\n/)
-    assert.doesNotMatch(fresh.at(-1), /tg-time|Toshkent/)
     db.close()
   } finally {
     server.kill()

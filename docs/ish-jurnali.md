@@ -7,7 +7,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ## 2026-12-27 — Bot vaqti va grafik (lokal, push qilinmagan)
 - Foydalanuvchi so'rovi: grafikdagi vaqt o'qi surilishi qaytarildi (broker vaqti); narx ostidagi sham sanog'i olib tashlandi.
-- Botda "(Toshkent)" yozuvi yo'q. Mintaqa ma'lum bo'lsa oddiy matn; noma'lum va kanalda Telegram vaqti (`<tg-time>`, bosiladigan).
+- Botda "(Toshkent)" yozuvi yo'q. Vaqt har doim oddiy matn (foydalanuvchi bosiladigan ko'k vaqtni xohlamaydi): mintaqa ma'lum bo'lsa o'zida, aks holda Toshkent.
 - Fayllar: `shared/mt5-draw.*`, `server/{index,bot,mt5-chart}.mjs`, `LiveChart.tsx`, testlar. Backend 81/81, build OK.
 - Ochiq: restartdan keyingi soxta "O'zgartirildi" va takroriy ✋ xabar tuzatilmagan; PC agent to'xtagan.
 
