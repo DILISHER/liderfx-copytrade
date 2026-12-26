@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — narxlar qayta ko‘rildi (kod o‘zgarmadi, push QILINMAGAN)
+- Foydalanuvchi: oldingi narxlar va 20% ulush juda arzon. Yangi taklif: ulush 30/70; obuna 1500/2500/5000 Stars; treyder tarifi 1000/2000/4000.
+- Nom: foydalanuvchi CopyMoney, Copy Lider, Lider Copy ni so‘radi; tavsiya «LiderCopy».
+- Kutilmoqda: ulush va narx, nom, treyderlarning hozirgi VIP narxi.
+
 ## 2026-12-26 — reja javoblar bo‘yicha yangilandi (kod o‘zgarmadi, push QILINMAGAN)
 - Qaror: tariflar treyder va nusxalovchiga alohida; robot keyinroq. Treyder sahifasi: profil, statistika, darslik, VIP kanal, kanal boshqaruvi, daromad.
 - Hujjatga Stars narxlari va so‘mdagi ulush qo‘shildi; obuna to‘lovini bot qabul qiladi (kanal pullik havolasi ulush bermaydi).
@@ -89,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Bo‘limlar tarixi saqlanadi: orqaga → oldingi bo‘lim → Asosiy. Menyu/oyna ochiq bo‘lsa avval u yopiladi. Asosiyda Telegram yopishdan oldin so‘raydi (`enableClosingConfirmation`).
 - Fayllar: `src/App.tsx`, `src/hooks/useTelegram.ts`.
 - Tekshirildi: build, testlar, namunada 5 ta yo‘l. Haqiqiy telefonda sinalmagan.
-
-## 2026-12-25 (kech) — qaytish tugmasi va mayda tuzatishlar (ruxsat berildi: push, main, deploy)
-- «Orqaga»: ichki oynalarda ☰ o‘rnida ← va Telegram BackButton (`src/hooks/useBack.ts`, App, TopBar). Treyder profili ro‘yxat ichida emas, alohida ochiladi.
-- Kapital paneli ixcham; saralash qidiruv ichida; «strategiya» so‘zi olindi (yozuv tanlangan tilda); til tanlansa orqaga qaytadi; «Avatar URL» olindi; Asosiyda «Nusxalovchi».
-- Tekshirildi: build, backend testlari, namunada orqaga qaytish. Haqiqiy Telegram’da sinalmagan.
