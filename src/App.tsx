@@ -439,7 +439,7 @@ export default function App() {
         <TopBar
           dark={darkMode}
           onToggleTheme={() => { haptic('light'); setDarkMode((v: boolean) => !v) }}
-          title={TITLES[tab] ?? 'CopyFX'}
+          title={TITLES[tab] ?? 'CopyLider'}
           unread={unread}
           showBell={tab === 'dashboard'}
           mode={tab === 'dashboard' ? accountMode : null}
@@ -509,7 +509,7 @@ export default function App() {
             {tab === 'portfolio' && (
               <Portfolio />
             )}
-            {tab === 'leaderboard' && <Leaderboard traders={TRADERS} onOpen={openTrader} />}
+            {tab === 'leaderboard' && <Leaderboard />}
             {NOTIFICATIONS && tab === 'notifications' && (
               <Notifications
                 notifications={notifications}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
+import { computeStats, cleanHistory, monthResult, ratingScore } from './traderStats.mjs'
 import { validateProof, parseReviewCallback } from './propProof.mjs'
 
 const t = (openTime, minutes, profit, balance, risk) => ({ symbol: 'EURUSD', openTime, closeTime: openTime + minutes * 60, profit, balance, risk })
@@ -41,4 +41,20 @@ test('reyting: ko‘proq tasdiqlangan ma’lumot va yaxshi natija — yuqori bal
   assert.equal(ratingScore(null, []), 0)
   assert.equal(ratingScore(stats, []), 25)
   assert.equal(ratingScore(stats, [{ phase: 'funded', payout: 500 }]), 75)
+})
+
+test('yopilish sababi: TP, SL, qo‘lda, robot sanaladi; eski agentda bo‘lim yo‘q', () => {
+  const deal = (reason) => ({ ...t(1000, 10, 1, 1000, 1), reason })
+  const s = computeStats(cleanHistory([deal(5), deal(5), deal(4), deal(0), deal(1), deal(2), deal(3), deal(6), deal(-1)]))
+  assert.deepEqual(s.closes, { tp: 2, sl: 1, manual: 3, robot: 1, stopout: 1, known: 8 })
+  assert.equal(computeStats(cleanHistory([t(1000, 10, 1, 1000, 1)])).closes, null)
+})
+
+test('oylik reyting: faqat oxirgi tugagan oy va kamida 5 bitim', () => {
+  const nov = Date.UTC(2026, 10, 10) / 1000
+  const trades = (n) => Array.from({ length: n }, (_, i) => t(nov + i * 1000, 10, 10, 1000, null))
+  const now = Date.UTC(2026, 11, 26)
+  assert.deepEqual(monthResult(computeStats(trades(5)), now), { month: '2026-11', pct: 5.1, trades: 5 })
+  assert.equal(monthResult(computeStats(trades(4)), now), null)
+  assert.equal(monthResult(computeStats(trades(5)), Date.UTC(2027, 0, 5)), null)
 })

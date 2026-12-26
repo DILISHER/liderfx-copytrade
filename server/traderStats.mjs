@@ -6,13 +6,35 @@ export function cleanHistory(input) {
   return (Array.isArray(input) ? input : []).slice(-3000).map((d) => ({
     symbol: String(d?.symbol ?? '').slice(0, 20),
     openTime: num(d?.openTime), closeTime: num(d?.closeTime),
-    profit: num(d?.profit), balance: num(d?.balance), risk: num(d?.risk),
+    profit: num(d?.profit), balance: num(d?.balance), risk: num(d?.risk), reason: num(d?.reason),
   })).filter((d) => d.symbol && d.openTime > 0 && d.closeTime >= d.openTime && d.profit != null)
 }
 
 export function styleOf(medianMinutes) {
   if (medianMinutes == null) return null
   return medianMinutes < 30 ? 'scalper' : medianMinutes < 1440 ? 'day' : 'swing'
+}
+
+// MT5 DEAL_REASON kodi -> bitim qanday yopilgani.
+const CLOSE_KIND = { 0: 'manual', 1: 'manual', 2: 'manual', 3: 'robot', 4: 'sl', 5: 'tp', 6: 'stopout' }
+
+export function closeCounts(trades) {
+  const counts = { tp: 0, sl: 0, manual: 0, robot: 0, stopout: 0 }
+  let known = 0
+  for (const t of trades) {
+    const kind = t.reason == null ? null : CLOSE_KIND[t.reason]
+    if (kind) { counts[kind] += 1; known += 1 }
+  }
+  return known ? { ...counts, known } : null
+}
+
+// Oylik reyting: oxirgi tugagan oy (UTC), shu oyda kamida MIN_MONTH_TRADES bitim.
+export const MIN_MONTH_TRADES = 5
+export function monthResult(stats, now = Date.now()) {
+  const d = new Date(now)
+  const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7)
+  const row = stats?.months?.find(([m]) => m === month)
+  return row && row[2] >= MIN_MONTH_TRADES ? { month, pct: row[1], trades: row[2] } : null
 }
 
 export function computeStats(history) {
@@ -58,12 +80,14 @@ export function computeStats(history) {
   const months = new Map()
   for (const x of rows) {
     const key = new Date(x.time * 1000).toISOString().slice(0, 7)
-    months.set(key, (months.get(key) ?? 1) * Math.max(0, 1 + x.r))
+    const [value, count] = months.get(key) ?? [1, 0]
+    months.set(key, [value * Math.max(0, 1 + x.r), count + 1])
   }
 
   return {
     curve: points.filter((_, i) => i % step === 0 || i === points.length - 1),
-    months: [...months].slice(-6).map(([month, v]) => [month, round((v - 1) * 100, 2)]),
+    months: [...months].slice(-6).map(([month, [v, n]]) => [month, round((v - 1) * 100, 2), n]),
+    closes: closeCounts(trades),
     recent: rows.slice(-20).reverse().map((x) => ({ symbol: x.symbol, time: x.time, pct: round(x.r * 100, 2) })),
     symbolCounts: [...symbols].sort((a, b) => b[1] - a[1]).slice(0, 4),
     trades: trades.length,

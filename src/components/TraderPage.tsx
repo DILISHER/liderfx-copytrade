@@ -49,6 +49,12 @@ export function TraderPage({ p }: { p: TraderProfile }) {
   const monthsTotal = Math.round((months.reduce((x, [, v]) => x * (1 + v / 100), 1) - 1) * 1000) / 10
   const counts = s?.symbolCounts ?? []
   const countSum = counts.reduce((a, [, n]) => a + n, 0) || 1
+  const c = s?.closes
+  const closes = c ? ([
+    ['tp', 'TP ga tegib', c.tp], ['sl', 'SL ga tegib', c.sl], ['manual', 'O‘zi yopgan', c.manual],
+    ['robot', 'Robot yopgan', c.robot], ['stopout', 'Stop out', c.stopout],
+  ] as const).filter(([kind, , n]) => n > 0 || kind === 'tp' || kind === 'sl' || kind === 'manual') : []
+  const copiers = p.copiers
   const risks: [string, number | null][] = s ? [
     ['1 bitimga o‘rtacha risk', s.avgRisk], ['1 bitimga eng katta risk', s.maxRisk], ['Bir vaqtda eng katta risk', s.maxOpenRisk],
     ['Eng katta zarar', s.worstLoss], ['Maks. pasayish', s.maxDrawdown],
@@ -119,6 +125,31 @@ export function TraderPage({ p }: { p: TraderProfile }) {
                   <div><small>O‘rtacha ushlash</small><b>{hold(s.medianHoldMinutes)}</b></div>
                 </div>
               </div>
+
+              <div className="panel tp-closes">
+                <h3 className="st-title">Bitimlar qanday yopilgan{c && <em>{c.known} ta bitim</em>}</h3>
+                {c ? closes.map(([kind, label, n], i) => (
+                  <div className={`tp-bar ${kind}`} key={kind}>
+                    <div><span>{label}</span><b>{n} ta · {Math.round((n / c.known) * 100)}%</b></div>
+                    <p><i style={{ width: `${(n / c.known) * 100}%`, animationDelay: `${i * 0.08}s` }} /></p>
+                  </div>
+                )) : <p className="st-text">Bu ma’lumot broker tarixi keyingi yangilanganda chiqadi.</p>}
+              </div>
+
+              {copiers && (
+                <div className="panel tp-copiers">
+                  <h3 className="st-title">Nusxalovchilar natijasi<em>{copiers.days} kun</em></h3>
+                  {copiers.total ? (
+                    <>
+                      <div className="tp-bar">
+                        <div><span>Foydada</span><b>{copiers.total} tadan {copiers.profitable} tasi</b></div>
+                        <p><i style={{ width: `${(copiers.profitable / copiers.total) * 100}%` }} /></p>
+                      </div>
+                      <p className="st-text">Faqat real hisoblardagi shu treyderdan nusxalangan yopilgan bitimlar sanaladi.</p>
+                    </>
+                  ) : <p className="st-text">Oxirgi {copiers.days} kunda real hisobda nusxalangan yopilgan bitim yo‘q.</p>}
+                </div>
+              )}
 
               {months.length > 0 && (
                 <div className="panel tp-monthly">

@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — 1-bosqich tayyor (lokal, push QILINMAGAN)
+- Treyder sahifasi: TP/SL/qo‘lda yopilgan bitimlar va foydadagi nusxalovchilar (30 kun, demo sanalmaydi). Reyting: oxirgi tugagan oy, kamida 5 bitim, namunaviy treyderlar olindi. Nom: CopyLider.
+- Fayllar: server/{traderStats,copierResults,index}.mjs, vps/history.py, src (Leaderboard, TraderPage va nom), agent zip qayta yig‘ildi.
+- Tekshirildi: build, backend va vps testlari, namunaviy ma’lumotda skrinshot. Haqiqiy MT5 da sinalmagan.
+- Keyingi: ruxsat → push + Render deploy + kompyuterdagi agentni yangilash (TP/SL shusiz chiqmaydi). BotFather dagi bot nomini egasi o‘zgartiradi.
+
 ## 2026-12-26 — ulush yo‘qligi tasdiqlandi (kod o‘zgarmadi, push QILINMAGAN)
 - Qaror: nusxalovchi haqidan treyderga ulush yo‘q; treyder botga obuna intizomi va statistika uchun to‘laydi; VIP puli treyderniki.
 - Kutilmoqda: 1-bosqich (TP/SL statistika, CopyLider nomi) ga ruxsat; darslik foizi, to‘lov sayti, yuridik maqom.
@@ -85,10 +91,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Tezlik (MT5 jurnali): agent ~0.1 s da yuboradi, broker bajarishi 0.4–1.7 s (ping ~220 ms). `vps/agent.mjs`: treyderda o‘zgarish bo‘lsa darhol nusxalanadi.
 - Tekshirildi: symbol testlari 6, vps 24, backend 68, agent va akkaunt smoke. Haqiqiy XM bitimida sinalmagan.
 - PC agent yangilandi (22:31), 4 hisob ulangan. XM’da haqiqiy bitim hali sinalmagan.
-
-## 2026-12-25 — hisob nomi, qayta ulanish, balans (push qilindi)
-- Nom: ✓ bosilmasa yo‘qolardi; endi yozilgan zahoti saqlanadi, serverdagi eski ro‘yxat bosib ketmaydi.
-- Qayta ulanish: MT5 avtomatik yangilanishi (build 6410), agent kutmay qayta ochgan. `vps/agent.mjs` endi kod 0 bo‘lsa 90 s kutadi; zip qayta yig‘ildi.
-- Portfel: nusxalovchi kartasida treyder ismi o‘rnida balans.
-- Tekshirildi: build, testlar 68+24, agent smoke, namunada nom saqlanishi. 90 s kutish haqiqiy yangilanishda sinalmagan.
-- PC agent yangilandi (21:48), 4 hisobning hammasi tasdiqlandi. Ochiq: XM hisobida «symbol topilmadi: BTCUSDm».

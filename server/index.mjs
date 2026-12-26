@@ -15,7 +15,8 @@ import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, re
 import { CHANNEL_POST_SCHEMA, CHANNEL_SCHEMA, botCanPost, createChannels } from './channels.mjs'
 import { listWins } from './winsFeed.mjs'
 import { SUB_SCHEMAS, createSubscriptions } from './subscriptions.mjs'
-import { computeStats, cleanHistory, ratingScore } from './traderStats.mjs'
+import { computeStats, cleanHistory, monthResult, ratingScore } from './traderStats.mjs'
+import { copierResults } from './copierResults.mjs'
 import { PROP_SCHEMA, PHASES, validateProof, parseReviewCallback } from './propProof.mjs'
 import { DEVICE_SCHEMA, createDeviceStore, createPinCodes, deviceLabel } from './security.mjs'
 import { traderTicketFromComment, normalizeBalance } from '../vps/copy.mjs'
@@ -407,6 +408,7 @@ async function traderProfile(accountId, viewerId) {
     own,
     paidUntil: own ? null : paidUntil || null,
     stats: stats ? JSON.parse(stats.stats) : null,
+    copiers: await copierResults(chatDb, accountId),
     score: ratingScore(stats ? JSON.parse(stats.stats) : null, proofs),
     statsUpdatedAt: stats?.updated_at ?? null,
     proofs: proofs.map((p) => ({ firm: p.firm, phase: PHASES[p.phase], accountSize: p.account_size == null ? null : Number(p.account_size), payout: p.payout == null ? null : Number(p.payout) })),
@@ -1967,7 +1969,7 @@ async function handleBotMessage(message) {
   const isStart = text.startsWith('/start')
   if (!isStart && !text.startsWith('/help')) return
   const body = isStart
-    ? '👋 LiderFX botga xush kelibsiz!\n\nTreyder bitim ochganda shu yerga grafik-vijdet keladi: ochilish narxi, SL va TP chiziqlari bilan. Tugmalar orqali bitimlarni yopishingiz (SAVE) yoki SLni foydaga ko‘tarishingiz (XAVFSIZ, faqat treyder) mumkin.'
+    ? '👋 CopyLider botiga xush kelibsiz!\n\nTreyder bitim ochganda shu yerga grafik-vijdet keladi: ochilish narxi, SL va TP chiziqlari bilan. Tugmalar orqali bitimlarni yopishingiz (SAVE) yoki SLni foydaga ko‘tarishingiz (XAVFSIZ, faqat treyder) mumkin.'
     : 'Yordam: bitim xabaridagi 💾 SAVE — ochiq bitimlarni yopadi, 🛡️ XAVFSIZ — SLni ochilish narxidan tepaga ko‘taradi (faqat treyder). To‘liq boshqaruv — Mini App Portfel bo‘limida.'
   await tgSend('sendMessage', {
     chat_id: message.chat.id,
@@ -2630,7 +2632,9 @@ const server = http.createServer(async (req, res) => {
         traders[i].listed = reg?.role === 'trader'
         if (!traders[i].listed) return
         traders[i].ownerName = [reg.firstName, reg.lastName].filter(Boolean).join(' ') || traders[i].ownerName
-        traders[i].score = (await traderProfile(row.id, userId))?.score ?? 0
+        const profile = await traderProfile(row.id, userId)
+        traders[i].score = profile?.score ?? 0
+        traders[i].month = monthResult(profile?.stats)
       }))
       return send(res, 200, { ok: true, traders })
     }

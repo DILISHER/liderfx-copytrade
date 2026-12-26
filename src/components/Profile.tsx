@@ -170,7 +170,7 @@ export function Profile({ user, isTelegram, onNavigate, onLinkAccount, language,
         {row('globe', 'Til', () => onNavigate('language'), LANGUAGE_OPTIONS.find((o) => o.id === language)?.native)}
       </section>
 
-      <div className="version">CopyFX · LiderFX Mini App · v0.2.0</div>
+      <div className="version">CopyLider Mini App · v0.2.0</div>
     </div>
   )
 }

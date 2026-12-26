@@ -38,6 +38,8 @@ def build_history(deals, orders, calc_loss):
                         "symbol": pos["symbol"], "openTime": pos["openTime"], "closeTime": int(deal.time),
                         "profit": round(pos["profit"], 2), "balance": round(pos["balance"], 2),
                         "risk": None if risk is None else round(risk, 2),
+                        # MT5 yopilish sababi: 0-2 qo'lda, 3 robot, 4 SL, 5 TP, 6 stop out.
+                        "reason": int(getattr(deal, "reason", -1)),
                     })
                     del positions[deal.position_id]
         balance += money

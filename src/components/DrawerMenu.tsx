@@ -82,7 +82,7 @@ export function DrawerMenu({ open, active, userName, onClose, onNavigate }: {
           <div className="pf-avatar" style={{ width: 40, height: 40, fontSize: 16 }}>{userName.slice(0, 1).toUpperCase()}</div>
           <div>
             <strong>{userName}</strong>
-            <small>CopyFX · LiderFX</small>
+            <small>CopyLider</small>
           </div>
           <ModeBadge mode={mode} />
         </div>

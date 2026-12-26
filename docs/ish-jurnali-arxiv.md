@@ -1,5 +1,12 @@
 # Ish jurnali arxivi
 
+## 2026-12-25 — hisob nomi, qayta ulanish, balans (push qilindi)
+- Nom: ✓ bosilmasa yo‘qolardi; endi yozilgan zahoti saqlanadi, serverdagi eski ro‘yxat bosib ketmaydi.
+- Qayta ulanish: MT5 avtomatik yangilanishi (build 6410), agent kutmay qayta ochgan. `vps/agent.mjs` endi kod 0 bo‘lsa 90 s kutadi; zip qayta yig‘ildi.
+- Portfel: nusxalovchi kartasida treyder ismi o‘rnida balans.
+- Tekshirildi: build, testlar 68+24, agent smoke, namunada nom saqlanishi. 90 s kutish haqiqiy yangilanishda sinalmagan.
+- PC agent yangilandi (21:48), 4 hisobning hammasi tasdiqlandi. Ochiq: XM hisobida «symbol topilmadi: BTCUSDm».
+
 ## 2026-12-25 — keyin ulangan hisobga treyder tanlash (push qilindi)
 - Sabab: 55k nusxalovchiga treyder biriktirilmagan; boshqa hisob shu treyderni kuzatgani uchun tugma yopiq qolardi (`Subscribe.tsx`). Endi bo‘sh hisob bo‘lsa tugma ochiq.
 - Treyder profili: juftlik yorlig‘i olindi, o‘rnida ixcham «Treyder haqida».

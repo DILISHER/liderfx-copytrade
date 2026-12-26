@@ -48,7 +48,7 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   return (
     <div className="lock">
       <Icon name="lock" size={34} />
-      <h2>CopyFX qulflangan</h2>
+      <h2>CopyLider qulflangan</h2>
       {code === null ? (
         <>
           {!wait && <PinInput value={pin} onChange={(v) => void enter(v)} label="PIN-kodni kiriting" />}

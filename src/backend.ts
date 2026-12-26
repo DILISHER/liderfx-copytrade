@@ -74,7 +74,9 @@ export interface TraderStats {
   trades: number; since: number; winRate: number; profitFactor: number | null; returnPct: number; maxDrawdown: number
   worstLoss: number; medianHoldMinutes: number; style: 'scalper' | 'day' | 'swing'; avgRisk: number | null
   maxRisk: number | null; maxOpenRisk: number | null; withSlPct: number; symbols: string[]
-  curve?: [number, number][]; months?: [string, number][]; symbolCounts?: [string, number][]
+  curve?: [number, number][]; months?: [string, number, number?][]
+  closes?: { tp: number; sl: number; manual: number; robot: number; stopout: number; known: number } | null
+  symbolCounts?: [string, number][]
   recent?: { symbol: string; time: number; pct: number }[]
 }
 export interface TraderProfile {
@@ -86,6 +88,7 @@ export interface TraderProfile {
   fee?: number | null
   positions?: { symbol: string; side: 'BUY' | 'SELL'; entry: number }[]
   stats: TraderStats | null; statsUpdatedAt: string | null
+  copiers?: { total: number; profitable: number; days: number }
   proofs: { firm: string; phase: string; accountSize: number | null; payout: number | null }[]
 }
 export const setTraderPrice = (id: string, price: number) => call(`/api/traders/${id}/price`, 'PUT', { price })
@@ -364,6 +367,7 @@ export interface PublicTrader {
   own: boolean
   listed?: boolean
   score?: number
+  month?: { month: string; pct: number; trades: number } | null
 }
 
 export async function listPublicTraders(): Promise<PublicTrader[]> {

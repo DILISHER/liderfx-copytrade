@@ -896,3 +896,11 @@ input.sw, input.sw::after, input.oc-switch, input.oc-switch::after, .segmented b
 .tp-about-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding-top: 6px; border-top: 1px solid var(--border); }
 .tp-about-row small { color: var(--muted); flex-shrink: 0; font-size: 12px; }
 .tp-about-row b { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* Treyder sahifasi: bitim qanday yopilgani va nusxalovchilar natijasi */
+.tp-closes .tp-bar, .tp-copiers .tp-bar { margin-bottom: 9px; }
+.tp-closes .tp-bar i { background: #8a94a6; }
+.tp-closes .tp-bar.tp i, .tp-copiers .tp-bar i { background: #2fbf86; }
+.tp-closes .tp-bar.sl i, .tp-closes .tp-bar.stopout i { background: #ef4d5a; }
+.tp-closes .tp-bar.manual i { background: #3d7bff; }
+.tp-closes > .st-text, .tp-copiers > .st-text { margin: 0; }

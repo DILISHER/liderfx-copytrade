@@ -3,7 +3,7 @@ import { Icon } from './Icons'
 // «Broker ulash» tushuntirishi (avval o'sha ekranning tepasida turar edi).
 const BROKER_HELP: { title: string; items: string[] }[] = [
   { title: 'Bu nima?', items: [
-    'MT5 (MetaTrader 5) hisobingizni LiderFX ga ulaysiz. Terminal LiderFX agenti ishlayotgan kompyuterda avtomatik ochiladi, telefoningizda hech narsa o‘rnatmaysiz.',
+    'MT5 (MetaTrader 5) hisobingizni CopyLider ga ulaysiz. Terminal LiderFX agenti ishlayotgan kompyuterda avtomatik ochiladi, telefoningizda hech narsa o‘rnatmaysiz.',
     'Pulingiz brokerda qoladi. Depozit va yechish faqat broker kabinetida.',
   ] },
   { title: 'Qanday ulanadi?', items: [
@@ -25,7 +25,7 @@ const BROKER_HELP: { title: string; items: string[] }[] = [
     'Hisobni uzish Portfelda qilinadi. Uzilgan hisobni «×» bilan olib tashlasangiz, saqlangan parol ham o‘chadi.',
   ] },
   { title: 'Xavfsizlik', items: [
-    'Pul ilovada saqlanmaydi, u brokerdagi hisobingizda turadi. Depozit va yechishni broker kabinetida qiling. CopyFX pul yechish huquqini hech qachon so‘ramaydi.',
+    'Pul ilovada saqlanmaydi, u brokerdagi hisobingizda turadi. Depozit va yechishni broker kabinetida qiling. CopyLider pul yechish huquqini hech qachon so‘ramaydi.',
     'Parol serverda AES-256-GCM bilan shifrlanadi va telefonga qaytmaydi. MT5 ga kirish uchun faqat LiderFX agenti ishlatadi.',
     'MT5 asosiy paroli to‘liq savdo huquqini beradi, shuning uchun faqat o‘z hisobingizni ulang.',
     'Parolni chatga yoki hech kimga yubormang.',
