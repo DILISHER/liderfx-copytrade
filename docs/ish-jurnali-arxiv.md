@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-25 — tezlashtirish va treyder profili (push qilindi)
+- Sabab: server Oregon (bepul tarif), baza Tokio, so‘rovlar birin-ketin. Endi parallel, ulanish ochiq turadi, qurilma tekshiruvi 30 s keshda, CORS keshlanadi.
+- Ilova oxirgi ma’lumot bilan darhol ochiladi (`src/utils/cache.ts`, «yangilanmoqda…»). Treyder profili: sarlavha olindi, ko‘rsatkichlar va oylik natija ixcham, Risk bosib ochiladi.
+- Tekshirildi: build, testlar, mahalliy Postgres + 100 ms kechikishda 2–3 barobar tez. Haqiqiy serverda o‘lchanmagan.
+- Keyingi (ruxsat kerak): server va bazani bitta yaqin mintaqaga (Frankfurt) ko‘chirish; bepul tarif uxlashi.
+
 ## 2026-12-25 — «Orqaga» ilovani yopib qo‘yishi tuzatildi (push QILINMAGAN)
 - Bo‘limlar tarixi saqlanadi: orqaga → oldingi bo‘lim → Asosiy. Menyu/oyna ochiq bo‘lsa avval u yopiladi. Asosiyda Telegram yopishdan oldin so‘raydi (`enableClosingConfirmation`).
 - Fayllar: `src/App.tsx`, `src/hooks/useTelegram.ts`.
