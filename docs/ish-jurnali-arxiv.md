@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-25 — obuna narxi, oylik natija, «Treyder haqida» (push qilindi)
+- «Obuna narxi» paneli treyder profilidan Profil → To‘lov usullariga (`PaymentsPage.tsx`). Oylik natija — rangli kataklar.
+- Profildagi server yozuvi o‘rniga bosib ochiladigan «Treyder haqida» (ro‘yxatdan o‘tishda to‘ldirilgan maydonlar; havola, @nom, telefon serverda olib tashlanadi). Backend ham o‘zgardi.
+- Tekshirildi: build, testlar 68/68, namunaviy ma’lumotda skrinshot. Haqiqiy serverda sinalmagan.
+
 ## 2026-12-25 — tezlashtirish va treyder profili (push qilindi)
 - Sabab: server Oregon (bepul tarif), baza Tokio, so‘rovlar birin-ketin. Endi parallel, ulanish ochiq turadi, qurilma tekshiruvi 30 s keshda, CORS keshlanadi.
 - Ilova oxirgi ma’lumot bilan darhol ochiladi (`src/utils/cache.ts`, «yangilanmoqda…»). Treyder profili: sarlavha olindi, ko‘rsatkichlar va oylik natija ixcham, Risk bosib ochiladi.

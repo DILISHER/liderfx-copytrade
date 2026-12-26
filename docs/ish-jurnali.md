@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — foydalanuvchi narxlarni belgiladi, reja yangilandi (kod o‘zgarmadi, push QILINMAGAN)
+- Qaror: treyder bot haqi 10$/oy; o‘z nusxa hisoblari 3 tagacha 30$, 4-dan 40$. Nusxalovchi 30$, qo‘shimcha 20$, max 3 hisob.
+- Eski tariflar (Yulduz/Premium/VIP) va 30/70 ulush hujjatdan olindi.
+- Kutilmoqda: nusxalovchi haqidan treyder ulushi, VIP puli to‘g‘ridan treyderga, darslik foizi, alohida sayt, yuridik maqom.
+
 ## 2026-12-26 — «treyder uchun bot» g‘oyasi muhokama qilindi (kod o‘zgarmadi, push QILINMAGAN)
 - G‘oya: VIP obuna avtomati, to‘lamaganni chiqarish, TP/SL statistika, darslik sotish, har copy hisob 30$ (3 tagacha).
 - Maslahat: pul to‘g‘ridan treyderga; TP/SL MT5 dan sanalsin (AI shart emas); to‘lov sahifasi bot tashqarisida.
@@ -89,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Treyder profili: juftlik yorlig‘i olindi, o‘rnida ixcham «Treyder haqida».
 - Oylik natija: C variant (doiralar + jami foiz) tanlandi va qo‘yildi.
 - Tekshirildi: build, testlar 68/68, namunada skrinshot. Haqiqiy hisobda sinalmagan.
-
-## 2026-12-25 — obuna narxi, oylik natija, «Treyder haqida» (push qilindi)
-- «Obuna narxi» paneli treyder profilidan Profil → To‘lov usullariga (`PaymentsPage.tsx`). Oylik natija — rangli kataklar.
-- Profildagi server yozuvi o‘rniga bosib ochiladigan «Treyder haqida» (ro‘yxatdan o‘tishda to‘ldirilgan maydonlar; havola, @nom, telefon serverda olib tashlanadi). Backend ham o‘zgardi.
-- Tekshirildi: build, testlar 68/68, namunaviy ma’lumotda skrinshot. Haqiqiy serverda sinalmagan.
