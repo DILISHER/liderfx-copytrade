@@ -5,6 +5,14 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — nusxalash qoidalari: kirish narxi, qo'lda SL/TP, izohlar (push QILINMAGAN)
+- SL/TP treyder qo'ygan narxda qoladi; faqat treyder o'zgartirganda modify (foydalanuvchiniki qaytarilmaydi, soniyalik modify aylanasi yo'q).
+- Narx 2/3000 dan yomon bo'lsa 1 daqiqa kutiladi, treyder narxiga qaytsa ochiladi; SL surilsa/vaqt o'tsa ochilmaydi.
+- Botda: ochilmadi, o'zingiz o'zgartirdingiz, "treyder hali ochiq" izohlari; ilovada ogohlantirish; Yordam → "Nusxalash qanday ishlaydi".
+- Fayllar: vps/{copy,agent}.mjs, mt5_worker.py, server/{index,bot}.mjs, src, copyRules.test.mjs, bundle zip. Yangi holat fayli: copy-stops.json.
+- Tekshirildi: backend 79, vps 27, build, soxta MT5 bilan agent (16 holat). Haqiqiy MT5/Telegramda sinalmagan.
+- Keyingi: foydalanuvchi ko'radi → «push qil» (server deploy + kompyuter agenti: close_tracker.py ham).
+
 ## 2026-12-26 — xabardagi vaqt har kimning o'z mintaqasida (push QILINMAGAN)
 - Telegram `<tg-time>`: Open/Close/SL vaqti o'quvchi telefonidagi vaqtda; eski ilovada "(Toshkent)" matni.
 - Agent `sentAt` yuboradi: kompyuter soati 2 daqiqadan ko'p adashsa, server soatiga keltiriladi.
@@ -90,10 +98,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - `vps/agent.mjs`: grafiklar `MQL5/Profiles` dan tozalanadi; umumiy faqat kod (.mqh/.mq5/.ex5), sozlama/grafik har hisobda alohida.
 - PC sinovi: ikki hisob bir vaqtda (…7897, …1414), har biri o‘z hisobida, 13–14 MB, umumiy fayllar o‘zgarmadi; testlar o‘tdi.
 - Tekshirilmadi: agent ichida to‘liq yo‘l, haqiqiy bitim. Eski hisoblarning MQL5 i hali alohida.
-
-## 2026-12-25 — yangi hisob diskda 343 MB → ~13 MB (push QILINMAGAN)
-- `vps/agent.mjs`: exe fayllar `D:\LiderFX\mt5-base` dan hardlink; MQL5 qidiruv terminalidan hardlink; nusxa grafiksiz ochiladi; o‘chirilgan hisob papkasi tozalanadi.
-- O‘rnatilgan MT5 endi hisob uchun ishlatilmaydi (yangilanish so‘rardi); eski rejim: `MT5_USE_INSTALLED=1`.
-- Tekshirildi: PC sinovi (ForexClub, ulandi, trade_allowed=true, 12.5 MB), testlar o‘tdi.
-- Tekshirilmadi: agent ichida to‘liq yo‘l (PC ga o‘rnatilmagan), grafiksiz nusxada haqiqiy bitim.
-- Keyingi: «push qil» → push, main, deploy, PC agentni yangilash (agent.mjs, find_broker.py); D:\LiderFX dagi lfx-* sinov fayllari va test-broker ni ruxsat bilan o‘chirish.

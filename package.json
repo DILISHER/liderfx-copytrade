@@ -20,7 +20,7 @@
     "smoke:mt5:accounts": "node scripts/smoke-mt5-accounts.mjs",
     "smoke:agent": "node scripts/smoke-agent.mjs",
     "bundle:windows": "node scripts/build-windows-bundle.mjs",
-    "test:backend": "node --test server/telegramAuth.test.mjs server/mt5Accounts.test.mjs server/bot.test.mjs server/mt5Chart.test.mjs vps/copy.test.mjs vps/groups.test.mjs server/registration.test.mjs server/tradeChat.test.mjs server/security.test.mjs server/traderPage.test.mjs server/subscriptions.test.mjs server/channels.test.mjs server/copierResults.test.mjs server/closeFlow.test.mjs",
+    "test:backend": "node --test server/telegramAuth.test.mjs server/mt5Accounts.test.mjs server/bot.test.mjs server/mt5Chart.test.mjs vps/copy.test.mjs vps/groups.test.mjs server/registration.test.mjs server/tradeChat.test.mjs server/security.test.mjs server/traderPage.test.mjs server/subscriptions.test.mjs server/channels.test.mjs server/copierResults.test.mjs server/closeFlow.test.mjs server/copyRules.test.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",
     "smoke:render:real": "node scripts/smoke-render-real.mjs",
     "smoke:postgres": "node scripts/smoke-postgres.mjs",

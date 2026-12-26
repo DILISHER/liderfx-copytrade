@@ -79,7 +79,7 @@ function closedRecs(trades: Mt5ClosedTrade[], accounts: Mt5Account[]): Rec[] {
         key: noteKey(t.accountId, t.ticket), open: false, symbol: t.symbol, buy: t.type === 0, volume: t.volume,
         entry: t.entry, exit: t.closePrice, profit: Number.isFinite(pnl) ? pnl : 0, role: acc?.role ?? null,
         account: acc ? `${acc.loginMasked} · ${acc.server}` : '—', isCopy: t.isCopy, ticket: t.ticket,
-        openedAt: t.openedAt, closedAt: t.closeTime, sl: t.sl, tp: t.tp, cause: closeCause(t),
+        openedAt: t.openedAt, closedAt: t.closeTime, sl: t.sl, tp: t.tp, cause: closeCause(t), own: Boolean(t.isCopy && t.ownStops),
       },
     }
   }).sort((a, b) => b.time - a.time)
@@ -97,6 +97,7 @@ function openRecs(accounts: Mt5Account[]): Rec[] {
           key: noteKey(acc.id, p.ticket), open: true, symbol: p.symbol, buy: p.type === 0, volume: p.volume,
           entry: p.price_open, exit: p.price_current, profit: Number.isFinite(pnl) ? pnl : 0, role: acc.role,
           account: `${acc.loginMasked} · ${acc.server}`, isCopy, ticket: p.ticket, sl: p.sl, tp: p.tp,
+          own: isCopy && Boolean(p.manualSl || p.manualTp), late: isCopy ? p.late : 0,
         },
       })
     }

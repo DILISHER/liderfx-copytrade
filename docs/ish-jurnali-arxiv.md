@@ -1,5 +1,12 @@
 # Ish jurnali arxivi
 
+## 2026-12-25 — yangi hisob diskda 343 MB → ~13 MB (push QILINMAGAN)
+- `vps/agent.mjs`: exe fayllar `D:\LiderFX\mt5-base` dan hardlink; MQL5 qidiruv terminalidan hardlink; nusxa grafiksiz ochiladi; o‘chirilgan hisob papkasi tozalanadi.
+- O‘rnatilgan MT5 endi hisob uchun ishlatilmaydi (yangilanish so‘rardi); eski rejim: `MT5_USE_INSTALLED=1`.
+- Tekshirildi: PC sinovi (ForexClub, ulandi, trade_allowed=true, 12.5 MB), testlar o‘tdi.
+- Tekshirilmadi: agent ichida to‘liq yo‘l (PC ga o‘rnatilmagan), grafiksiz nusxada haqiqiy bitim.
+- Keyingi: «push qil» → push, main, deploy, PC agentni yangilash (agent.mjs, find_broker.py); D:\LiderFX dagi lfx-* sinov fayllari va test-broker ni ruxsat bilan o‘chirish.
+
 ## 2026-12-25 — har qanday broker o‘zi ulanadi, nusxalar o‘zi yangilanmaydi (push QILINMAGAN)
 - Yangi broker ulanmasligi: MT5 server manzilini bilmagan. `vps/find_broker.py` alohida terminalda «Открыть счет» ga broker nomini yozib qidiradi; `agent.mjs` yangi hisobda o‘zi chaqiradi.
 - Yangilanish so‘rovi: nusxalardan MetaEditor/Tester o‘chirilgani uchun MT5 ularni qayta yuklardi. Endi o‘chirilmaydi, asosiy MT5 dan sinxronlanadi, nusxalarda liveupdate bloklanadi.

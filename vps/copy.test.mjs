@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader } from './copy.mjs'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader, entryLimit, followStops, newStopState } from './copy.mjs'
 
 test('roundLot: qadam va chegaralar', () => {
   assert.equal(roundLot(0.014), 0.01)
@@ -144,4 +144,33 @@ test('close_one faqat o‘sha nusxa bitimni tanlaydi', async () => {
   assert.deepEqual(pick({ type: 'close_one', ticket: 2, role: 'copier' }), [2])
   assert.deepEqual(pick({ type: 'close_one', ticket: 3, role: 'copier' }), [])
   assert.deepEqual(pick({ type: 'close_all', role: 'copier' }), [1, 2])
+})
+
+test('entryLimit: oltinda 3000 -> 3002; kutish paytida treyder narxining o‘zi', () => {
+  assert.equal(entryLimit('buy', 3000), 3002)
+  assert.equal(entryLimit('sell', 3000), 2998)
+  assert.equal(entryLimit('buy', 3000, true), 3000)
+})
+
+test('followStops: faqat treyder o‘zgartirganda modify, qo‘lda o‘zgartirilgani saqlanadi', () => {
+  const trader = { price_open: 3000, sl: 2990, tp: 3020 }
+  const copy = { price_open: 3001, sl: 2990, tp: 3020 }
+  let r = followStops(newStopState(2990, 3020), trader, copy, 1000)
+  assert.equal(r.modify, null)
+  // Foydalanuvchi SL ni o'zgartirdi: qaytarilmaydi.
+  r = followStops(r.state, trader, { ...copy, sl: 2995 }, 9000)
+  assert.equal(r.state.manualSl, true)
+  assert.equal(r.modify, null)
+  // Treyder ikkalasini surdi: faqat TP yangilanadi.
+  r = followStops(r.state, { ...trader, sl: 2993, tp: 3030 }, { ...copy, sl: 2995 }, 10000)
+  assert.deepEqual([r.modify.sl, r.modify.tp], [2995, 3030])
+})
+
+test('followStops: broker SL ni yaxlitlagan yoki surgan bo‘lsa, qayta-qayta modify qilinmaydi', () => {
+  const trader = { price_open: 3000, sl: 2990, tp: 3020 }
+  const copy = { price_open: 3001, sl: 2989.5, tp: 3020 }
+  let r = followStops(newStopState(2990, 3020), trader, copy, 1000)
+  r = followStops(r.state, trader, copy, 9000)
+  assert.equal(r.modify, null)
+  assert.equal(r.state.manualSl, false)
 })

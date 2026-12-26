@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
-import { commandTargets, planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader } from './copy.mjs'
+import { commandTargets, planFollower, COPY_MAGIC, traderTicketFromComment, normalizeBalance, followsTrader, ENTRY_WAIT_MS, STOP_SETTLE_MS, entryLimit, newStopState } from './copy.mjs'
 
 const DEFAULT_API = 'https://liderfx-copytrade-backend.onrender.com'
 
@@ -58,6 +58,47 @@ function saveBlockedCopies() {
   try { fs.writeFileSync(BLOCKED_FILE, JSON.stringify(Object.fromEntries(blockedCopies)), 'utf8') } catch {}
 }
 const ownerOf = new Map() // treyder ticket -> treyder hisob id
+// Nusxalarning SL/TP holati (kim o'zgartirgani shundan bilinadi). Qayta ishga tushganda saqlanadi.
+const STOPS_FILE = path.join(path.dirname(envFile), 'copy-stops.json')
+const copyStops = new Map() // copierAccountId -> Map(treyder ticket -> holat)
+let savedStops = '{}'
+try {
+  const rawStops = JSON.parse(fs.readFileSync(STOPS_FILE, 'utf8'))
+  for (const [id, rows] of Object.entries(rawStops || {})) copyStops.set(id, new Map(Object.entries(rows).map(([tt, st]) => [Number(tt), st])))
+} catch {}
+function saveCopyStops() {
+  const json = JSON.stringify(Object.fromEntries([...copyStops].map(([id, rows]) => [id, Object.fromEntries(rows)])))
+  if (json === savedStops) return
+  savedStops = json
+  try { fs.writeFileSync(STOPS_FILE, json, 'utf8') } catch {}
+}
+function stopsOf(copierId) {
+  if (!copyStops.has(copierId)) copyStops.set(copierId, new Map())
+  return copyStops.get(copierId)
+}
+const waitingEntry = new Map() // "copierId:traderTicket" -> narx qaytishini kutayotgan nusxa
+const commandMeta = new Map() // buyruq kaliti -> natija kelganda kerak bo'ladigan ma'lumot
+
+// Ochilmay qolgan nusxa haqida foydalanuvchiga xabar (server botga yuboradi).
+function reportSkipped(copierId, wait, reason, attempt = 1) {
+  void api(`/api/agent/accounts/${encodeURIComponent(copierId)}/copy-events`, {
+    method: 'POST',
+    body: { kind: 'skipped', reason, symbol: wait.symbol, side: wait.side, traderPrice: wait.traderPrice, price: wait.price, sourceTicket: wait.ticket },
+  }).catch((error) => {
+    if (attempt < 3) setTimeout(() => reportSkipped(copierId, wait, reason, attempt + 1), 5000)
+    else log('  ochilmagan nusxa haqida xabar yuborilmadi:', error.message)
+  })
+}
+
+// Serverga ketadigan pozitsiyalar: nusxada qo'lda o'zgartirilgan SL/TP va kechikish belgisi qo'shiladi.
+function reportedPositions(state) {
+  const rows = state.account.role === 'copier' ? copyStops.get(state.account.id) : null
+  if (!rows?.size) return state.positions
+  return state.positions.map((p) => {
+    const st = rows.get(traderTicketFromComment(p.comment))
+    return st ? { ...p, manualSl: Boolean(st.manualSl), manualTp: Boolean(st.manualTp), late: st.late || 0 } : p
+  })
+}
 const ourCloseSent = new Map() // "copierAccountId:traderTicket" -> ts (biz yopgan nusxalar, treyder yopganda)
 const COPY_LOT = {
   step: Number(process.env.MT5_COPY_STEP || 0.01),
@@ -166,7 +207,7 @@ async function reportPositions(id, state) {
       body: {
         // Server kompyuter soati to'g'riligini shundan tekshiradi.
         sentAt: Date.now(),
-        positions: state.positions,
+        positions: reportedPositions(state),
         candles: state.candles || {},
         closed: state.pendingClosed || [],
         balance: Number.isFinite(state.balance) ? state.balance : null,
@@ -1373,7 +1414,7 @@ function startWorker(account, terminalPath, portable) {
           }
         }
         // Serverga pozitsiyalar: o'zgarishda darhol (nusxa oqimi tez bo'lsin), o'zgarmasa 15 soniyada bir.
-        const json = JSON.stringify(state.positions)
+        const json = JSON.stringify(reportedPositions(state))
         const now = Date.now()
         // Yopilgan bitim kelsa 15 soniyani kutmaymiz — xabar darhol ketsin.
         const newClosed = Array.isArray(message.closed) && message.closed.length > 0
@@ -1392,6 +1433,36 @@ function startWorker(account, terminalPath, portable) {
           inflight.delete(key)
           // O'zgarish pozitsiyalar oqimida ko'ringuncha yana bir oz kutamiz.
           pending.set(key, Date.now() + (key.includes(':open:') ? 1500 : 600))
+        }
+        const meta = key ? commandMeta.get(key) : null
+        // Narx treydernikidan yomon: xato emas, narx qaytishini kutamiz.
+        if (message.priceAway && meta) {
+          const bkey = `${meta.copierId}:${meta.ticket}`
+          if (!waitingEntry.has(bkey)) {
+            waitingEntry.set(bkey, { ...meta, since: Date.now(), price: Number(message.price) || 0 })
+            log(`  ${account.login}: narx treydernikidan yomon (${meta.traderPrice} / ${message.price}) — ${ENTRY_WAIT_MS / 1000} s kutamiz`)
+          }
+          pending.set(key, Date.now())
+          continue
+        }
+        // SL/TP darajasi hozircha qo'yib bo'lmaydi: keyinroq qayta urinamiz.
+        if (message.notReady) {
+          pending.set(key, Date.now() + 3000)
+          continue
+        }
+        if (message.ok && meta) {
+          const st = copyStops.get(meta.copierId)?.get(meta.ticket)
+          if (meta.type === 'open') {
+            const bkey = `${meta.copierId}:${meta.ticket}`
+            const wait = waitingEntry.get(bkey)
+            if (wait && st) st.late = Math.max(1, Math.round((Date.now() - wait.since) / 1000))
+            waitingEntry.delete(bkey)
+          } else if (st) {
+            st.traderSl = meta.traderSl
+            st.traderTp = meta.traderTp
+            st.until = Date.now() + STOP_SETTLE_MS
+          }
+          commandMeta.delete(key)
         }
         if (Array.isArray(message.results)) {
           for (const r of message.results) {
@@ -1595,7 +1666,9 @@ function copyTick() {
     if (!followed.some((trader) => trader.ready)) continue
     const openAt = (tt) => followed.some((t) => t.ready && t.positions.some((p) => Number(p.ticket) === tt))
     // Follower nusxani o'zi yopgani: bot uni qayta ochmaydi (treyder ochiq turgan bo'lsa ham).
-    const prevCopy = copier.prevCopyTickets || new Map()
+    const stops = stopsOf(copier.account.id)
+    // Agent qayta ishga tushgan bo'lsa, oldin ko'rilgan nusxalar fayldan olinadi (yopilgani qayta ochilmasin).
+    const prevCopy = copier.prevCopyTickets || new Map([...stops].filter(([, st]) => st.sl !== null).map(([tt]) => [tt, 0]))
     const currentCopy = new Map()
     for (const p of copier.positions) {
       const tt = traderTicketFromComment(p.comment)
@@ -1621,6 +1694,12 @@ function copyTick() {
         saveBlockedCopies()
       }
     }
+    for (const [bkey, wait] of [...waitingEntry]) {
+      if (wait.copierId !== copier.account.id || !allReady || openAt(wait.ticket)) continue
+      waitingEntry.delete(bkey)
+      reportSkipped(copier.account.id, wait, 'closed')
+    }
+    if (allReady) for (const tt of [...stops.keys()]) if (!openAt(tt) && !currentCopy.has(tt)) stops.delete(tt)
     const blockedTickets = new Set(
       [...blockedCopies.keys()].filter((k) => k.startsWith(`${copier.account.id}:`)).map((k) => Number(k.split(':').pop())),
     )
@@ -1636,6 +1715,8 @@ function copyTick() {
       ownerOf,
       lot,
       blockedTickets,
+      stops,
+      now: Date.now(),
     })
     // Obunasi yo'q pullik treyderdan yangi bitim ochilmaydi (ochiq nusxalar boshqarilaveradi).
     const locked = new Set(copier.account.lockedTraderIds || [])
@@ -1652,6 +1733,18 @@ function copyTick() {
         continue
       }
       const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
+      const bkey = `${copier.account.id}:${action.traderTicket}`
+      const wait = action.type === 'open' ? waitingEntry.get(bkey) : null
+      // 1 daqiqa o'tdi yoki treyder SL ni surdi: bu bitim endi ochilmaydi.
+      const slMoved = wait && Math.abs(Number(action.sl) - Number(wait.sl)) > 1e-8
+      if (wait && (slMoved || Date.now() - wait.since >= ENTRY_WAIT_MS)) {
+        waitingEntry.delete(bkey)
+        blockedCopies.set(bkey, Date.now())
+        saveBlockedCopies()
+        log(`  [copy] ${action.symbol} ${action.traderTicket} -> ${copier.account.login} ochilmadi (${slMoved ? 'treyder SL ni surdi' : 'narx qaytmadi'})`)
+        reportSkipped(copier.account.id, wait, slMoved ? 'sl-moved' : 'timeout')
+        continue
+      }
       if (!shouldSend(key)) continue
       const label = `${action.type} ${action.symbol} ${action.traderTicket}`
       if (COPY_DRY) {
@@ -1659,13 +1752,20 @@ function copyTick() {
         continue
       }
       if (action.type === 'open') {
+        commandMeta.set(key, {
+          type: 'open', copierId: copier.account.id, ticket: action.traderTicket, symbol: action.symbol,
+          side: action.side, traderPrice: action.price, sl: action.sl,
+        })
+        stops.set(action.traderTicket, newStopState(action.sl, action.tp))
         sendCommand(copier.account.id, {
           cmd: 'open', symbol: action.symbol, side: action.side, volume: action.volume,
           sl: action.sl, tp: action.tp, traderPrice: action.price, comment: action.comment,
+          limit: entryLimit(action.side, action.price, Boolean(wait)),
         }, key)
-        log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
+        if (!wait) log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
       } else if (action.type === 'modify') {
-        sendCommand(copier.account.id, { cmd: 'modify', ticket: action.followerTicket, sl: action.sl, tp: action.tp }, key)
+        commandMeta.set(key, { type: 'modify', copierId: copier.account.id, ticket: action.traderTicket, traderSl: action.traderSl, traderTp: action.traderTp })
+        sendCommand(copier.account.id, { cmd: 'modify', ticket: action.followerTicket, sl: action.sl, tp: action.tp, exact: true }, key)
         log(`  [copy] modify SL/TP ${label} -> ${copier.account.login}`)
       }
     }
@@ -1683,6 +1783,7 @@ function copyTick() {
       }
     }
   }
+  saveCopyStops()
 }
 
 async function main() {

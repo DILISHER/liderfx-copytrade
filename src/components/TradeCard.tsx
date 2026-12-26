@@ -26,7 +26,11 @@ export interface TradeView {
   sl?: number
   tp?: number
   cause?: string
+  own?: boolean
+  late?: number
 }
+
+export const OWN_STOPS_WARNING = 'SL/TP ni o‘zingiz o‘zgartirgansiz. Natija treydernikidan farq qiladi va statistikangizga ta’sir qiladi.'
 
 // Narx: ortiqcha kasr xonalarisiz (1.0859999 -> 1.086), ko'pi bilan 5 xona.
 const px = (v: number) => String(Number(Number(v).toFixed(5)))
@@ -96,6 +100,9 @@ export function TradeCard({ t, note, chats, onSave }: { t: TradeView; note?: Tra
       </button>
 
       {note && !openCard && <p className="tcard-note-preview">“{note.text}”</p>}
+
+      {t.own && <p className="own-note">✋ {OWN_STOPS_WARNING}</p>}
+      {openCard && Number(t.late) > 0 && <p className="own-note muted">⏳ Broker narxi farqi sababli {t.late} soniya kechikib ochilgan.</p>}
 
       {openCard && (
         <div className="tcard-body">

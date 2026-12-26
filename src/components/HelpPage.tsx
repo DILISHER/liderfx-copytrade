@@ -37,6 +37,39 @@ const BROKER_HELP: { title: string; items: string[] }[] = [
   ] },
 ]
 
+// Nusxalash qoidalari: nega narx va vaqt har doim ham bir xil bo'lmaydi.
+const COPY_HELP: { title: string; items: string[] }[] = [
+  { title: 'Eng muhim tavsiya', items: [
+    'Treyder ishlatadigan brokerda hisob oching. Shunda narx va spred deyarli bir xil bo‘ladi, bitim ham bir xil ochiladi va yopiladi.',
+    'Boshqa brokerda ham ishlaydi, lekin quyidagi farqlar bo‘lishi mumkin.',
+  ] },
+  { title: 'Nega bir xil vaqtda ochilmaydi?', items: [
+    'Treyder bitim ochgach, dastur uni ko‘rib, sizning hisobingizga buyruq beradi. Odatda 1–2 soniya ketadi, broker sekin bo‘lsa ko‘proq.',
+    'Brokeringizda narx treydernikidan yomon bo‘lsa, bitim darhol ochilmaydi. Chegara taxminan 0,067%: oltinda treyder 3000 da xarid qilsa, sizda narx 3002 dan yuqori bo‘lsa ochilmaydi.',
+    'Shunda 1 daqiqa kutiladi. Narx treyder narxiga (3000) qaytsa, bitim ochiladi va botda necha soniya kechikkani yoziladi.',
+    'Narx 1 daqiqada qaytmasa, treyder SL ni o‘zgartirsa yoki bitimni yopsa, sizda ochilmaydi. Botga xabar keladi.',
+    'Sotishda qoida teskari: treyder 3000 da sotsa, sizda narx 2998 dan past bo‘lsa kutiladi.',
+  ] },
+  { title: 'Nega bir xil yopilmaydi?', items: [
+    'SL va TP treyder qo‘ygan narxga qo‘yiladi. Lekin har brokerda narx va spred biroz boshqacha.',
+    'Shuning uchun sizning SL yoki TP ingiz treydernikidan oldin yoki keyin ishlashi mumkin. Bu brokerlar orasidagi farq.',
+    'Sizniki oldin yopilsa, xabar ostida «Treyder bitimi hali ochiq» deb yoziladi. Bu bitim qayta ochilmaydi.',
+    'Treyder bitimni o‘zi yopsa, sizniki ham shu zahoti yopiladi. Narx brokeringizdagi narx bo‘ladi.',
+  ] },
+  { title: 'SL va TP ni o‘zim o‘zgartirsam?', items: [
+    'MT5 ilovasida o‘zgartirishingiz mumkin, dastur uni qaytarmaydi.',
+    'O‘zgartirgan qiymatingiz sizniki bo‘lib qoladi: treyder shu qiymatni sursa ham sizda o‘zgarmaydi. Boshqasi (SL yoki TP) treyderga ergashadi.',
+    'Treyder bitimni yopsa, sizniki ham yopiladi.',
+    'Bu natijangizni treydernikidan farqli qiladi va statistikangizga ta’sir qiladi.',
+  ] },
+  { title: 'Server yoki internet qotsa?', items: [
+    'Nusxalash LiderFX agenti ishlayotgan kompyuterda bajariladi. Server (ilova va bot) sekinlashsa, bitimlar baribir ochilib yopiladi, faqat xabarlar kechikadi.',
+    'Agent kompyuteri o‘chsa yoki interneti uzilsa, yangi bitim ochilmaydi va treyder yopganda sizniki yopilmaydi. SL va TP brokerda turgani uchun ishlayveradi.',
+    'Agent qaytgach, treyder hali ochiq bitimlari narx mos bo‘lsa ochiladi (muddat cheklanmagan). Narx yomon bo‘lsa, yuqoridagi 1 daqiqalik qoida ishlaydi.',
+    'Treyder shu orada yopgan bitimlar sizda ham yopiladi.',
+  ] },
+]
+
 export function HelpPage() {
   return (
     <div className="screen">
@@ -45,6 +78,16 @@ export function HelpPage() {
         <p className="st-text">Savol yoki muammo bo‘lsa, botimizga yozing. MT5 parolingizni hech kimga yubormang.</p>
         <a className="btn-primary block st-link" href="https://t.me/LiderFX_bot" target="_blank" rel="noreferrer">@LiderFX_bot</a>
       </section>
+
+      <h3 className="cfx-h">Nusxalash qanday ishlaydi</h3>
+      {COPY_HELP.map((s) => (
+        <details className="cs2-details rg" key={s.title}>
+          <summary><span>{s.title}</span></summary>
+          <div className="cs2-body">
+            <ul className="rg-list">{s.items.map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
+        </details>
+      ))}
 
       <h3 className="cfx-h">Broker ulash qanday ishlaydi</h3>
       {BROKER_HELP.map((s, i) => (

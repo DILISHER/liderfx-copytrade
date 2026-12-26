@@ -200,6 +200,9 @@ export interface Mt5Position {
   comment: string
   time?: number
   contract?: number
+  manualSl?: boolean
+  manualTp?: boolean
+  late?: number
 }
 
 // MT5 grafik ko'rinishi: fon, sham chetlari va tanasi.
@@ -415,6 +418,7 @@ export interface Mt5ClosedTrade {
   closeTime: number | null
   reason: string
   profit: number
+  ownStops?: boolean
 }
 
 export async function getMt5History(accountId?: string, limit = 200): Promise<Mt5ClosedTrade[]> {

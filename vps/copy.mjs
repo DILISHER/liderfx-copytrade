@@ -62,6 +62,60 @@ export function translateStop(traderLevel, traderOpen, followerOpen) {
   return Number((fo + (level - to) * ratio).toFixed(8))
 }
 
+// Kirish narxi chegarasi: oltinda treyder 3000 da ochsa, nusxa 3002 dan yomon ochilmaydi (~0,067%).
+export const ENTRY_TOLERANCE = 2 / 3000
+// Narx yomon bo'lsa shuncha kutiladi; narx treyder narxiga qaytsa ochiladi.
+export const ENTRY_WAIT_MS = 60000
+// O'zimizning buyruqdan keyin SL/TP o'zgarishi shu vaqt ichida "qo'lda" deb hisoblanmaydi.
+export const STOP_SETTLE_MS = 2000
+
+// Nusxa ochiladigan eng yomon narx. Kutish paytida chegara — treyder narxining o'zi.
+export function entryLimit(side, traderPrice, waiting = false) {
+  const price = Number(traderPrice) || 0
+  if (!(price > 0)) return 0
+  const slack = waiting ? 0 : price * ENTRY_TOLERANCE
+  return Number((side === 'buy' ? price + slack : price - slack).toFixed(8))
+}
+
+export function newStopState(traderSl, traderTp) {
+  return { traderSl: Number(traderSl) || 0, traderTp: Number(traderTp) || 0, sl: null, tp: null, until: 0, manualSl: false, manualTp: false }
+}
+
+// Nusxaning SL/TP si faqat TREYDER o'zgartirganda o'zgartiriladi. Foydalanuvchi o'zi
+// o'zgartirsa, o'sha maydon uniki bo'lib qoladi (agent qaytarmaydi).
+export function followStops(prev, trader, copy, now = Date.now()) {
+  const state = prev ? { ...prev } : newStopState(trader.sl, trader.tp)
+  const sl = Number(copy.sl) || 0
+  const tp = Number(copy.tp) || 0
+  if (state.sl === null) {
+    // Nusxa birinchi marta ko'rindi: hozirgi qiymatlar boshlang'ich nuqta.
+    state.sl = sl
+    state.tp = tp
+    state.until = prev ? now + STOP_SETTLE_MS : 0
+  } else if (now < state.until) {
+    state.sl = sl
+    state.tp = tp
+  } else {
+    if (priceChanged(sl, state.sl)) { state.manualSl = true; state.sl = sl }
+    if (priceChanged(tp, state.tp)) { state.manualTp = true; state.tp = tp }
+  }
+  const traderSl = Number(trader.sl) || 0
+  const traderTp = Number(trader.tp) || 0
+  if (state.manualSl) state.traderSl = traderSl
+  if (state.manualTp) state.traderTp = traderTp
+  const slMoved = priceChanged(traderSl, state.traderSl)
+  const tpMoved = priceChanged(traderTp, state.traderTp)
+  if (!slMoved && !tpMoved) return { state, modify: null }
+  const wantSl = slMoved ? translateStop(traderSl, trader.price_open, copy.price_open) : sl
+  const wantTp = tpMoved ? translateStop(traderTp, trader.price_open, copy.price_open) : tp
+  if (!priceChanged(wantSl, sl) && !priceChanged(wantTp, tp)) {
+    state.traderSl = traderSl
+    state.traderTp = traderTp
+    return { state, modify: null }
+  }
+  return { state, modify: { sl: wantSl, tp: wantTp, traderSl, traderTp } }
+}
+
 // planFollower: bitta follower uchun BARCHA kuzatilayotgan treyderlar bo'yicha amallar.
 // Har treyder alohida solishtirilsa, A treyder tekshiruvida B dan nusxalangan bitim
 // "ortiqcha" ko'rinib yopilardi (ochib-yopish aylanasi). Shu sabab yopish qarori umumiy.
@@ -95,6 +149,8 @@ export function planFollower(traders, followerPositions, ctx = {}) {
       followerBalance: ctx.followerBalance * share,
       lot: ctx.lot,
       blockedTickets: ctx.blockedTickets,
+      stops: ctx.stops,
+      now: ctx.now,
     })) {
       if (action.type !== 'close') actions.push(action)
     }
@@ -154,6 +210,14 @@ export function planActions(traderPositions, followerPositions, ctx = {}) {
         tp: Number(position.tp) || 0,
         comment: commentFor(ticket),
       })
+      continue
+    }
+
+    // stops berilgan (agent): faqat treyder o'zgartirganda modify; qo'lda o'zgartirilganga tegilmaydi.
+    if (ctx.stops) {
+      const { state, modify } = followStops(ctx.stops.get(ticket), position, existing, ctx.now)
+      ctx.stops.set(ticket, state)
+      if (modify) actions.push({ type: 'modify', traderTicket: ticket, followerTicket: Number(existing.ticket), symbol: existing.symbol, ...modify })
       continue
     }
 

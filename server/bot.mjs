@@ -209,7 +209,7 @@ function fmtSignedMoney(value) {
   return `${n >= 0 ? '+' : ''}${fmtMoney(n)}`
 }
 
-export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changeHistory }) {
+export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changeHistory, late }) {
   const d = priceDigits(entry)
   const lines = [
     `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${escapeHtml(symbol)}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
@@ -222,10 +222,15 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
   if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}  -${fmtMoney(slExpLoss)}💲`)
   lines.push(`🕔 Open: ${tgClock(openedAtMs)}`)
   lines.push('', '🟢 OCHILDI')
+  if (Number(late) > 0) lines.push('', `⏳ Broker narxi farqi sababli kechikib ochildi: narx treyder narxiga ${Math.round(late)} soniyada qaytdi.`)
   if (Array.isArray(changeHistory) && changeHistory.length) {
     lines.push('', "✏️ O'zgartirildi:")
     for (const h of changeHistory.slice(-10)) {
       const icon = h.kind === 'xavfsiz' ? '🛡️' : h.kind === 'tp' ? '🎯' : '🛑'
+      if (h.kind === 'own') {
+        lines.push(`✋ O'zingiz o'zgartirdingiz · ${tgClock(h.t)}`)
+        continue
+      }
       const label = h.kind === 'xavfsiz' ? 'XAVFSIZ' : h.kind === 'tp' ? 'TP' : 'SL'
       const pricePart = h.price != null && Number.isFinite(Number(h.price)) ? ` ${fmtPrice(h.price, d)}` : ''
       lines.push(`${icon} ${label}${pricePart} · ${tgClock(h.t)}`)
@@ -262,6 +267,42 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
     '🔴 BITIM YOPILDI',
   ].join('\n')
 }
+
+// Nusxalovchi SL/TP ni o'zi o'zgartirganda.
+export function buildOwnStopsText({ symbol, side, sl, tp, manualSl, manualTp }) {
+  const d = priceDigits(Number(sl) || Number(tp) || 1)
+  const value = (v) => (Number(v) > 0 ? fmtPrice(v, d) : "olib tashlandi")
+  const fields = [manualSl ? 'SL' : null, manualTp ? 'TP' : null].filter(Boolean).join(' va ')
+  return [
+    `✋ Siz ${fields} ni o'zingiz o'zgartirdingiz`,
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}`,
+    ...(manualSl ? [`🛑 SL: ${value(sl)}`] : []),
+    ...(manualTp ? [`🎯 TP: ${value(tp)}`] : []),
+    '',
+    `Endi bu bitimda treyder ${fields} ni o'zgartirsa, sizniki o'zgarmaydi. Treyder bitimni yopsa, sizniki ham yopiladi.`,
+    "⚠️ Natijangiz treydernikidan farq qiladi va statistikangizga ta'sir qiladi.",
+  ].join('\n')
+}
+
+// Nusxa treyder narxida ochilmay qolganda.
+export function buildSkippedText({ symbol, side, traderPrice, price, reason }) {
+  const d = priceDigits(Number(traderPrice) || 1)
+  const why = reason === 'sl-moved' ? "Kutish paytida treyder SL ni o'zgartirdi."
+    : reason === 'closed' ? 'Narx qaytishidan oldin treyder bitimni yopdi.'
+      : 'Narx 1 daqiqa ichida treyder narxiga qaytmadi.'
+  return [
+    "⏭️ Bitim sizda ochilmadi",
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}`,
+    `Treyder narxi: ${fmtPrice(traderPrice, d)}`,
+    ...(Number(price) > 0 ? [`Sizning brokeringizda: ${fmtPrice(price, d)}`] : []),
+    '',
+    why,
+    "Sabab: brokerlar narxi (spred) farq qiladi. Farq kam bo'lishi uchun treyder ishlatadigan brokerda hisob oching. Batafsil: ilovadagi «Yordam».",
+  ].join('\n')
+}
+
+export const NOTE_BROKER_GAP = "ℹ️ Treyder bitimi hali ochiq. Brokerlar narxi (spred) farqi sababli sizniki treyderniki bilan bir xil narx va vaqtda yopilmadi. Treyder ishlatadigan brokerda ishlasangiz, farq kamayadi."
+export const NOTE_OWN_STOPS = "✋ Siz o'zgartirgan SL/TP bo'yicha yopildi. Bu natija statistikangizga ta'sir qiladi."
 
 export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, origin }) {
   const d = priceDigits(price)

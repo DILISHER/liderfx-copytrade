@@ -8,7 +8,7 @@ import { traderAbout, validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
-import { clipCaption, tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { clipCaption, tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, buildOwnStopsText, buildSkippedText, NOTE_BROKER_GAP, NOTE_OWN_STOPS, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
@@ -941,6 +941,9 @@ function cleanPositions(input) {
       time: Math.round(numOr0(item.time)),
       seenAt: Math.round(numOr0(item.seenAt)),
       contract: numOr0(item.contract),
+      manualSl: item.manualSl === true,
+      manualTp: item.manualTp === true,
+      late: Math.max(0, Math.min(3600, Math.round(numOr0(item.late)))),
     })
   }
   return out
@@ -1525,6 +1528,7 @@ async function hydrateTrackers(account) {
         initialSl: Number(row.initial_sl) || 0, contract: Number(row.contract) || 0,
         isCopy: Number(row.is_copy) === 1, openedAt: Number(row.opened_at) || Date.now(),
         openMessageId: row.open_message_id ? Number(row.open_message_id) : null,
+        sourceTicket: Number(row.source_ticket) || null,
         xavfsizSent: Number(row.xavfsiz_sent) === 1, modHistory: Array.isArray(modHistory) ? modHistory : [],
         lastPrice: Number(row.last_price) || 0, lastProfit: Number(row.last_profit) || 0,
       })
@@ -1574,15 +1578,60 @@ function trackUpdate(accountId, pos) {
   if (newTp > 0 && newTp !== tr.tp) { tr.tp = newTp; tpChanged = true }
   const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   if (!Array.isArray(tr.modHistory)) tr.modHistory = []
+  // Qo'lda o'zgartirilgan maydon tarixda alohida ('own') yoziladi.
   if (nowProtected && !wasProtected) tr.modHistory.push({ t: Date.now(), kind: 'xavfsiz', price: tr.sl })
-  else if (slChanged) tr.modHistory.push({ t: Date.now(), kind: 'sl', price: tr.sl })
-  if (tpChanged) tr.modHistory.push({ t: Date.now(), kind: 'tp', price: tr.tp })
+  else if (slChanged && !pos.manualSl) tr.modHistory.push({ t: Date.now(), kind: 'sl', price: tr.sl })
+  if (tpChanged && !pos.manualTp) tr.modHistory.push({ t: Date.now(), kind: 'tp', price: tr.tp })
   while (tr.modHistory.length > 10) tr.modHistory.shift()
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
   tr.lastProfit = Number(pos.profit) || 0
   if (slChanged || tpChanged || (nowProtected && !wasProtected)) void persistTracker(tr)
   return { crossed: nowProtected && !wasProtected, slChanged, tpChanged }
+}
+
+// Nusxalovchi SL/TP ni o'zi o'zgartirgan bo'lsa, tarixga bir marta yoziladi. Yangi o'zgarish bo'lsa true.
+function markOwnStops(accountId, pos) {
+  if (!pos.manualSl && !pos.manualTp) return false
+  const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
+  if (!tr) return false
+  if (!Array.isArray(tr.modHistory)) tr.modHistory = []
+  const value = `${pos.manualSl ? Number(pos.sl) || 0 : ''}|${pos.manualTp ? Number(pos.tp) || 0 : ''}`
+  if ([...tr.modHistory].reverse().find((h) => h.kind === 'own')?.value === value) return false
+  tr.modHistory.push({ t: Date.now(), kind: 'own', value })
+  while (tr.modHistory.length > 10) tr.modHistory.shift()
+  void persistTracker(tr)
+  return true
+}
+
+async function notifyOwnStops(account, pos) {
+  if (!BOT_TOKEN || !account || await botMuted(account.user_id)) return
+  const replyTo = tradeTrackers.get(trackerKey(account.id, pos.ticket))?.openMessageId
+  const text = buildOwnStopsText({ symbol: pos.symbol, side: Number(pos.type) === 1 ? 'SELL' : 'BUY', sl: pos.sl, tp: pos.tp, manualSl: pos.manualSl, manualTp: pos.manualTp })
+  await enqueueBotSend(() => tgSend('sendMessage', { chat_id: account.user_id, text, ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) }), 'low')
+    .catch((error) => console.error('[bot] SL/TP ogohlantirishi yuborilmadi:', error.message))
+}
+
+// Treyder bitimi yopilganmi? null — bu haqda ma'lumot yo'q.
+async function traderTradeOpen(sourceTicket) {
+  const row = pgPool
+    ? (await pgPool.query("SELECT close_time FROM trade_trackers WHERE ticket = $1 AND role = 'trader' LIMIT 1", [sourceTicket])).rows[0]
+    : db.prepare("SELECT close_time FROM trade_trackers WHERE ticket = ? AND role = 'trader' LIMIT 1").get(sourceTicket)
+  return row ? !row.close_time : null
+}
+
+// Nusxa SL/TP bilan yopilganda xabar ostiga izoh. Bir vaqtda yopilsa, treyderniki kelishini biroz kutamiz.
+async function copyCloseNote(account, tr, cause) {
+  if (account.role !== 'copier' || !['tp', 'sl', 'xavfsiz-sl'].includes(cause)) return ''
+  if (tr?.modHistory?.some((h) => h.kind === 'own')) return NOTE_OWN_STOPS
+  if (!tr?.sourceTicket) return ''
+  const deadline = Date.now() + Number(process.env.COPY_NOTE_WAIT_MS || 8000)
+  for (;;) {
+    const open = await traderTradeOpen(tr.sourceTicket)
+    if (!open) return ''
+    if (Date.now() >= deadline) return NOTE_BROKER_GAP
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
 }
 
 // Bot skrinshotlari navbat bilan ketadi: bir vaqtda ikkita yuklash floodga uchrab birini yo'qotmasligi uchun.
@@ -1729,6 +1778,7 @@ function openMessage(account, pos, candles, theme) {
     tpExpProfit: expectedAt(Number(pos.price_open) || 0, Number(pos.tp) || 0, side, pos.volume, contract),
     slExpLoss: -expectedAt(Number(pos.price_open) || 0, Number(pos.sl) || 0, side, pos.volume, contract),
     origin: originEmojiFor(account, pos),
+    late: pos.late,
   })
   return { caption, trade, candles, buf: mt5ChartBuffer(trade, candles) }
 }
@@ -1826,7 +1876,8 @@ async function notifyClosedTrade(account, info, candlesMap) {
   while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
   const contract = contractFor(info.contract ? info : tr, tradeSymbol)
   const origin = account.role === 'copier' && (cause === 'manual' || cause === 'save') ? '🙋' : originEmojiFor(account, info, tr)
-  const caption = cause === 'save'
+  const note = await copyCloseNote(account, tr, cause).catch((error) => { console.error('[bot] izoh:', error.message); return '' })
+  const body = cause === 'save'
     ? buildSaveCaption({ kind: 'save', symbol: tradeSymbol, side, price: closePrice, money: profit, isCopy: account.role === 'copier', origin })
     : buildCloseCaption({
       symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
@@ -1837,6 +1888,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
       slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
       origin,
     })
+  const caption = note ? `${body}\n\n${note}` : body
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
@@ -1906,6 +1958,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
     slExpLoss: -expectedAt(entry, effSl, side, pos.volume, contract),
     origin: originEmojiFor(account, pos, tr),
     changeHistory,
+    late: pos.late,
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
@@ -2518,6 +2571,7 @@ const server = http.createServer(async (req, res) => {
             trackOpen(accountBasic, prevPos || pos)
           }
           const upd = trackUpdate(agentPositionsMatch[1], pos)
+          if (markOwnStops(agentPositionsMatch[1], pos)) void notifyOwnStops(accountBasic, pos)
           if (upd.crossed) {
             const tr = tradeTrackers.get(trackerKey(agentPositionsMatch[1], pos.ticket))
             if (tr && !tr.xavfsizSent) {
@@ -2555,6 +2609,26 @@ const server = http.createServer(async (req, res) => {
         void notifyClosedTrade(accountBasic, closedInfo, candlesMerged)
       }
       return send(res, 200, { ok: true, count: positions.length })
+    }
+
+    // Agent: narx farqi sababli ochilmagan nusxa haqida foydalanuvchiga xabar.
+    const copyEventMatch = url.pathname.match(/^\/api\/agent\/accounts\/([A-Za-z0-9-]+)\/copy-events$/)
+    if (req.method === 'POST' && copyEventMatch) {
+      const auth = await verifyAgentToken(req)
+      if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
+      const body = await readJson(req)
+      if (body.kind !== 'skipped') return send(res, 400, { ok: false, error: 'kind yaroqsiz' })
+      if (!(await agentCanAccessAccount(auth, copyEventMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
+      const account = await getAccountBasic(copyEventMatch[1])
+      if (account && BOT_TOKEN && !(await botMuted(account.user_id))) {
+        const text = buildSkippedText({
+          symbol: String(body.symbol ?? '').slice(0, 32), side: body.side === 'sell' ? 'SELL' : 'BUY',
+          traderPrice: Number(body.traderPrice) || 0, price: Number(body.price) || 0, reason: String(body.reason ?? ''),
+        })
+        void enqueueBotSend(() => tgSend('sendMessage', { chat_id: account.user_id, text }))
+          .catch((error) => console.error('[bot] ochilmagan bitim xabari yuborilmadi:', error.message))
+      }
+      return send(res, 200, { ok: true })
     }
 
     // Agent: telefondan/botdan kelgan buyruqlar (SAVE / XAVFSIZ). Faqat agent token.
@@ -2812,26 +2886,26 @@ const server = http.createServer(async (req, res) => {
         if (!account) return send(res, 404, { ok: false, error: 'Account topilmadi' })
         if (pgPool) {
           rows = (await pgPool.query(
-            `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+            `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit, mod_history
              FROM trade_trackers WHERE account_id = $1 AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
             [accountId, limit],
           )).rows
         } else {
           rows = db.prepare(
-            `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+            `SELECT ticket, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit, mod_history
              FROM trade_trackers WHERE account_id = ? AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
           ).all(accountId, limit)
         }
       } else {
         if (pgPool) {
           rows = (await pgPool.query(
-            `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+            `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit, mod_history
              FROM trade_trackers WHERE user_id = $1 AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT $2`,
             [userId, limit],
           )).rows
         } else {
           rows = db.prepare(
-            `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit
+            `SELECT ticket, account_id, symbol, type, volume, entry, sl, tp, is_copy, opened_at, close_price, close_time, close_reason, last_profit, mod_history
              FROM trade_trackers WHERE user_id = ? AND close_time IS NOT NULL ORDER BY close_time DESC LIMIT ?`,
           ).all(userId, limit)
         }
@@ -2851,6 +2925,7 @@ const server = http.createServer(async (req, res) => {
         closeTime: row.close_time ? Number(row.close_time) * 1000 : null,
         reason: row.close_reason || '',
         profit: Number(row.last_profit) || 0,
+        ownStops: String(row.mod_history || '').includes('"kind":"own"'),
       }))
       return send(res, 200, { ok: true, trades })
     }

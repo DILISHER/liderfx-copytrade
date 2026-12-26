@@ -321,6 +321,12 @@ def do_open(command_id, command):
         return
     side = str(command.get("side", "buy")).lower()
     price = tick.ask if side == "buy" else tick.bid
+    # Narx treydernikidan yomon bo'lsa ochilmaydi (faqat bir xil narx shkalasida).
+    limit = float(command.get("limit") or 0)
+    if limit > 0 and 0.98 <= price / limit <= 1.02:
+        if (side == "buy" and price > limit) or (side == "sell" and price < limit):
+            send_result(command_id, {"ok": False, "priceAway": True, "price": price})
+            return
     volume = normalize_volume(command.get("volume", 0.01), symbol)
     sl, tp = shifted_stops(command, price, side, symbol)
     request = {
@@ -420,6 +426,14 @@ def do_modify(command_id, command):
         point = float(sym_info.point or 0)
         stops = int(sym_info.trade_stops_level or 0) * point
         margin = stops + point * 2
+        if command.get("exact"):
+            # Nusxa: SL/TP treyder qo'ygan joyga qo'yiladi. Hozircha mumkin bo'lmasa surilmaydi, keyin qayta urinamiz.
+            buy = position.type == mt5.POSITION_TYPE_BUY
+            bad_sl = sl > 0 and abs(sl - position.sl) > point / 2 and (sl >= float(tick.bid) - margin if buy else sl <= float(tick.ask) + margin)
+            bad_tp = tp > 0 and abs(tp - position.tp) > point / 2 and (tp <= float(tick.ask) + margin if buy else tp >= float(tick.bid) - margin)
+            if bad_sl or bad_tp:
+                send_result(command_id, {"ok": False, "notReady": True})
+                return
         if position.type == mt5.POSITION_TYPE_BUY:
             if sl > 0 and sl >= float(tick.bid) - margin: sl = max(0.0, float(tick.bid) - margin)
             if tp > 0 and tp <= float(tick.ask) + margin: tp = float(tick.ask) + margin
