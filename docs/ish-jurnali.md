@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — ulush yo‘qligi tasdiqlandi (kod o‘zgarmadi, push QILINMAGAN)
+- Qaror: nusxalovchi haqidan treyderga ulush yo‘q; treyder botga obuna intizomi va statistika uchun to‘laydi; VIP puli treyderniki.
+- Kutilmoqda: 1-bosqich (TP/SL statistika, CopyLider nomi) ga ruxsat; darslik foizi, to‘lov sayti, yuridik maqom.
+
 ## 2026-12-26 — foydalanuvchi narxlarni belgiladi, reja yangilandi (kod o‘zgarmadi, push QILINMAGAN)
 - Qaror: treyder bot haqi 10$/oy; o‘z nusxa hisoblari 3 tagacha 30$, 4-dan 40$. Nusxalovchi 30$, qo‘shimcha 20$, max 3 hisob.
 - Eski tariflar (Yulduz/Premium/VIP) va 30/70 ulush hujjatdan olindi.
@@ -88,9 +92,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Portfel: nusxalovchi kartasida treyder ismi o‘rnida balans.
 - Tekshirildi: build, testlar 68+24, agent smoke, namunada nom saqlanishi. 90 s kutish haqiqiy yangilanishda sinalmagan.
 - PC agent yangilandi (21:48), 4 hisobning hammasi tasdiqlandi. Ochiq: XM hisobida «symbol topilmadi: BTCUSDm».
-
-## 2026-12-25 — keyin ulangan hisobga treyder tanlash (push qilindi)
-- Sabab: 55k nusxalovchiga treyder biriktirilmagan; boshqa hisob shu treyderni kuzatgani uchun tugma yopiq qolardi (`Subscribe.tsx`). Endi bo‘sh hisob bo‘lsa tugma ochiq.
-- Treyder profili: juftlik yorlig‘i olindi, o‘rnida ixcham «Treyder haqida».
-- Oylik natija: C variant (doiralar + jami foiz) tanlandi va qo‘yildi.
-- Tekshirildi: build, testlar 68/68, namunada skrinshot. Haqiqiy hisobda sinalmagan.

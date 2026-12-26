@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-25 — keyin ulangan hisobga treyder tanlash (push qilindi)
+- Sabab: 55k nusxalovchiga treyder biriktirilmagan; boshqa hisob shu treyderni kuzatgani uchun tugma yopiq qolardi (`Subscribe.tsx`). Endi bo‘sh hisob bo‘lsa tugma ochiq.
+- Treyder profili: juftlik yorlig‘i olindi, o‘rnida ixcham «Treyder haqida».
+- Oylik natija: C variant (doiralar + jami foiz) tanlandi va qo‘yildi.
+- Tekshirildi: build, testlar 68/68, namunada skrinshot. Haqiqiy hisobda sinalmagan.
+
 ## 2026-12-25 — obuna narxi, oylik natija, «Treyder haqida» (push qilindi)
 - «Obuna narxi» paneli treyder profilidan Profil → To‘lov usullariga (`PaymentsPage.tsx`). Oylik natija — rangli kataklar.
 - Profildagi server yozuvi o‘rniga bosib ochiladigan «Treyder haqida» (ro‘yxatdan o‘tishda to‘ldirilgan maydonlar; havola, @nom, telefon serverda olib tashlanadi). Backend ham o‘zgardi.
