@@ -64,16 +64,19 @@ export function translateStop(traderLevel, traderOpen, followerOpen) {
 
 // Kirish narxi chegarasi: oltinda treyder 3000 da ochsa, nusxa 3002 dan yomon ochilmaydi (~0,067%).
 export const ENTRY_TOLERANCE = 2 / 3000
+// Kriptoda brokerlar narxi tabiiy ravishda ko'proq farq qiladi (BTC da 25-60 USD): chegara 0,2%.
+export const CRYPTO_ENTRY_TOLERANCE = 0.002
+const CRYPTO_SYMBOL = /^(BTC|ETH|LTC|XRP|BCH|SOL|BNB|DOGE|ADA|DOT)/i
 // Narx yomon bo'lsa shuncha kutiladi; narx treyder narxiga qaytsa ochiladi.
 export const ENTRY_WAIT_MS = 60000
 // O'zimizning buyruqdan keyin SL/TP o'zgarishi shu vaqt ichida "qo'lda" deb hisoblanmaydi.
 export const STOP_SETTLE_MS = 2000
 
 // Nusxa ochiladigan eng yomon narx. Kutish paytida chegara — treyder narxining o'zi.
-export function entryLimit(side, traderPrice, waiting = false) {
+export function entryLimit(side, traderPrice, waiting = false, symbol = '') {
   const price = Number(traderPrice) || 0
   if (!(price > 0)) return 0
-  const slack = waiting ? 0 : price * ENTRY_TOLERANCE
+  const slack = waiting ? 0 : price * (CRYPTO_SYMBOL.test(symbol) ? CRYPTO_ENTRY_TOLERANCE : ENTRY_TOLERANCE)
   return Number((side === 'buy' ? price + slack : price - slack).toFixed(8))
 }
 
@@ -103,6 +106,13 @@ export function followStops(prev, trader, copy, now = Date.now()) {
   const traderTp = Number(trader.tp) || 0
   if (state.manualSl) state.traderSl = traderSl
   if (state.manualTp) state.traderTp = traderTp
+  // Foydalanuvchining SL/TP si treydernikidan farqlimi (yoki olib tashlanganmi)?
+  // Farqli bo'lsa, treyder bitimni yopganda bu nusxa yopilmaydi.
+  const differs = (mine, level) => {
+    const want = translateStop(level, trader.price_open, copy.price_open)
+    return Math.abs(mine - want) > Math.max(Math.abs(want), 1) * 5e-6
+  }
+  state.detached = (state.manualSl && differs(sl, traderSl)) || (state.manualTp && differs(tp, traderTp))
   const slMoved = priceChanged(traderSl, state.traderSl)
   const tpMoved = priceChanged(traderTp, state.traderTp)
   if (!slMoved && !tpMoved) return { state, modify: null }
@@ -158,6 +168,12 @@ export function planFollower(traders, followerPositions, ctx = {}) {
   for (const position of followerPositions || []) {
     const ticket = traderTicketFromComment(position.comment)
     if (!ticket || !canClose(ticket)) continue
+    // SL/TP ni o'zi o'zgartirgan nusxa treyder yopganda ochiq qoladi (obunadan chiqilsa - yopiladi).
+    const owner = ownerOf.get(ticket)
+    if (ctx.stops?.get(ticket)?.detached && (owner === undefined || traders.some((t) => t.id === owner))) {
+      actions.push({ type: 'detached', traderTicket: ticket, followerTicket: Number(position.ticket), symbol: position.symbol, side: Number(position.type) === 1 ? 'sell' : 'buy' })
+      continue
+    }
     actions.push({ type: 'close', traderTicket: ticket, followerTicket: Number(position.ticket), symbol: position.symbol, volume: Number(position.volume) })
   }
   return actions

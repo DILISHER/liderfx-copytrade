@@ -80,6 +80,17 @@ const waitingEntry = new Map() // "copierId:traderTicket" -> narx qaytishini kut
 const commandMeta = new Map() // buyruq kaliti -> natija kelganda kerak bo'ladigan ma'lumot
 
 // Ochilmay qolgan nusxa haqida foydalanuvchiga xabar (server botga yuboradi).
+// Treyder yopdi, lekin nusxa foydalanuvchining o'z SL/TP si sabab ochiq qoldi.
+function reportDetached(copierId, action, attempt = 1) {
+  void api(`/api/agent/accounts/${encodeURIComponent(copierId)}/copy-events`, {
+    method: 'POST',
+    body: { kind: 'detached', symbol: action.symbol, side: action.side, ticket: action.followerTicket, sourceTicket: action.traderTicket },
+  }).catch((error) => {
+    if (attempt < 3) setTimeout(() => reportDetached(copierId, action, attempt + 1), 5000)
+    else log('  ochiq qolgan nusxa haqida xabar yuborilmadi:', error.message)
+  })
+}
+
 function reportSkipped(copierId, wait, reason, attempt = 1) {
   void api(`/api/agent/accounts/${encodeURIComponent(copierId)}/copy-events`, {
     method: 'POST',
@@ -96,7 +107,7 @@ function reportedPositions(state) {
   if (!rows?.size) return state.positions
   return state.positions.map((p) => {
     const st = rows.get(traderTicketFromComment(p.comment))
-    return st ? { ...p, manualSl: Boolean(st.manualSl), manualTp: Boolean(st.manualTp), late: st.late || 0 } : p
+    return st ? { ...p, manualSl: Boolean(st.manualSl), manualTp: Boolean(st.manualTp), late: st.late || 0, detached: Boolean(st.detached), traderClosed: Boolean(st.told) } : p
   })
 }
 const ourCloseSent = new Map() // "copierAccountId:traderTicket" -> ts (biz yopgan nusxalar, treyder yopganda)
@@ -1722,7 +1733,7 @@ function copyTick() {
     const locked = new Set(copier.account.lockedTraderIds || [])
     if (locked.size) actions = actions.filter((action) => action.type !== 'open' || !locked.has(ownerOf.get(Number(action.traderTicket))))
     // Pauza: yangi bitim ochilmaydi va o'zgartirilmaydi, lekin treyder yopsa nusxa ham yopiladi.
-    if (copier.account.paused) actions = actions.filter((action) => action.type === 'close')
+    if (copier.account.paused) actions = actions.filter((action) => action.type === 'close' || action.type === 'detached')
     const closeTickets = []
     const closeTraderTickets = []
     for (const action of actions) {
@@ -1730,6 +1741,15 @@ function copyTick() {
         closeTickets.push(Number(action.followerTicket))
         closeTraderTickets.push(Number(action.traderTicket))
         log(`  [copy] close ${action.symbol} ${action.traderTicket} -> ${copier.account.login}`)
+        continue
+      }
+      if (action.type === 'detached') {
+        const st = stops.get(action.traderTicket)
+        if (st && !st.told) {
+          st.told = true
+          log(`  [copy] ${action.symbol} ${action.traderTicket}: treyder yopdi, ${copier.account.login} nusxasida o'z SL/TP bor - ochiq qoldi`)
+          reportDetached(copier.account.id, action)
+        }
         continue
       }
       const key = `${copier.account.id}:${action.type}:${action.traderTicket}`
@@ -1760,7 +1780,7 @@ function copyTick() {
         sendCommand(copier.account.id, {
           cmd: 'open', symbol: action.symbol, side: action.side, volume: action.volume,
           sl: action.sl, tp: action.tp, traderPrice: action.price, comment: action.comment,
-          limit: entryLimit(action.side, action.price, Boolean(wait)),
+          limit: entryLimit(action.side, action.price, Boolean(wait), action.symbol),
         }, key)
         if (!wait) log(`  [copy] ${label} ${action.volume} lot -> ${copier.account.login}`)
       } else if (action.type === 'modify') {

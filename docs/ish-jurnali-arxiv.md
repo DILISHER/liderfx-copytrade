@@ -1,5 +1,17 @@
 # Ish jurnali arxivi
 
+## 2026-12-26 — push, deploy, PC agent yangilandi, hisob papkalari qayta yaratildi
+- `main` va ishchi branch e740f16; Render backend va sayt live. PC: `agent.mjs`, `find_broker.py` o‘rnatildi.
+- Ochiq bitim yo‘qligi tekshirildi; 5 hisob o‘zi qayta yaratildi, broker qidirildi, ulandi (trade_allowed=true).
+- Hajm: hisobga 12–19 MB, umumiy exe 206 MB; eski papkalar (1,3 GB) o‘chirildi.
+- Tekshirilmadi: yangi usulda haqiqiy bitim nusxalash (foydalanuvchi sinov bitimi ochadi).
+- D:\LiderFX da `lfx-*` sinov fayllari va `test-broker` qoldi (o‘chirishga ruxsat so‘ralgan).
+
+## 2026-12-26 — umumiy fayllar xavfsizligi tuzatildi (597c009 da deploy qilindi)
+- `vps/agent.mjs`: grafiklar `MQL5/Profiles` dan tozalanadi; umumiy faqat kod (.mqh/.mq5/.ex5), sozlama/grafik har hisobda alohida.
+- PC sinovi: ikki hisob bir vaqtda (…7897, …1414), har biri o‘z hisobida, 13–14 MB, umumiy fayllar o‘zgarmadi; testlar o‘tdi.
+- Tekshirilmadi: agent ichida to‘liq yo‘l, haqiqiy bitim. Eski hisoblarning MQL5 i hali alohida.
+
 ## 2026-12-25 — yangi hisob diskda 343 MB → ~13 MB (push QILINMAGAN)
 - `vps/agent.mjs`: exe fayllar `D:\LiderFX\mt5-base` dan hardlink; MQL5 qidiruv terminalidan hardlink; nusxa grafiksiz ochiladi; o‘chirilgan hisob papkasi tozalanadi.
 - O‘rnatilgan MT5 endi hisob uchun ishlatilmaydi (yangilanish so‘rardi); eski rejim: `MT5_USE_INSTALLED=1`.

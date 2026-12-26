@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawMt5Chart, moneyAt, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
+import { brokerShiftSec, drawMt5Chart, moneyAt, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
 import { getPositionChart, type Mt5ChartData } from '../backend'
 
 // Ilova ichidagi jonli grafik — MT5 mobil ko‘rinishida, hisobdagi terminalning real shamlari.
@@ -108,11 +108,14 @@ function drawChart(canvas: HTMLCanvasElement, wrap: HTMLDivElement, data: Mt5Cha
     symbol: pos.symbol, side, volume: pos.volume, entry, level: Number(level) || 0,
     current: Number(pos.price_current) || 0, profit: Number(pos.profit) || 0, contract: Number(pos.contract) || 0, currency: data.currency,
   })
+  // Vaqt o‘qi broker soatida emas, foydalanuvchi soatida yoziladi.
+  const brokerShift = rows.length ? brokerShiftSec(rows[rows.length - 1].ts) : null
+  const tsShift = brokerShift === null ? 0 : -new Date().getTimezoneOffset() * 60 - brokerShift
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0)
   drawMt5Chart(ctx, {
     height: H / scale, rows, symbol: pos.symbol, side, volume: pos.volume,
     entry, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
-    openTime: pos.time, slMoney: money(pos.sl), tpMoney: money(pos.tp), currency: data.currency,
+    openTime: pos.time, tsShift, slMoney: money(pos.sl), tpMoney: money(pos.tp), currency: data.currency,
     price: side === 'SELL' ? disp - spread : disp, theme: data.theme ?? DEFAULT_THEME,
   })
 }

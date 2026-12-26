@@ -8,7 +8,7 @@ import { traderAbout, validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
-import { clipCaption, tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, buildOwnStopsText, buildSkippedText, NOTE_BROKER_GAP, NOTE_OWN_STOPS, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { clipCaption, tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, buildOwnStopsText, buildSkippedText, buildDetachedText, NOTE_BROKER_GAP, NOTE_OWN_STOPS, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
@@ -489,6 +489,7 @@ async function ensureUserColumns() {
   const columns = [
     ['agent_token_hash', 'TEXT'],
     ['agent_token_created_at', 'TEXT'],
+    ['tz', 'TEXT'],
   ]
   if (pgPool) {
     for (const [name, definition] of columns) {
@@ -502,6 +503,31 @@ async function ensureUserColumns() {
   }
 }
 await ensureUserColumns()
+
+// O'quvchining vaqt mintaqasi (ilova yuboradi): xabarlardagi vaqt va grafik shunga qarab yoziladi.
+const userTzCache = new Map()
+function validTz(value) {
+  if (typeof value !== 'string' || !value || value.length > 64) return null
+  try { new Intl.DateTimeFormat('en-GB', { timeZone: value }); return value } catch { return null }
+}
+async function saveUserTz(userId, tz) {
+  userTzCache.set(Number(userId), tz)
+  if (pgPool) await pgPool.query('UPDATE users SET tz = $1 WHERE id = $2', [tz, userId])
+  else db.prepare('UPDATE users SET tz = ? WHERE id = ?').run(tz, userId)
+}
+async function userTz(userId) {
+  const key = Number(userId)
+  if (userTzCache.has(key)) return userTzCache.get(key)
+  let tz = null
+  try {
+    const row = pgPool
+      ? (await pgPool.query('SELECT tz FROM users WHERE id = $1', [userId])).rows[0]
+      : db.prepare('SELECT tz FROM users WHERE id = ?').get(userId)
+    tz = validTz(row?.tz)
+    userTzCache.set(key, tz)
+  } catch (e) { console.error('[tz]', e.message) }
+  return tz
+}
 
 // Telegram IDlari 2^31 dan katta bo'lishi mumkin (masalan 5524653337) — INTEGER sig'dirmaydi.
 async function ensureBigIntUserIds() {
@@ -944,6 +970,8 @@ function cleanPositions(input) {
       manualSl: item.manualSl === true,
       manualTp: item.manualTp === true,
       late: Math.max(0, Math.min(3600, Math.round(numOr0(item.late)))),
+      detached: item.detached === true,
+      traderClosed: item.traderClosed === true,
     })
   }
   return out
@@ -1327,20 +1355,12 @@ async function telegramFetch(url, options, timeoutMs = 15000) {
   }
 }
 
-// Matnda <tg-time> bo'lsa, HTML rejimi qo'yiladi (vaqt o'quvchining mintaqasida chiqishi uchun).
-function withHtmlMode(payload) {
-  const hasTime = (text) => typeof text === 'string' && text.includes('<tg-time ')
-  if (payload?.media && hasTime(payload.media.caption)) return { ...payload, media: { ...payload.media, parse_mode: 'HTML' } }
-  if (hasTime(payload?.caption) || hasTime(payload?.text)) return { ...payload, parse_mode: 'HTML' }
-  return payload
-}
-
 async function tgSend(method, payload, timeoutMs = 15000) {
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(withHtmlMode(payload)),
+    body: JSON.stringify(payload),
   }, timeoutMs)
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
@@ -1408,8 +1428,18 @@ async function saveSourceTicket(tr) {
   } catch (e) { console.error('[sourceTicket]', e.message) }
 }
 
-async function persistTracker(tr) {
-  if (!tr) return
+const persistQueue = new Map()
+// Bitta bitim yozuvlari navbat bilan: eski holat yangisining ustidan yozilib qolmasin.
+function persistTracker(tr) {
+  if (!tr) return Promise.resolve()
+  const key = `${tr.accountId}:${tr.ticket}`
+  const next = (persistQueue.get(key) || Promise.resolve()).then(() => writeTracker(tr))
+  persistQueue.set(key, next)
+  void next.finally(() => { if (persistQueue.get(key) === next) persistQueue.delete(key) })
+  return next
+}
+
+async function writeTracker(tr) {
   try {
     const hist = JSON.stringify(tr.modHistory ?? [])
     if (pgPool) {
@@ -1568,7 +1598,10 @@ function trackUpdate(accountId, pos) {
   if (!tr) return { crossed: false, slChanged: false, tpChanged: false }
   // Server qayta ishga tushgan yoki oldin ochilgan nusxa: manba ticketini jonli izohdan to'ldiramiz.
   if (!tr.sourceTicket && (tr.sourceTicket = traderTicketFromComment(pos.comment))) void saveSourceTicket(tr)
-  const wasProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
+  const wasProtected = tr.entry > 0 && tr.sl > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
+  // Birinchi marta qo'yilgan SL/TP "o'zgartirildi" deb yozilmaydi (yuqoridagi SL/TP qatorida ko'rinadi).
+  const hadSl = tr.sl > 0
+  const hadTp = tr.tp > 0
   const newSl = Number(pos.sl) || 0
   const newTp = Number(pos.tp) || 0
   let slChanged = false
@@ -1576,12 +1609,12 @@ function trackUpdate(accountId, pos) {
   // 0 qiymat = vaqtincha ko'rinmagan: eski SL/TP xabarda saqlanib qoladi (o'chib ketmaydi).
   if (newSl > 0 && newSl !== tr.sl) { tr.sl = newSl; slChanged = true }
   if (newTp > 0 && newTp !== tr.tp) { tr.tp = newTp; tpChanged = true }
-  const nowProtected = tr.entry > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
+  const nowProtected = tr.entry > 0 && tr.sl > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   if (!Array.isArray(tr.modHistory)) tr.modHistory = []
   // Qo'lda o'zgartirilgan maydon tarixda alohida ('own') yoziladi.
   if (nowProtected && !wasProtected) tr.modHistory.push({ t: Date.now(), kind: 'xavfsiz', price: tr.sl })
-  else if (slChanged && !pos.manualSl) tr.modHistory.push({ t: Date.now(), kind: 'sl', price: tr.sl })
-  if (tpChanged && !pos.manualTp) tr.modHistory.push({ t: Date.now(), kind: 'tp', price: tr.tp })
+  else if (slChanged && hadSl && !pos.manualSl) tr.modHistory.push({ t: Date.now(), kind: 'sl', price: tr.sl })
+  if (tpChanged && hadTp && !pos.manualTp) tr.modHistory.push({ t: Date.now(), kind: 'tp', price: tr.tp })
   while (tr.modHistory.length > 10) tr.modHistory.shift()
   tr.lastPrice = Number(pos.price_current) || tr.lastPrice
   if (Number(pos.contract) > 0) tr.contract = Number(pos.contract)
@@ -1596,9 +1629,9 @@ function markOwnStops(accountId, pos) {
   const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
   if (!tr) return false
   if (!Array.isArray(tr.modHistory)) tr.modHistory = []
-  const value = `${pos.manualSl ? Number(pos.sl) || 0 : ''}|${pos.manualTp ? Number(pos.tp) || 0 : ''}`
+  const value = `${pos.manualSl ? Number(pos.sl) || 0 : ''}|${pos.manualTp ? Number(pos.tp) || 0 : ''}|${pos.detached ? 1 : 0}`
   if ([...tr.modHistory].reverse().find((h) => h.kind === 'own')?.value === value) return false
-  tr.modHistory.push({ t: Date.now(), kind: 'own', value })
+  tr.modHistory.push({ t: Date.now(), kind: 'own', value, detached: Boolean(pos.detached) })
   while (tr.modHistory.length > 10) tr.modHistory.shift()
   void persistTracker(tr)
   return true
@@ -1607,7 +1640,7 @@ function markOwnStops(accountId, pos) {
 async function notifyOwnStops(account, pos) {
   if (!BOT_TOKEN || !account || await botMuted(account.user_id)) return
   const replyTo = tradeTrackers.get(trackerKey(account.id, pos.ticket))?.openMessageId
-  const text = buildOwnStopsText({ symbol: pos.symbol, side: Number(pos.type) === 1 ? 'SELL' : 'BUY', sl: pos.sl, tp: pos.tp, manualSl: pos.manualSl, manualTp: pos.manualTp })
+  const text = buildOwnStopsText({ symbol: pos.symbol, side: Number(pos.type) === 1 ? 'SELL' : 'BUY', sl: pos.sl, tp: pos.tp, manualSl: pos.manualSl, manualTp: pos.manualTp, detached: pos.detached })
   await enqueueBotSend(() => tgSend('sendMessage', { chat_id: account.user_id, text, ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) }), 'low')
     .catch((error) => console.error('[bot] SL/TP ogohlantirishi yuborilmadi:', error.message))
 }
@@ -1721,7 +1754,7 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null
   form.append('chat_id', String(chatId))
   form.append('caption', clipCaption(caption))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
-  const mode = parseMode ?? withHtmlMode({ caption }).parse_mode
+  const mode = parseMode
   if (mode) form.append('parse_mode', mode)
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
@@ -1763,12 +1796,12 @@ async function channelEdit(chatId, messageId, msg) {
   }), 'low')
 }
 
-function openMessage(account, pos, candles, theme) {
+function openMessage(account, pos, candles, theme, tz) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
-    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency,
+    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency, tz,
   }
   const openedAtMs = openedAtOf(pos)
   const contract = contractFor(pos, pos.symbol)
@@ -1779,13 +1812,14 @@ function openMessage(account, pos, candles, theme) {
     slExpLoss: -expectedAt(Number(pos.price_open) || 0, Number(pos.sl) || 0, side, pos.volume, contract),
     origin: originEmojiFor(account, pos),
     late: pos.late,
+    tz,
   })
   return { caption, trade, candles, buf: mt5ChartBuffer(trade, candles) }
 }
 
 async function sendTradeWidget(account, pos, candles, theme) {
   if (await botMuted(account.user_id)) return null
-  const { caption, trade, buf } = openMessage(account, pos, candles, theme)
+  const { caption, trade, buf } = openMessage(account, pos, candles, theme, await userTz(account.user_id))
   const keyboard = tradeKeyboard(account.id, account.role)
   if (buf) {
     try {
@@ -1863,7 +1897,8 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const breakevenMoved = Boolean(tr && tr.initialSl !== tr.sl && (side === 'BUY' ? tr.sl >= entry : tr.sl <= entry))
   const saveAt = saveMarks.get(account.id) || 0
   const isSaveClose = saveAt > 0 && closedAt - saveAt >= 0 && closedAt - saveAt < 120000
-  const traderClosedRecently = account.role === 'copier' && recentCloses.some(
+  // O'z SL/TP si sabab ochiq qolgan nusxa treyder yopishi bilan yopilmaydi.
+  const traderClosedRecently = account.role === 'copier' && !tr?.modHistory?.some((h) => h.kind === 'own' && h.detached) && recentCloses.some(
     (item) => item.role === 'trader' && item.symbol === tradeSymbol && item.side === side && closedAt - item.closedAt >= 0 && closedAt - item.closedAt < 180000,
   )
   let cause = 'manual'
@@ -1875,6 +1910,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   recentCloses.push({ symbol: tradeSymbol, side, closedAt, role: account.role })
   while (recentCloses.length && closedAt - recentCloses[0].closedAt > 600000) recentCloses.shift()
   const contract = contractFor(info.contract ? info : tr, tradeSymbol)
+  const tz = await userTz(account.user_id)
   const origin = account.role === 'copier' && (cause === 'manual' || cause === 'save') ? '🙋' : originEmojiFor(account, info, tr)
   const note = await copyCloseNote(account, tr, cause).catch((error) => { console.error('[bot] izoh:', error.message); return '' })
   const body = cause === 'save'
@@ -1887,12 +1923,13 @@ async function notifyClosedTrade(account, info, candlesMap) {
       tpExpProfit: expectedAt(entry, tp, side, info.volume ?? tr?.volume ?? 0, contract),
       slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
       origin,
+      tz,
     })
   const caption = note ? `${body}\n\n${note}` : body
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
-    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency,
+    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency, tz,
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
   if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
@@ -1916,7 +1953,7 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
   const form = new FormData()
   form.append('chat_id', String(chatId))
   form.append('message_id', String(messageId))
-  form.append('media', JSON.stringify(withHtmlMode({ media: { type: 'photo', media: 'attach://chart.png', caption: clipCaption(caption) } }).media))
+  form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: clipCaption(caption) }))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
   form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, { method: 'POST', body: form })
@@ -1946,6 +1983,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const side = Number(pos.type) === 1 ? 'SELL' : 'BUY'
   const changedAtMs = Date.now()
   const changeHistory = tr?.modHistory ?? []
+  const tz = await userTz(account.user_id)
   const contract = contractFor(pos, pos.symbol)
   const entry = Number(pos.price_open) || 0
   const effSl = Number(pos.sl) > 0 ? Number(pos.sl) : (tr?.sl || 0)
@@ -1959,16 +1997,17 @@ async function notifyModify(account, pos, candlesMap, kind) {
     origin: originEmojiFor(account, pos, tr),
     changeHistory,
     late: pos.late,
+    tz,
   })
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
     current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open', theme: await chartThemeFor(account.id),
-    openTime: pos.time, contract, currency: account.currency,
+    openTime: pos.time, contract, currency: account.currency, tz,
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
   if (toChannel) {
     const msg = { caption, trade, candles: candlesMap?.[pos.symbol], buf }
-    const note = buildSlChangeCaption({ symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs, origin: originEmojiFor(account, pos, tr) })
+    const note = buildSlChangeCaption({ symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs, origin: originEmojiFor(account, pos, tr), tz })
     void channels.publish(account.user_id, 'edit', { accountId: account.id, ticket: pos.ticket }, msg, { ...msg, caption: note })
   }
   if (muted) return
@@ -2007,7 +2046,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   if (closedTrades.has(key)) return
   const slCaption = buildSlChangeCaption({
     symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs,
-    origin: originEmojiFor(account, pos, tr),
+    origin: originEmojiFor(account, pos, tr), tz,
   })
   // Yangi xabar tugmalarni oladi: eskisidan olib tashlanadi; bitim shu orada yopilsa — yangisidan ham.
   const moveButtons = async (messageId) => {
@@ -2053,7 +2092,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       openAttempted.set(okey, Date.now())
       // Treyderning o'z bitimi uning kanallariga ham ketadi (nusxa bitimlar emas).
       if (account.role === 'trader' && !isCopyPosition(pos)) {
-        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol], theme))
+        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol], theme, await userTz(account.user_id)))
       }
       try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
@@ -2407,7 +2446,7 @@ const server = http.createServer(async (req, res) => {
       if (!BOT_TOKEN) return send(res, 503, { ok: false, error: 'BOT_TOKEN sozlanmagan' })
       if (!SESSION_SECRET) return send(res, 503, { ok: false, error: 'SESSION_SECRET sozlanmagan' })
 
-      const { initData, deviceId: rawDevice, platform } = await readJson(req)
+      const { initData, deviceId: rawDevice, platform, tz: rawTz } = await readJson(req)
       if (!initData || typeof initData !== 'string') return send(res, 400, { ok: false, error: 'initData kerak' })
 
       // Maxfiy data faqat serverda; initDataUnsafe ishonchsiz sifatida ishlatilmaydi.
@@ -2437,6 +2476,8 @@ const server = http.createServer(async (req, res) => {
       if (!allowed) {
         return send(res, 403, { ok: false, code: 'device_revoked', error: 'Bu qurilma hisobdan chiqarib tashlangan' })
       }
+      const tz = validTz(rawTz)
+      if (tz) await saveUserTz(user.id, tz).catch((error) => console.error('[tz]', error.message))
       const session = createSession(user.id, deviceId)
       return send(res, 200, {
         ok: true,
@@ -2617,16 +2658,20 @@ const server = http.createServer(async (req, res) => {
       const auth = await verifyAgentToken(req)
       if (!auth.ok) return send(res, auth.code, { ok: false, error: auth.error })
       const body = await readJson(req)
-      if (body.kind !== 'skipped') return send(res, 400, { ok: false, error: 'kind yaroqsiz' })
+      if (!['skipped', 'detached'].includes(body.kind)) return send(res, 400, { ok: false, error: 'kind yaroqsiz' })
       if (!(await agentCanAccessAccount(auth, copyEventMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
       const account = await getAccountBasic(copyEventMatch[1])
       if (account && BOT_TOKEN && !(await botMuted(account.user_id))) {
-        const text = buildSkippedText({
-          symbol: String(body.symbol ?? '').slice(0, 32), side: body.side === 'sell' ? 'SELL' : 'BUY',
-          traderPrice: Number(body.traderPrice) || 0, price: Number(body.price) || 0, reason: String(body.reason ?? ''),
-        })
-        void enqueueBotSend(() => tgSend('sendMessage', { chat_id: account.user_id, text }))
-          .catch((error) => console.error('[bot] ochilmagan bitim xabari yuborilmadi:', error.message))
+        const symbol = String(body.symbol ?? '').slice(0, 32)
+        const side = body.side === 'sell' ? 'SELL' : 'BUY'
+        const text = body.kind === 'detached'
+          ? buildDetachedText({ symbol, side })
+          : buildSkippedText({
+            symbol, side, traderPrice: Number(body.traderPrice) || 0, price: Number(body.price) || 0, reason: String(body.reason ?? ''),
+          })
+        const replyTo = body.kind === 'detached' ? tradeTrackers.get(trackerKey(account.id, Number(body.ticket)))?.openMessageId : null
+        void enqueueBotSend(() => tgSend('sendMessage', { chat_id: account.user_id, text, ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) }))
+          .catch((error) => console.error('[bot] nusxa haqida xabar yuborilmadi:', error.message))
       }
       return send(res, 200, { ok: true })
     }

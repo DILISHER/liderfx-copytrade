@@ -11,16 +11,16 @@ test('ochilish bilmasi: O‘zgartirildi tarixi abzasda, narx va vaqt bilan', () 
   const alines = abs.split('\n')
   const ahead = alines.indexOf("✏️ O'zgartirildi:")
   assert.ok(ahead > alines.indexOf('🟢 OCHILDI'))
-  assert.equal(alines[ahead + 1], `🛑 SL 2662.00 · ${tgClock(1733700600000)}`)
-  assert.equal(alines[ahead + 2], `🎯 TP 2620.00 · ${tgClock(1733701200000)}`)
-  assert.equal(alines[ahead + 3], `🛡️ XAVFSIZ 2648.00 · ${tgClock(1733701800000)}`)
-  assert.equal(alines.at(-1), `🛡️ XAVFSIZ 2648.00 · ${tgClock(1733701800000)}`)
+  assert.equal(alines[ahead + 1], `🛑 SL 2662.00 · ${clockText(1733700600000)}`)
+  assert.equal(alines[ahead + 2], `🎯 TP 2620.00 · ${clockText(1733701200000)}`)
+  assert.equal(alines[ahead + 3], `🛡️ XAVFSIZ 2648.00 · ${clockText(1733701800000)}`)
+  assert.equal(alines.at(-1), `🛡️ XAVFSIZ 2648.00 · ${clockText(1733701800000)}`)
 })
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, commandTypeForAction, clipCaption, tgClock, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
+  brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, commandTypeForAction, clipCaption, clockText, fmtClock, fmtDuration, isCopyPosition, parseCommandCallback, tradeCaption, tradeKeyboard,
 } from './bot.mjs'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -105,7 +105,7 @@ test('ochilish: SELL qator, ENTRY/Lot, bo‘sh qator, TP (+kutilgan), SL (-kutil
   assert.equal(lines[4], '')
   assert.equal(lines[5], '🎯 TP: 2647.12  +600💲')
   assert.equal(lines[6], '🛑 SL: 2652.12  -400💲')
-  assert.match(lines[7], /^🕔 Open: <tg-time unix="\d+" format="t">\d{2}:\d{2} \(Toshkent\)<\/tg-time>$/)
+  assert.match(lines[7], /^🕔 Open: \d{2}:\d{2} \(Toshkent\)$/)
   assert.equal(lines[8], '')
   assert.equal(lines[9], '🟢 OCHILDI')
 })
@@ -124,8 +124,8 @@ test('yopilish SL: sabab, ENTRY narxlari, davomiylik — ortiqchasi yo‘q', () 
   assert.equal(lines[3], '')
   assert.equal(lines[4], '<b>🤬 SL ga tegib yopildi · 🩸 -238.60💲🩸</b>')
   assert.equal(lines[5], '')
-  assert.match(lines[6], /^📌 Open: <tg-time unix="\d+" format="t">\d{2}:\d{2} \(Toshkent\)<\/tg-time>$/)
-  assert.match(lines[7], /^🕐 Close: <tg-time unix="\d+" format="t">\d{2}:\d{2} \(Toshkent\)<\/tg-time>$/)
+  assert.match(lines[6], /^📌 Open: \d{2}:\d{2} \(Toshkent\)$/)
+  assert.match(lines[7], /^🕐 Close: \d{2}:\d{2} \(Toshkent\)$/)
   assert.equal(lines[8], '🕛 35 daqiqa')
   assert.equal(lines[9], '')
   assert.equal(lines[10], '🔴 BITIM YOPILDI')
@@ -161,11 +161,13 @@ test('brokerOffsetMs: broker soati farqi hisobga olinadi, eski vaqt o‘zgarmayd
   assert.equal(brokerOffsetMs(0, now), 0)
 })
 
-test('vaqt o‘quvchining mintaqasida chiqadi; uzun matn teg o‘rtasidan kesilmaydi', () => {
-  assert.equal(tgClock(Date.UTC(2026, 11, 26, 17, 2)), '<tg-time unix="1798304520" format="t">22:02 (Toshkent)</tg-time>')
-  const long = Array.from({ length: 60 }, (_, i) => `🛑 SL ${i} · ${tgClock(1733700600000)}`).join('\n')
-  const clipped = clipCaption(long)
-  assert.ok(clipped.replace(/<[^>]+>/g, '').length <= 1024)
-  assert.equal(clipped.split('<tg-time ').length, clipped.split('</tg-time>').length)
-  assert.ok(buildOpenCaption({ symbol: 'A<B', side: 'BUY', volume: 1, entry: 1, openedAtMs: 1733700600000 }).includes('A&lt;B'))
+test('vaqt oddiy matn: foydalanuvchi mintaqasida, noma’lum bo‘lsa Toshkent', () => {
+  const ms = Date.UTC(2026, 11, 26, 17, 2)
+  assert.equal(clockText(ms), '22:02 (Toshkent)')
+  assert.equal(clockText(ms, 'Europe/London'), '17:02')
+  const caption = buildOpenCaption({ symbol: 'BTCUSD', side: 'BUY', volume: 1, entry: 1, openedAtMs: ms, tz: 'Asia/Dubai' })
+  assert.match(caption, /🕔 Open: 21:02/)
+  assert.doesNotMatch(caption, /<tg-time/)
+  const long = Array.from({ length: 80 }, (_, i) => `🛑 SL ${i} · ${clockText(ms)}`).join('\n')
+  assert.ok(clipCaption(long).length <= 1024)
 })

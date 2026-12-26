@@ -70,6 +70,23 @@ test('nusxa: qo‘lda SL/TP, kechikib ochilish, ochilmaslik va broker farqi izoh
     await call('cp', 'copy-events', { kind: 'skipped', reason: 'timeout', symbol: 'XAUUSD', side: 'buy', traderPrice: 3000, price: 3002.6, sourceTicket: 9 })
     await sleep(1500)
     assert.ok(texts().some((t) => t.includes('Bitim sizda ochilmadi') && t.includes('3002.6') && t.includes('1 daqiqa')), 'ochilmadi xabari')
+
+    // Birinchi qo'yilgan SL/TP "o'zgartirildi" deb chiqmaydi; keyingi o'zgarish chiqadi. SELL ham xavfsiz deb sanalmaydi.
+    const mine = () => texts().filter((t) => t.includes('7777.00') || t.includes('6666.00'))
+    const sell = (sl, tp) => pos(20, { type: 1, price_open: 7000, price_current: 7000, sl, tp })
+    await call('cp', 'positions', { positions: [sell(0, 0)] })
+    await sleep(1500)
+    await call('cp', 'positions', { positions: [sell(7777, 6666)] })
+    await sleep(2500)
+    assert.ok(mine().length >= 1, 'SL/TP xabarda ko‘rinadi')
+    assert.ok(!mine().some((t) => t.includes("O'zgartirildi") || t.includes('XAVFSIZ❗')), mine().join('\n---\n'))
+    await call('cp', 'positions', { positions: [sell(7778, 6666)] })
+    await sleep(2500)
+    assert.ok(texts().some((t) => t.includes("O'zgartirildi") && t.includes('SL 7778.00')))
+
+    await call('cp', 'copy-events', { kind: 'detached', symbol: 'XAUUSD', side: 'buy', ticket: 20, sourceTicket: 10 })
+    await sleep(1500)
+    assert.ok(texts().some((t) => t.includes('sizniki OCHIQ qoldi')), 'ochiq qoldi xabari')
     db.close()
   } finally {
     server.kill()

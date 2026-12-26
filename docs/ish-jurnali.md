@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 (23:55) — o'z SL/TP, vaqt, XM (push QILINMAGAN)
+- O'z SL/TP si treydernikidan farqli/olib tashlangan nusxa treyder yopganda ochiq qoladi (bot + Portfel ogohlantiradi).
+- Botda vaqt oddiy matn (users.tz, ilovadan); grafik o'qi ham foydalanuvchi soatida. Birinchi SL/TP "o'zgartirildi" emas.
+- Kriptoda kirish chegarasi 0,2% (XM BTC ochilmayotgan edi). XM SL Exness'dan oldin tegishi broker narxi — o'zgartirilmadi.
+- Fayllar: vps/copy.mjs, agent.mjs, server/{bot,index,mt5-chart}.mjs, shared/mt5-draw, src/*. Testlar va e2e (soxta MT5) o'tdi.
+- Tekshirilmagan: haqiqiy MT5/Telegram. Keyingi: ko'rib «push qil» (server, sayt, agent: agent.mjs + copy.mjs).
+
 ## 2026-12-26 — nusxalash qoidalari: kirish narxi, qo'lda SL/TP, izohlar (DEPLOY QILINDI)
 - SL/TP treyder qo'ygan narxda qoladi; faqat treyder o'zgartirganda modify (foydalanuvchiniki qaytarilmaydi, soniyalik modify aylanasi yo'q).
 - Narx 2/3000 dan yomon bo'lsa 1 daqiqa kutiladi, treyder narxiga qaytsa ochiladi; SL surilsa/vaqt o'tsa ochilmaydi.
@@ -86,15 +93,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - `server/index.mjs`, `server/bot.mjs`: vaqt haqiqiy vaqtga o‘tkaziladi; Telegramga 3 marta qayta urinish.
 - `vps/mt5_worker.py`: yopilgan bitim tarixi oralig‘i ±1 kun (PC agentga ham o‘rnatish kerak).
 - Testlar o‘tdi; jonli bitimda tekshirilmagan. «Funded Pips Uzb» boshqa Telegram hisobidan ulangan — xabar bormaydi.
-
-## 2026-12-26 — push, deploy, PC agent yangilandi, hisob papkalari qayta yaratildi
-- `main` va ishchi branch e740f16; Render backend va sayt live. PC: `agent.mjs`, `find_broker.py` o‘rnatildi.
-- Ochiq bitim yo‘qligi tekshirildi; 5 hisob o‘zi qayta yaratildi, broker qidirildi, ulandi (trade_allowed=true).
-- Hajm: hisobga 12–19 MB, umumiy exe 206 MB; eski papkalar (1,3 GB) o‘chirildi.
-- Tekshirilmadi: yangi usulda haqiqiy bitim nusxalash (foydalanuvchi sinov bitimi ochadi).
-- D:\LiderFX da `lfx-*` sinov fayllari va `test-broker` qoldi (o‘chirishga ruxsat so‘ralgan).
-
-## 2026-12-26 — umumiy fayllar xavfsizligi tuzatildi (597c009 da deploy qilindi)
-- `vps/agent.mjs`: grafiklar `MQL5/Profiles` dan tozalanadi; umumiy faqat kod (.mqh/.mq5/.ex5), sozlama/grafik har hisobda alohida.
-- PC sinovi: ikki hisob bir vaqtda (…7897, …1414), har biri o‘z hisobida, 13–14 MB, umumiy fayllar o‘zgarmadi; testlar o‘tdi.
-- Tekshirilmadi: agent ichida to‘liq yo‘l, haqiqiy bitim. Eski hisoblarning MQL5 i hali alohida.

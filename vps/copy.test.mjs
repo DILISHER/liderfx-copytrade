@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader, entryLimit, followStops, newStopState } from './copy.mjs'
+import { planActions, copyLot, roundLot, commentFor, traderTicketFromComment, translateStop, COPY_MAGIC, currencyFactor, normalizeBalance, followsTrader, entryLimit, followStops, newStopState , planFollower } from './copy.mjs'
 
 test('roundLot: qadam va chegaralar', () => {
   assert.equal(roundLot(0.014), 0.01)
@@ -173,4 +173,31 @@ test('followStops: broker SL ni yaxlitlagan yoki surgan bo‘lsa, qayta-qayta mo
   r = followStops(r.state, trader, copy, 9000)
   assert.equal(r.modify, null)
   assert.equal(r.state.manualSl, false)
+})
+
+test('o‘z SL/TP li nusxa treyder yopganda yopilmaydi; teng yoki tegilmagan bo‘lsa yopiladi', () => {
+  const trader = { id: 't', ready: true, balance: 1000, positions: [{ ticket: 11, symbol: 'XAUUSD', type: 0, volume: 0.1, price_open: 3000, sl: 2990, tp: 3020 }] }
+  const copy = { ticket: 99, symbol: 'XAUUSD', type: 0, volume: 0.1, price_open: 3000, sl: 2990, tp: 3020, comment: 'LF:11' }
+  const run = (changed, now) => {
+    const stops = new Map(); const ownerOf = new Map()
+    const ctx = () => ({ stops, ownerOf, followerBalance: 1000 })
+    planFollower([trader], [copy], { ...ctx(), now: 1000 })
+    planFollower([trader], [{ ...copy, ...changed }], { ...ctx(), now })
+    return planFollower([{ ...trader, positions: [] }], [{ ...copy, ...changed }], { ...ctx(), now: now + 1000 }).map((a) => a.type)
+  }
+  assert.deepEqual(run({}, 9000), ['close'])
+  assert.deepEqual(run({ sl: 2980 }, 9000), ['detached'])
+  assert.deepEqual(run({ sl: 0 }, 9000), ['detached'])
+  assert.deepEqual(run({ tp: 3050 }, 9000), ['detached'])
+  // Obunadan chiqilsa (egasi ro‘yxatda yo‘q) nusxa yopiladi.
+  const stops = new Map([[11, { detached: true }]])
+  const out = planFollower([{ id: 'x', ready: true, balance: 1, positions: [] }], [copy], { stops, ownerOf: new Map([[11, 't']]) })
+  assert.deepEqual(out.map((a) => a.type), ['close'])
+})
+
+test('kirish chegarasi: kriptoda 0,2%, oltinda 0,067%', () => {
+  assert.equal(entryLimit('buy', 3000, false, 'XAUUSDm'), 3002)
+  assert.equal(entryLimit('buy', 50000, false, 'BTCUSD'), 50100)
+  assert.equal(entryLimit('sell', 50000, false, 'BTCUSDm'), 49900)
+  assert.equal(entryLimit('buy', 50000, true, 'BTCUSD'), 50000)
 })

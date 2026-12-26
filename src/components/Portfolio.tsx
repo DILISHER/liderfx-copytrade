@@ -298,7 +298,8 @@ export function Portfolio() {
                         </button>
                       )}
                       </div>
-                      {isCopy && (pos.manualSl || pos.manualTp) && <p className="own-note">✋ {OWN_STOPS_WARNING}</p>}
+                      {isCopy && pos.traderClosed && <p className="own-note">🔓 Treyder bitimni yopgan. SL/TP ni o‘zgartirganingiz uchun sizniki ochiq — o‘zingiz yoping.</p>}
+                      {isCopy && !pos.traderClosed && pos.detached && <p className="own-note">✋ {OWN_STOPS_WARNING}</p>}
                       {isCopy && Number(pos.late) > 0 && <p className="own-note muted">⏳ Broker narxi farqi sababli {pos.late} soniya kechikib ochilgan.</p>}
                       {closeKey === rowKey && (
                         <div className="pos-ask">

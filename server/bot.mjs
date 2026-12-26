@@ -127,20 +127,20 @@ export function tradeCaption({ symbol, side, volume, entry, current, sl, tp, pro
 // Kod bir marta yuboriladi, bot har 3 soniyada chat_data ni yangilab boradi (≤1024 bayt).
 // Vijet canvasda shamlarni chizadi va narxni rAF bilan silliq animatsiya qiladi.
 
-const clockFmt = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
-
-export function fmtClock(ms) {
-  const date = new Date(Number(ms))
-  return Number.isFinite(date.getTime()) ? clockFmt.format(date) : '--:--'
+const clockFmts = new Map()
+function clockFmtFor(tz) {
+  if (!clockFmts.has(tz)) clockFmts.set(tz, new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
+  return clockFmts.get(tz)
 }
 
-// Har kim o'z vaqtini ko'radi: Telegram unix vaqtni o'quvchining mintaqasida chiqaradi (HTML rejimi).
-// Buni qo'llamaydigan eski ilovada ichki matn — Toshkent vaqti — ko'rinadi.
-export function tgClock(ms) {
-  const sec = Math.floor(Number(ms) / 1000)
-  return sec > 0 ? `<tg-time unix="${sec}" format="t">${fmtClock(ms)} (Toshkent)</tg-time>` : fmtClock(ms)
+export function fmtClock(ms, tz) {
+  const date = new Date(Number(ms))
+  return Number.isFinite(date.getTime()) ? clockFmtFor(tz || 'Asia/Tashkent').format(date) : '--:--'
+}
+
+// Vaqt oddiy matn: o'quvchining mintaqasida (ilovadan olinadi). Noma'lum bo'lsa Toshkent vaqti, belgisi bilan.
+export function clockText(ms, tz) {
+  return tz ? fmtClock(ms, tz) : `${fmtClock(ms)} (Toshkent)`
 }
 
 // Telegram chegarasi ko'rinadigan matnga qo'yiladi: teg o'rtasidan kesilib xabar rad etilmasin.
@@ -209,7 +209,7 @@ function fmtSignedMoney(value) {
   return `${n >= 0 ? '+' : ''}${fmtMoney(n)}`
 }
 
-export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changeHistory, late }) {
+export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAtMs, isCopy, tpExpProfit, slExpLoss, origin, changeHistory, late, tz }) {
   const d = priceDigits(entry)
   const lines = [
     `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${escapeHtml(symbol)}${isCopy ? ' · 🔁' : ''}${origin ? ' ' + origin : ''}`,
@@ -220,7 +220,7 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
   ]
   if (Number(tp) > 0) lines.push(`🎯 TP: ${fmtPrice(tp, d)}  ${fmtSignedMoney(tpExpProfit)}💲`)
   if (Number(sl) > 0) lines.push(`🛑 SL: ${fmtPrice(sl, d)}  -${fmtMoney(slExpLoss)}💲`)
-  lines.push(`🕔 Open: ${tgClock(openedAtMs)}`)
+  lines.push(`🕔 Open: ${clockText(openedAtMs, tz)}`)
   lines.push('', '🟢 OCHILDI')
   if (Number(late) > 0) lines.push('', `⏳ Broker narxi farqi sababli kechikib ochildi: narx treyder narxiga ${Math.round(late)} soniyada qaytdi.`)
   if (Array.isArray(changeHistory) && changeHistory.length) {
@@ -228,18 +228,18 @@ export function buildOpenCaption({ symbol, side, volume, entry, sl, tp, openedAt
     for (const h of changeHistory.slice(-10)) {
       const icon = h.kind === 'xavfsiz' ? '🛡️' : h.kind === 'tp' ? '🎯' : '🛑'
       if (h.kind === 'own') {
-        lines.push(`✋ O'zingiz o'zgartirdingiz · ${tgClock(h.t)}`)
+        lines.push(`✋ O'zingiz o'zgartirdingiz · ${clockText(h.t, tz)}`)
         continue
       }
       const label = h.kind === 'xavfsiz' ? 'XAVFSIZ' : h.kind === 'tp' ? 'TP' : 'SL'
       const pricePart = h.price != null && Number.isFinite(Number(h.price)) ? ` ${fmtPrice(h.price, d)}` : ''
-      lines.push(`${icon} ${label}${pricePart} · ${tgClock(h.t)}`)
+      lines.push(`${icon} ${label}${pricePart} · ${clockText(h.t, tz)}`)
     }
   }
   return lines.join('\n')
 }
 
-export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, origin }) {
+export function buildCloseCaption({ symbol, side, volume, entry, closePrice, profit, openedAtMs, closedAtMs, cause, isCopy, origin, tz }) {
   const d = priceDigits(entry)
   const p = Number(profit) || 0
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -260,8 +260,8 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
     '',
     `<b>${causeLine}</b>`,
     '',
-    ...(openedAtMs > 0 ? [`📌 Open: ${tgClock(openedAtMs)}`] : []),
-    `🕐 Close: ${tgClock(closedAtMs)}`,
+    ...(openedAtMs > 0 ? [`📌 Open: ${clockText(openedAtMs, tz)}`] : []),
+    `🕐 Close: ${clockText(closedAtMs, tz)}`,
     ...(openedAtMs > 0 ? [`🕛 ${fmtDuration(closedAtMs - openedAtMs)}`] : []),
     '',
     '🔴 BITIM YOPILDI',
@@ -269,7 +269,7 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
 }
 
 // Nusxalovchi SL/TP ni o'zi o'zgartirganda.
-export function buildOwnStopsText({ symbol, side, sl, tp, manualSl, manualTp }) {
+export function buildOwnStopsText({ symbol, side, sl, tp, manualSl, manualTp, detached }) {
   const d = priceDigits(Number(sl) || Number(tp) || 1)
   const value = (v) => (Number(v) > 0 ? fmtPrice(v, d) : "olib tashlandi")
   const fields = [manualSl ? 'SL' : null, manualTp ? 'TP' : null].filter(Boolean).join(' va ')
@@ -279,8 +279,21 @@ export function buildOwnStopsText({ symbol, side, sl, tp, manualSl, manualTp }) 
     ...(manualSl ? [`🛑 SL: ${value(sl)}`] : []),
     ...(manualTp ? [`🎯 TP: ${value(tp)}`] : []),
     '',
-    `Endi bu bitimda treyder ${fields} ni o'zgartirsa, sizniki o'zgarmaydi. Treyder bitimni yopsa, sizniki ham yopiladi.`,
+    detached
+      ? `Endi bu bitimda treyder ${fields} ni o'zgartirsa, sizniki o'zgarmaydi. Treyder bitimni yopsa ham sizniki YOPILMAYDI: SL/TP ga tegguncha yoki o'zingiz yopguncha ochiq turadi.`
+      : `Qiymat treydernikiga teng: treyder bitimni yopsa, sizniki ham yopiladi. Treyder ${fields} ni keyin o'zgartirsa, sizniki o'zgarmaydi.`,
+    ...(detached && manualSl && !(Number(sl) > 0) ? ["❗ Stop loss yo'q: zarar cheklanmagan."] : []),
     "⚠️ Natijangiz treydernikidan farq qiladi va statistikangizga ta'sir qiladi.",
+  ].join('\n')
+}
+
+// Treyder yopdi, lekin nusxa o'z SL/TP si sabab ochiq qoldi.
+export function buildDetachedText({ symbol, side }) {
+  return [
+    '🔓 Treyder bitimni yopdi, sizniki OCHIQ qoldi',
+    `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${symbol}`,
+    '',
+    "Sabab: SL/TP ni o'zingiz o'zgartirgansiz. Bitim SL/TP ga tegguncha yoki o'zingiz yopguncha ochiq turadi (ilova → Portfel yoki MT5).",
   ].join('\n')
 }
 
@@ -320,7 +333,7 @@ export function buildSaveCaption({ kind, symbol, side, price, money, isCopy, ori
   return out.join('\n')
 }
 
-export function buildSlChangeCaption({ symbol, side, sl, tp, kind = 'sl', changedAtMs, origin }) {
+export function buildSlChangeCaption({ symbol, side, sl, tp, kind = 'sl', changedAtMs, origin, tz }) {
   const level = kind === 'tp' ? tp : sl
   const d = priceDigits(level)
   const first = kind === 'tp' ? "🎯 TP qo'yildi❗" : kind === 'xavfsiz' ? '🛡️ XAVFSIZ❗' : "🛑 Stop loss qo'yildi❗"
@@ -329,6 +342,6 @@ export function buildSlChangeCaption({ symbol, side, sl, tp, kind = 'sl', change
     first,
     `${side === 'SELL' ? '🔴' : '🟢'} ${side} - ${escapeHtml(symbol)}${origin ? ' ' + origin : ''}`,
     levelLine,
-    `🕐 ${tgClock(changedAtMs)}`,
+    `🕐 ${clockText(changedAtMs, tz)}`,
   ].join('\n')
 }

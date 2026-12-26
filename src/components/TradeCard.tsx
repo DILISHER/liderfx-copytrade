@@ -30,7 +30,7 @@ export interface TradeView {
   late?: number
 }
 
-export const OWN_STOPS_WARNING = 'SL/TP ni o‘zingiz o‘zgartirgansiz. Natija treydernikidan farq qiladi va statistikangizga ta’sir qiladi.'
+export const OWN_STOPS_WARNING = 'SL/TP ni o‘zingiz o‘zgartirgansiz. Treyder yopsa, sizniki yopilmaydi. Natija statistikangizga ta’sir qiladi.'
 
 // Narx: ortiqcha kasr xonalarisiz (1.0859999 -> 1.086), ko'pi bilan 5 xona.
 const px = (v: number) => String(Number(Number(v).toFixed(5)))

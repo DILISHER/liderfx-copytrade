@@ -111,7 +111,7 @@ export async function loginWithTelegram(initData: string): Promise<BackendSessio
   const response = await fetch(`${API_BASE}/api/auth/telegram`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ initData, deviceId: getDeviceId(), platform: (window.Telegram?.WebApp as { platform?: string } | undefined)?.platform ?? '' }),
+    body: JSON.stringify({ initData, deviceId: getDeviceId(), platform: (window.Telegram?.WebApp as { platform?: string } | undefined)?.platform ?? '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   })
   const data = await response.json()
   if (data.code === 'device_revoked') throw new DeviceRevokedError(data.error)
@@ -203,6 +203,8 @@ export interface Mt5Position {
   manualSl?: boolean
   manualTp?: boolean
   late?: number
+  detached?: boolean
+  traderClosed?: boolean
 }
 
 // MT5 grafik ko'rinishi: fon, sham chetlari va tanasi.

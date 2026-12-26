@@ -16,7 +16,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
     'Treyderlar bo‘limida treyder profilini ochib, «Nusxalashni boshlash» ni bosing. Pullik treyderga avval obuna bo‘ling.',
     'Tanlangan treyder keyin o‘zgartirilmaydi. Tanlamaguningizcha hech kim nusxalanmaydi. O‘z treyder hisobingiz ham Treyderlar bo‘limidan tanlanadi.',
     'Hajm: fix lot (doim bir xil) yoki o‘suvchi lot (balans o‘ssa lot ham o‘sadi).',
-    'Pauza: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.',
+    'Pauza: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi (SL/TP ni o‘zingiz o‘zgartirmagan bo‘lsangiz).',
     'Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi.',
   ] },
   { title: '4. Natijalarni ko‘rish', items: [

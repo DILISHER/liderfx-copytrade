@@ -15,7 +15,7 @@ export function CopyHelp() {
           <ul className="rg-list">
             <li><b>Eng kichik lot 0.01</b> (ba’zi juftlikda broker kattaroq talab qiladi).</li>
             <li><b>Treyder</b> Treyderlar bo‘limida tanlanadi. Tanlanmasa, hech kim nusxalanmaydi.</li>
-            <li><b>Pauza</b>: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi.</li>
+            <li><b>Pauza</b>: yangi bitim ochilmaydi va SL/TP o‘zgarmaydi. Treyder yopsa, sizdagi nusxa ham yopiladi (SL/TP ni o‘zingiz o‘zgartirmagan bo‘lsangiz).</li>
             <li>Treyderning Stop Loss va Take Profit’i ham ko‘chiriladi. Nusxani o‘zingiz yopsangiz, u qayta ochilmaydi. SL/TP ni o‘zingiz o‘zgartirsangiz, u saqlanadi va statistikangizga ta’sir qiladi.</li>
           </ul>
         </div>
