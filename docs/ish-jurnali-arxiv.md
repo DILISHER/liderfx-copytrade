@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-26 — nom CopyLider, TON/kripto rad etildi (kod o‘zgarmadi, push QILINMAGAN)
+- Qaror: ilova nomi «CopyLider»; to‘lov TON/kripto orqali bo‘lmaydi (demak Stars ham yo‘q).
+- Taklif (tasdiq kutilmoqda): alohida saytda Payme/Click, mini appda to‘lov tugmasiz; obuna 400k/600k/1,2 mln so‘m, ulush 30/70; treyder tarifi 150k/300k/600k.
+- Xavf: Telegram bot/mini app raqamli xizmatni faqat Stars bilan sotishni talab qiladi.
+- Kutilmoqda: to‘lov usuli, ulush va narx, YaTT/firma/o‘zini o‘zi band qilgan maqomi.
+
 ## 2026-12-26 — narxlar qayta ko‘rildi (kod o‘zgarmadi, push QILINMAGAN)
 - Foydalanuvchi: oldingi narxlar va 20% ulush juda arzon. Yangi taklif: ulush 30/70; obuna 1500/2500/5000 Stars; treyder tarifi 1000/2000/4000.
 - Nom: foydalanuvchi CopyMoney, Copy Lider, Lider Copy ni so‘radi; tavsiya «LiderCopy».

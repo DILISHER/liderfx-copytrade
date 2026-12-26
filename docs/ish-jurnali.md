@@ -10,6 +10,9 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - KUTILMOQDA: menyu tugmasi eski Netlify'ni ochadi - `APP_PUBLIC_URL` ga o'tkazish so'raldi, javob yo'q.
 - Haqiqiy bitimda sinalmagan: M1 grafik, vaqt, XM kriptoda 0,2%. Mintaqa ilova yangi saytdan ochilganda saqlanadi.
 - Foydalanuvchi: faqat so'ralganini qilish, tushunmasa so'rash.
+- TEKSHIRILDI: b91575e backend va sayt live, DB narx ustunlari DOUBLE, PC agent yangilanib 20:25 UTC da yoqildi, 5 hisob tayyor.
+- Ochiq BTC treyder bitimi bor: 0796 va 7897 nusxalandi, 7404/1414 narx qaytmagani uchun ochilmadi.
+- Yangi hisob (…4388, treyder) `pending`: log "terminal tekshirilmoqda" da - keyin tekshirish kerak.
 
 ## 2026-12-27 — Grafik o'qi o'quvchi vaqtida (lokal, push qilinmagan)
 - Foydalanuvchi ruxsati bilan: bot va ilovada o'q vaqti har kimning mintaqasida (`brokerShiftSec`, M1/M5/M15). 81/81, build OK.
@@ -89,9 +92,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - G‘oya: VIP obuna avtomati, to‘lamaganni chiqarish, TP/SL statistika, darslik sotish, har copy hisob 30$ (3 tagacha).
 - Maslahat: pul to‘g‘ridan treyderga; TP/SL MT5 dan sanalsin (AI shart emas); to‘lov sahifasi bot tashqarisida.
 - Kutilmoqda: 3 hisob kimniki, rejani shu modelga o‘tkazish roziligi.
-
-## 2026-12-26 — nom CopyLider, TON/kripto rad etildi (kod o‘zgarmadi, push QILINMAGAN)
-- Qaror: ilova nomi «CopyLider»; to‘lov TON/kripto orqali bo‘lmaydi (demak Stars ham yo‘q).
-- Taklif (tasdiq kutilmoqda): alohida saytda Payme/Click, mini appda to‘lov tugmasiz; obuna 400k/600k/1,2 mln so‘m, ulush 30/70; treyder tarifi 150k/300k/600k.
-- Xavf: Telegram bot/mini app raqamli xizmatni faqat Stars bilan sotishni talab qiladi.
-- Kutilmoqda: to‘lov usuli, ulush va narx, YaTT/firma/o‘zini o‘zi band qilgan maqomi.
