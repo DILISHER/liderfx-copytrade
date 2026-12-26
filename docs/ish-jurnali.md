@@ -5,12 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-26 (23:55) — o'z SL/TP, vaqt, XM (push QILINMAGAN)
+## 2026-12-26 (23:55) — o'z SL/TP, vaqt, XM (23:58 «push qil»)
 - O'z SL/TP si treydernikidan farqli/olib tashlangan nusxa treyder yopganda ochiq qoladi (bot + Portfel ogohlantiradi).
 - Botda vaqt oddiy matn (users.tz, ilovadan); grafik o'qi ham foydalanuvchi soatida. Birinchi SL/TP "o'zgartirildi" emas.
 - Kriptoda kirish chegarasi 0,2% (XM BTC ochilmayotgan edi). XM SL Exness'dan oldin tegishi broker narxi — o'zgartirilmadi.
 - Fayllar: vps/copy.mjs, agent.mjs, server/{bot,index,mt5-chart}.mjs, shared/mt5-draw, src/*. Testlar va e2e (soxta MT5) o'tdi.
-- Tekshirilmagan: haqiqiy MT5/Telegram. Keyingi: ko'rib «push qil» (server, sayt, agent: agent.mjs + copy.mjs).
+- Tekshirilmagan: haqiqiy MT5/Telegram. Keyingi: server, sayt va agent (agent.mjs + copy.mjs) yangilanadi, keyin foydalanuvchi sinaydi.
 
 ## 2026-12-26 — nusxalash qoidalari: kirish narxi, qo'lda SL/TP, izohlar (DEPLOY QILINDI)
 - SL/TP treyder qo'ygan narxda qoladi; faqat treyder o'zgartirganda modify (foydalanuvchiniki qaytarilmaydi, soniyalik modify aylanasi yo'q).
