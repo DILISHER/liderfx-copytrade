@@ -5,20 +5,20 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
-## 2026-12-26 — nusxalash qoidalari: kirish narxi, qo'lda SL/TP, izohlar (push QILINMAGAN)
+## 2026-12-26 — nusxalash qoidalari: kirish narxi, qo'lda SL/TP, izohlar (DEPLOY QILINDI)
 - SL/TP treyder qo'ygan narxda qoladi; faqat treyder o'zgartirganda modify (foydalanuvchiniki qaytarilmaydi, soniyalik modify aylanasi yo'q).
 - Narx 2/3000 dan yomon bo'lsa 1 daqiqa kutiladi, treyder narxiga qaytsa ochiladi; SL surilsa/vaqt o'tsa ochilmaydi.
 - Botda: ochilmadi, o'zingiz o'zgartirdingiz, "treyder hali ochiq" izohlari; ilovada ogohlantirish; Yordam → "Nusxalash qanday ishlaydi".
 - Fayllar: vps/{copy,agent}.mjs, mt5_worker.py, server/{index,bot}.mjs, src, copyRules.test.mjs, bundle zip. Yangi holat fayli: copy-stops.json.
 - Tekshirildi: backend 79, vps 27, build, soxta MT5 bilan agent (16 holat). Haqiqiy MT5/Telegramda sinalmagan.
-- Keyingi: foydalanuvchi ko'radi → «push qil» (server deploy + kompyuter agenti: close_tracker.py ham).
+- 23:07 (Toshkent): push + main (597c009), Render backend va sayt jonli, PC agent yangilandi (close_tracker.py bilan), 5 hisob ulandi. Shu jumladan oldingi push qilinmagan hamma yozuvlar. Keyingi: foydalanuvchi bitim ochib sinaydi.
 
-## 2026-12-26 — xabardagi vaqt har kimning o'z mintaqasida (push QILINMAGAN)
+## 2026-12-26 — xabardagi vaqt har kimning o'z mintaqasida (597c009 da deploy qilindi)
 - Telegram `<tg-time>`: Open/Close/SL vaqti o'quvchi telefonidagi vaqtda; eski ilovada "(Toshkent)" matni.
 - Agent `sentAt` yuboradi: kompyuter soati 2 daqiqadan ko'p adashsa, server soatiga keltiriladi.
 - Fayllar: server/bot.mjs, index.mjs, agent.mjs, testlar, bundle zip. Backend 75/75, vps 24/24. Haqiqiy Telegramda sinalmagan.
 
-## 2026-12-26 — yopilish xabari, "0 soniya" va qolib ketgan tugmalar tuzatildi (push QILINMAGAN)
+## 2026-12-26 — yopilish xabari, "0 soniya" va qolib ketgan tugmalar tuzatildi (597c009 da deploy qilindi)
 - Vaqt endi kompyuter soatidan (yangi vps/close_tracker.py); MT5 tarixi 4 s dan kechiksa xabar kutmaydi. Agent yopilganni darhol, bittadan yuboradi.
 - Server: ochilish yozuvi xabardan oldin o'chmaydi; SAVE/XAVFSIZ darhol olinadi, eskilari server ochilganda tozalanadi; SL/TP tahrirlari navbatda orqada.
 - Fayllar: mt5_worker.py, agent.mjs, server/index.mjs, bot.mjs, bundle zip.
@@ -81,7 +81,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Qoldi: `terminals`, `mt5-base`, `broker-finder`, `relay.env`, ikki `.bat`, `lfx-tozala.*` hisoboti.
 - Tekshirilmadi: jonli bitimda yangi vaqt va qayta urinish.
 
-## 2026-12-26 — yopilish xabari yo‘qolishi va vaqtlar (push QILINMAGAN)
+## 2026-12-26 — yopilish xabari yo‘qolishi va vaqtlar (597c009 da deploy qilindi)
 - Sabab: Telegram `fetch failed` (bitta yopilish kanalga bormagan); XM/ForexClub soati UTC+2 — «0 soniya», noto‘g‘ri Open/Close.
 - `server/index.mjs`, `server/bot.mjs`: vaqt haqiqiy vaqtga o‘tkaziladi; Telegramga 3 marta qayta urinish.
 - `vps/mt5_worker.py`: yopilgan bitim tarixi oralig‘i ±1 kun (PC agentga ham o‘rnatish kerak).
@@ -94,7 +94,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Tekshirilmadi: yangi usulda haqiqiy bitim nusxalash (foydalanuvchi sinov bitimi ochadi).
 - D:\LiderFX da `lfx-*` sinov fayllari va `test-broker` qoldi (o‘chirishga ruxsat so‘ralgan).
 
-## 2026-12-26 — umumiy fayllar xavfsizligi tuzatildi (push QILINMAGAN)
+## 2026-12-26 — umumiy fayllar xavfsizligi tuzatildi (597c009 da deploy qilindi)
 - `vps/agent.mjs`: grafiklar `MQL5/Profiles` dan tozalanadi; umumiy faqat kod (.mqh/.mq5/.ex5), sozlama/grafik har hisobda alohida.
 - PC sinovi: ikki hisob bir vaqtda (…7897, …1414), har biri o‘z hisobida, 13–14 MB, umumiy fayllar o‘zgarmadi; testlar o‘tdi.
 - Tekshirilmadi: agent ichida to‘liq yo‘l, haqiqiy bitim. Eski hisoblarning MQL5 i hali alohida.
