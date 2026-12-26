@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawMt5Chart, moneyAt, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
+import { brokerShiftSec, drawMt5Chart, moneyAt, timeframeOf, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
 import { getPositionChart, type ChartTf, type Mt5ChartData } from '../backend'
 
 // Ilova ichidagi jonli grafik — MT5 mobil ko‘rinishida, hisobdagi terminalning real shamlari.
@@ -115,7 +115,11 @@ function drawChart(canvas: HTMLCanvasElement, wrap: HTMLDivElement, data: Mt5Cha
     current: Number(pos.price_current) || 0, profit: Number(pos.profit) || 0, contract: Number(pos.contract) || 0, currency: data.currency,
   })
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0)
+  // O'qdagi vaqt: broker soatidan qurilma (foydalanuvchi) soatiga.
+  const broker = rows.length ? brokerShiftSec(rows[rows.length - 1].ts, Date.now(), timeframeOf(rows)) : null
+  const tsShift = broker === null ? 0 : -new Date().getTimezoneOffset() * 60 - broker
   drawMt5Chart(ctx, {
+    tsShift,
     height: H / scale, rows, symbol: pos.symbol, side, volume: pos.volume,
     entry, sl: Number(pos.sl) || 0, tp: Number(pos.tp) || 0,
     openTime: pos.time, slMoney: money(pos.sl), tpMoney: money(pos.tp), currency: data.currency,

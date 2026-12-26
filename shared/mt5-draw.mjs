@@ -66,6 +66,13 @@ function description(symbol) {
 }
 
 const pad2 = (n) => String(n).padStart(2, '0')
+// Shamlar vaqti broker soatida keladi. Broker soatining UTC dan farqi (soniya) oxirgi shamdan
+// topiladi; bozor yopiq bo'lsa (oxirgi sham eski) aniqlab bo'lmaydi - null.
+export function brokerShiftSec(lastTs, nowMs = Date.now(), tf = 300) {
+  const delta = Number(lastTs) - nowMs / 1000 + tf / 2
+  const offset = Math.round(delta / 1800) * 1800
+  return Math.abs(delta - offset) <= Math.max(600, tf / 2 + 60) && Math.abs(offset) <= 14 * 3600 ? offset : null
+}
 const timeLabel = (ts) => { const d = new Date(ts * 1000); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}` }
 
 // Shamlar orasidagi eng kichik qadam — taymfreym (M1, M5 ...).
@@ -174,7 +181,7 @@ export function drawMt5Chart(ctx, o) {
       const i = rows.length - 1 - Math.round((LAST_X - x) / slot)
       const ts = i >= 0 && i < rows.length ? rows[i].ts : bar.ts + Math.round((x - LAST_X) / slot) * tf
       rect(x - 1, plotH, 2, 8, color.frame)
-      text(timeLabel(ts), x + 2, plotH + 40, 34, color.text)
+      text(timeLabel(ts + (Number(o.tsShift) || 0)), x + 2, plotH + 40, 34, color.text)
     }
   }
   ctx.textAlign = 'left'

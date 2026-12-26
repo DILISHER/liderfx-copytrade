@@ -1,5 +1,10 @@
 # Ish jurnali arxivi
 
+## 2026-12-26 — reja javoblar bo‘yicha yangilandi (kod o‘zgarmadi, push QILINMAGAN)
+- Qaror: tariflar treyder va nusxalovchiga alohida; robot keyinroq. Treyder sahifasi: profil, statistika, darslik, VIP kanal, kanal boshqaruvi, daromad.
+- Hujjatga Stars narxlari va so‘mdagi ulush qo‘shildi; obuna to‘lovini bot qabul qiladi (kanal pullik havolasi ulush bermaydi).
+- Kutilmoqda: Stars, 20/80 va narxlar, nom (CopyMoney tavsiya etilmadi, «LiderFX»).
+
 ## 2026-12-26 — pul topish rejasi (kod o‘zgarmadi, push QILINMAGAN)
 - Hujjat: «LiderFX: pul topish va rivojlantirish rejasi» https://claude.ai/artifact/B6VK8VaErTG1C8PwSpvFA7
 - Taklif: statistika/reyting → tayyorgarlik → Stars to‘lovi va tariflar → darsliklar → trend filtri.

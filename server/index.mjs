@@ -1821,7 +1821,7 @@ function openMessage(account, pos, candles, theme, tz) {
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
-    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency,
+    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency, tz,
   }
   const openedAtMs = openedAtOf(pos)
   const contract = contractFor(pos, pos.symbol)
@@ -1949,7 +1949,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
-    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency,
+    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency, tz,
   }
   const buf = mt5ChartBuffer(trade, botCandles(account.id, candlesMap, trade.symbol))
   if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: botCandles(account.id, candlesMap, trade.symbol), buf, parseMode: 'HTML' })
@@ -2022,7 +2022,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
     current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open', theme: await chartThemeFor(account.id),
-    openTime: pos.time, contract, currency: account.currency,
+    openTime: pos.time, contract, currency: account.currency, tz,
   }
   const buf = mt5ChartBuffer(trade, botCandles(account.id, candlesMap, pos.symbol))
   if (toChannel) {

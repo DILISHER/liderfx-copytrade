@@ -5,6 +5,10 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-27 — Grafik o'qi o'quvchi vaqtida (lokal, push qilinmagan)
+- Foydalanuvchi ruxsati bilan: bot va ilovada o'q vaqti har kimning mintaqasida (`brokerShiftSec`, M1/M5/M15). 81/81, build OK.
+- Aniqlandi (tuzatilmagan, so'raladi): bot menyu tugmasi hujjat bo'yicha eski Netlify saytini (21-dek build) ochadi - "eski interfeys" sababi shu bo'lishi mumkin.
+
 ## 2026-12-27 — M1/M5/M15 va restart xatosi (lokal, push qilinmagan)
 - Sham sanog'i qaytarildi. Botdagi grafik M1; ilovada M1/M5/M15 tugmalari (boshlang'ichi M5).
 - Agent shamlarni faqat yangilanganda yuboradi; M1/M15 server xotirasida, M5 bazada.
@@ -90,8 +94,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Foydalanuvchi: oldingi narxlar va 20% ulush juda arzon. Yangi taklif: ulush 30/70; obuna 1500/2500/5000 Stars; treyder tarifi 1000/2000/4000.
 - Nom: foydalanuvchi CopyMoney, Copy Lider, Lider Copy ni so‘radi; tavsiya «LiderCopy».
 - Kutilmoqda: ulush va narx, nom, treyderlarning hozirgi VIP narxi.
-
-## 2026-12-26 — reja javoblar bo‘yicha yangilandi (kod o‘zgarmadi, push QILINMAGAN)
-- Qaror: tariflar treyder va nusxalovchiga alohida; robot keyinroq. Treyder sahifasi: profil, statistika, darslik, VIP kanal, kanal boshqaruvi, daromad.
-- Hujjatga Stars narxlari va so‘mdagi ulush qo‘shildi; obuna to‘lovini bot qabul qiladi (kanal pullik havolasi ulush bermaydi).
-- Kutilmoqda: Stars, 20/80 va narxlar, nom (CopyMoney tavsiya etilmadi, «LiderFX»).
