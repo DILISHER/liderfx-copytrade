@@ -164,6 +164,8 @@ async function reportPositions(id, state) {
       method: 'POST',
       timeoutMs: 30000,
       body: {
+        // Server kompyuter soati to'g'riligini shundan tekshiradi.
+        sentAt: Date.now(),
         positions: state.positions,
         candles: state.candles || {},
         closed: state.pendingClosed || [],

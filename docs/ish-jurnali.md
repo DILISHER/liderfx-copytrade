@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — xabardagi vaqt har kimning o'z mintaqasida (push QILINMAGAN)
+- Telegram `<tg-time>`: Open/Close/SL vaqti o'quvchi telefonidagi vaqtda; eski ilovada "(Toshkent)" matni.
+- Agent `sentAt` yuboradi: kompyuter soati 2 daqiqadan ko'p adashsa, server soatiga keltiriladi.
+- Fayllar: server/bot.mjs, index.mjs, agent.mjs, testlar, bundle zip. Backend 75/75, vps 24/24. Haqiqiy Telegramda sinalmagan.
+
 ## 2026-12-26 — yopilish xabari, "0 soniya" va qolib ketgan tugmalar tuzatildi (push QILINMAGAN)
 - Vaqt endi kompyuter soatidan (yangi vps/close_tracker.py); MT5 tarixi 4 s dan kechiksa xabar kutmaydi. Agent yopilganni darhol, bittadan yuboradi.
 - Server: ochilish yozuvi xabardan oldin o'chmaydi; SAVE/XAVFSIZ darhol olinadi, eskilari server ochilganda tozalanadi; SL/TP tahrirlari navbatda orqada.

@@ -8,7 +8,7 @@ import { traderAbout, validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
-import { tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { clipCaption, tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
@@ -1324,12 +1324,20 @@ async function telegramFetch(url, options, timeoutMs = 15000) {
   }
 }
 
+// Matnda <tg-time> bo'lsa, HTML rejimi qo'yiladi (vaqt o'quvchining mintaqasida chiqishi uchun).
+function withHtmlMode(payload) {
+  const hasTime = (text) => typeof text === 'string' && text.includes('<tg-time ')
+  if (payload?.media && hasTime(payload.media.caption)) return { ...payload, media: { ...payload.media, parse_mode: 'HTML' } }
+  if (hasTime(payload?.caption) || hasTime(payload?.text)) return { ...payload, parse_mode: 'HTML' }
+  return payload
+}
+
 async function tgSend(method, payload, timeoutMs = 15000) {
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(withHtmlMode(payload)),
   }, timeoutMs)
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
@@ -1662,9 +1670,10 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
   const form = new FormData()
   form.append('chat_id', String(chatId))
-  form.append('caption', caption.slice(0, 1024))
+  form.append('caption', clipCaption(caption))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
-  if (parseMode) form.append('parse_mode', parseMode)
+  const mode = parseMode ?? withHtmlMode({ caption }).parse_mode
+  if (mode) form.append('parse_mode', mode)
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form })
@@ -1691,7 +1700,7 @@ async function channelSend(chatId, msg, replyTo) {
     catch (error) { console.error('[kanal] skrinshot yuborilmadi:', error.message) }
   }
   try {
-    return (await enqueueBotSend(() => tgSend('sendPhoto', { chat_id: chatId, photo: buildChartUrl(msg.trade, msg.candles), caption: msg.caption.slice(0, 1024), ...parse, ...reply })))?.message_id ?? null
+    return (await enqueueBotSend(() => tgSend('sendPhoto', { chat_id: chatId, photo: buildChartUrl(msg.trade, msg.candles), caption: clipCaption(msg.caption), ...parse, ...reply })))?.message_id ?? null
   } catch {
     return (await enqueueBotSend(() => tgSend('sendMessage', { chat_id: chatId, text: msg.caption, disable_web_page_preview: true, ...parse, ...reply })))?.message_id ?? null
   }
@@ -1701,7 +1710,7 @@ async function channelEdit(chatId, messageId, msg) {
   if (msg.buf) return enqueueBotSend(() => tgEditPhotoFile(chatId, messageId, msg.buf, msg.caption, null), 'low')
   return enqueueBotSend(() => tgSend('editMessageMedia', {
     chat_id: chatId, message_id: messageId,
-    media: { type: 'photo', media: buildChartUrl(msg.trade, msg.candles), caption: msg.caption.slice(0, 1024) },
+    media: { type: 'photo', media: buildChartUrl(msg.trade, msg.candles), caption: clipCaption(msg.caption) },
   }), 'low')
 }
 
@@ -1736,7 +1745,7 @@ async function sendTradeWidget(account, pos, candles, theme) {
   }
   try {
     const photo = buildChartUrl(trade, candles)
-    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), reply_markup: keyboard })
+    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: clipCaption(caption), reply_markup: keyboard })
     return sent?.message_id ?? null
   } catch {
     try {
@@ -1841,7 +1850,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[trade.symbol])
-    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: caption.slice(0, 1024), parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
+    await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: clipCaption(caption), parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
     await tgSend('sendMessage', { chat_id: account.user_id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
   }
@@ -1855,7 +1864,7 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
   const form = new FormData()
   form.append('chat_id', String(chatId))
   form.append('message_id', String(messageId))
-  form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: caption.slice(0, 1024) }))
+  form.append('media', JSON.stringify(withHtmlMode({ media: { type: 'photo', media: 'attach://chart.png', caption: clipCaption(caption) } }).media))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
   form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, { method: 'POST', body: form })
@@ -1921,7 +1930,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
         const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
         await edit(() => tgSend('editMessageMedia', {
           chat_id: account.user_id, message_id: editId,
-          media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
+          media: { type: 'photo', media: photo, caption: clipCaption(caption) },
           reply_markup: keyboard,
         }))
       }
@@ -1966,7 +1975,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
-    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: slCaption.slice(0, 1024), reply_markup: keyboard })
+    const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: clipCaption(slCaption), reply_markup: keyboard })
     await moveButtons(sent?.message_id)
   } catch {
     const sentText = await tgSend('sendMessage', { chat_id: account.user_id, text: slCaption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => null)
@@ -2456,6 +2465,17 @@ const server = http.createServer(async (req, res) => {
       const positions = cleanPositions(body.positions)
       if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
       const candles = cleanCandles(body.candles)
+      const closedList = cleanClosed(body.closed)
+      // Agent kompyuterining soati noto'g'ri bo'lsa (2 daqiqadan ko'p farq), vaqtlar server soatiga keltiriladi.
+      // Ochilish ham, yopilish ham bir xil suriladi — davomiylik o'zgarmaydi.
+      const drift = Number(body.sentAt) > 0 ? Date.now() - Number(body.sentAt) : 0
+      if (Math.abs(drift) > 120000) {
+        for (const pos of positions) if (pos.seenAt > 0) pos.seenAt += drift
+        for (const item of closedList) {
+          if (item.openedAt > 0) item.openedAt += drift
+          if (item.closedAt > 0) item.closedAt += drift
+        }
+      }
       const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
       if (!(await agentCanAccessAccount(auth, agentPositionsMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
       const previous = await getPositionsMap([agentPositionsMatch[1]])
@@ -2476,7 +2496,6 @@ const server = http.createServer(async (req, res) => {
       if (body.tradeMode === 'demo' || body.tradeMode === 'live') await setTradeMode(agentPositionsMatch[1], body.tradeMode)
       const accountBasic = await getAccountBasic(agentPositionsMatch[1])
       await hydrateTrackers(accountBasic)
-      const closedList = cleanClosed(body.closed)
       const closedTickets = new Set(closedList.map((item) => item.ticket))
       // Birinchi yozuv baseline: kuzatuv boshlanadi, xabar ketmaydi. Keyin ochilish/yopilish skrinshotlari.
       if (previousTickets) {
