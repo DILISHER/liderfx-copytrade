@@ -138,9 +138,12 @@ export function fmtClock(ms, tz) {
   return Number.isFinite(date.getTime()) ? clockFmtFor(tz || 'Asia/Tashkent').format(date) : '--:--'
 }
 
-// Vaqt oddiy matn: o'quvchining mintaqasida (ilovadan olinadi). Noma'lum bo'lsa Toshkent vaqti, belgisi bilan.
+// O'quvchining mintaqasi ma'lum bo'lsa (ilovadan) - oddiy matn. Noma'lum bo'lsa va kanalda -
+// Telegramning o'zi o'quvchi vaqtida chiqaradi (tg-time, HTML rejimi). Joy nomi yozilmaydi.
 export function clockText(ms, tz) {
-  return tz ? fmtClock(ms, tz) : `${fmtClock(ms)} (Toshkent)`
+  if (tz) return fmtClock(ms, tz)
+  const sec = Math.floor(Number(ms) / 1000)
+  return sec > 0 ? `<tg-time unix="${sec}" format="t">${fmtClock(ms)}</tg-time>` : fmtClock(ms)
 }
 
 // Telegram chegarasi ko'rinadigan matnga qo'yiladi: teg o'rtasidan kesilib xabar rad etilmasin.

@@ -1355,12 +1355,20 @@ async function telegramFetch(url, options, timeoutMs = 15000) {
   }
 }
 
+// Matnda <tg-time> bo'lsa, HTML rejimi qo'yiladi (vaqt o'quvchining mintaqasida chiqishi uchun).
+function withHtmlMode(payload) {
+  const hasTime = (text) => typeof text === 'string' && text.includes('<tg-time ')
+  if (payload?.media && hasTime(payload.media.caption)) return { ...payload, media: { ...payload.media, parse_mode: 'HTML' } }
+  if (hasTime(payload?.caption) || hasTime(payload?.text)) return { ...payload, parse_mode: 'HTML' }
+  return payload
+}
+
 async function tgSend(method, payload, timeoutMs = 15000) {
   if (!BOT_TOKEN) throw new Error('BOT_TOKEN sozlanmagan')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(withHtmlMode(payload)),
   }, timeoutMs)
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
@@ -1754,7 +1762,7 @@ async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null
   form.append('chat_id', String(chatId))
   form.append('caption', clipCaption(caption))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
-  const mode = parseMode
+  const mode = parseMode ?? withHtmlMode({ caption }).parse_mode
   if (mode) form.append('parse_mode', mode)
   if (replyTo) form.append('reply_parameters', JSON.stringify({ message_id: replyTo }))
   form.append('photo', new Blob([buffer], { type: 'image/png' }), 'chart.png')
@@ -1801,7 +1809,7 @@ function openMessage(account, pos, candles, theme, tz) {
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
-    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency, tz,
+    openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency,
   }
   const openedAtMs = openedAtOf(pos)
   const contract = contractFor(pos, pos.symbol)
@@ -1913,7 +1921,7 @@ async function notifyClosedTrade(account, info, candlesMap) {
   const tz = await userTz(account.user_id)
   const origin = account.role === 'copier' && (cause === 'manual' || cause === 'save') ? '🙋' : originEmojiFor(account, info, tr)
   const note = await copyCloseNote(account, tr, cause).catch((error) => { console.error('[bot] izoh:', error.message); return '' })
-  const body = cause === 'save'
+  const closeBody = (zone) => cause === 'save'
     ? buildSaveCaption({ kind: 'save', symbol: tradeSymbol, side, price: closePrice, money: profit, isCopy: account.role === 'copier', origin })
     : buildCloseCaption({
       symbol: tradeSymbol, side, volume: info.volume ?? tr?.volume ?? 0,
@@ -1923,16 +1931,17 @@ async function notifyClosedTrade(account, info, candlesMap) {
       tpExpProfit: expectedAt(entry, tp, side, info.volume ?? tr?.volume ?? 0, contract),
       slExpLoss: -expectedAt(entry, sl, side, info.volume ?? tr?.volume ?? 0, contract),
       origin,
-      tz,
+      tz: zone,
     })
-  const caption = note ? `${body}\n\n${note}` : body
+  const withNote = (body) => (note ? `${body}\n\n${note}` : body)
+  const caption = withNote(closeBody(tz))
   const trade = {
     symbol: info.symbol || tr?.symbol || '', side, volume: info.volume ?? tr?.volume ?? 0,
     entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
-    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency, tz,
+    openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency,
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
-  if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
+  if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption: withNote(closeBody()), trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
   if (muted) return
   if (buf) {
     try { await sendPhotoQueued(account.user_id, buf, caption, null, replyTo, 'HTML'); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
@@ -1953,7 +1962,7 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
   const form = new FormData()
   form.append('chat_id', String(chatId))
   form.append('message_id', String(messageId))
-  form.append('media', JSON.stringify({ type: 'photo', media: 'attach://chart.png', caption: clipCaption(caption) }))
+  form.append('media', JSON.stringify(withHtmlMode({ media: { type: 'photo', media: 'attach://chart.png', caption: clipCaption(caption) } }).media))
   if (keyboard) form.append('reply_markup', JSON.stringify(keyboard))
   form.append('chart.png', new Blob([buffer], { type: 'image/png' }), 'chart.png')
   const response = await telegramFetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageMedia`, { method: 'POST', body: form })
@@ -1988,7 +1997,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const entry = Number(pos.price_open) || 0
   const effSl = Number(pos.sl) > 0 ? Number(pos.sl) : (tr?.sl || 0)
   const effTp = Number(pos.tp) > 0 ? Number(pos.tp) : (tr?.tp || 0)
-  const caption = buildOpenCaption({
+  const editedCaption = (zone) => buildOpenCaption({
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
     sl: effSl, tp: effTp, openedAtMs: tr?.openedAt ?? openedAtOf(pos),
     isCopy: isCopyPosition(pos),
@@ -1997,17 +2006,18 @@ async function notifyModify(account, pos, candlesMap, kind) {
     origin: originEmojiFor(account, pos, tr),
     changeHistory,
     late: pos.late,
-    tz,
+    tz: zone,
   })
+  const caption = editedCaption(tz)
   const trade = {
     symbol: pos.symbol, side, volume: pos.volume, entry,
     current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open', theme: await chartThemeFor(account.id),
-    openTime: pos.time, contract, currency: account.currency, tz,
+    openTime: pos.time, contract, currency: account.currency,
   }
   const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
   if (toChannel) {
-    const msg = { caption, trade, candles: candlesMap?.[pos.symbol], buf }
-    const note = buildSlChangeCaption({ symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs, origin: originEmojiFor(account, pos, tr), tz })
+    const msg = { caption: editedCaption(), trade, candles: candlesMap?.[pos.symbol], buf }
+    const note = buildSlChangeCaption({ symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs, origin: originEmojiFor(account, pos, tr) })
     void channels.publish(account.user_id, 'edit', { accountId: account.id, ticket: pos.ticket }, msg, { ...msg, caption: note })
   }
   if (muted) return
@@ -2092,7 +2102,7 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       openAttempted.set(okey, Date.now())
       // Treyderning o'z bitimi uning kanallariga ham ketadi (nusxa bitimlar emas).
       if (account.role === 'trader' && !isCopyPosition(pos)) {
-        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol], theme, await userTz(account.user_id)))
+        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol], theme))
       }
       try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))

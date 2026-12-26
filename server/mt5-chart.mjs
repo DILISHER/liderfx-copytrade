@@ -4,17 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { cleanCandleRows } from './bot.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
-import { brokerShiftSec, chromeColors, DEFAULT_THEME, drawMt5Chart, moneyAt } from '../shared/mt5-draw.mjs'
-
-// Grafik o'qidagi vaqtni broker soatidan o'quvchi soatiga o'tkazish (soniya).
-export function chartTimeShift(rows, tz, nowMs = Date.now()) {
-  const broker = rows.length ? brokerShiftSec(rows[rows.length - 1].ts, nowMs) : null
-  if (broker === null) return 0
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(new Date(nowMs)).map((p) => [p.type, Number(p.value)]))
-  const local = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute)
-  return Math.round((local - nowMs) / 900000) * 900 - broker
-}
+import { chromeColors, DEFAULT_THEME, drawMt5Chart, moneyAt } from '../shared/mt5-draw.mjs'
 
 // Har qalinlik alohida nom bilan: tizimdagi boshqa Roboto bilan aralashib ketmasin.
 for (const [file, family] of [['Roboto-Regular.ttf', 'LfxRegular'], ['Roboto-Bold.ttf', 'LfxBold']]) {
@@ -144,7 +134,7 @@ export function renderMt5Chart(trade, candles) {
   drawMt5Chart(ctx, {
     height: CHART_H, rows, symbol: trade.symbol, side, volume: Number(trade.volume) || 0,
     entry, sl: trade.sl, tp: trade.tp, price: side === 'SELL' ? price - spread : price, theme, font: fontOf,
-    tsShift: chartTimeShift(rows, trade.tz), openTime: trade.openTime, slMoney: money(trade.sl), tpMoney: money(trade.tp), currency: trade.currency,
+    openTime: trade.openTime, slMoney: money(trade.sl), tpMoney: money(trade.tp), currency: trade.currency,
   })
   ctx.restore()
   drawToolbar(ctx, color)

@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-27 — Bot vaqti va grafik (lokal, push qilinmagan)
+- Foydalanuvchi so'rovi: grafikdagi vaqt o'qi surilishi qaytarildi (broker vaqti); narx ostidagi sham sanog'i olib tashlandi.
+- Botda "(Toshkent)" yozuvi yo'q. Mintaqa ma'lum bo'lsa oddiy matn; noma'lum va kanalda Telegram vaqti (`<tg-time>`, bosiladigan).
+- Fayllar: `shared/mt5-draw.*`, `server/{index,bot,mt5-chart}.mjs`, `LiveChart.tsx`, testlar. Backend 81/81, build OK.
+- Ochiq: restartdan keyingi soxta "O'zgartirildi" va takroriy ✋ xabar tuzatilmagan; PC agent to'xtagan.
+
 ## 2026-12-27 (00:25) — push'dan keyingi sinov tekshirildi (kod o'zgarmadi)
 - Ishladi: o'z SL li nusxa (1414) treyder yopganda ochiq qoldi, qolganlari yopildi.
 - Xato 1: server qayta yoqilgach soxta "O'zgartirildi" (trade_trackers.sl/tp REAL aniqligi). Xato 2: agent yoqilganda ✋ ikki marta, zid matn bilan.
@@ -86,15 +92,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Taklif: statistika/reyting → tayyorgarlik → Stars to‘lovi va tariflar → darsliklar → trend filtri.
 - Muhim: Telegram ichida raqamli sotuv faqat Stars; «CopyFX» RoboForex nomi; litsenziya bo‘yicha yurist kerak.
 - Keyingi: foydalanuvchi rejani ko‘rib savollarga javob beradi, keyin 1-bosqich.
-
-## 2026-12-26 — vaqt/xabar tuzatishi deploy qilindi, PC tozalandi
-- 0c54baa `main`+branch, Render live; PC da `mt5_worker.py` yangilandi, 5 hisob qayta ulandi.
-- D:\LiderFX dagi eski/sinov fayllari va C: dagi eski MT5 nusxalari (~1,1 GB) Korzinkaga ko‘chirildi (bo‘shatilmadi).
-- Qoldi: `terminals`, `mt5-base`, `broker-finder`, `relay.env`, ikki `.bat`, `lfx-tozala.*` hisoboti.
-- Tekshirilmadi: jonli bitimda yangi vaqt va qayta urinish.
-
-## 2026-12-26 — yopilish xabari yo‘qolishi va vaqtlar (597c009 da deploy qilindi)
-- Sabab: Telegram `fetch failed` (bitta yopilish kanalga bormagan); XM/ForexClub soati UTC+2 — «0 soniya», noto‘g‘ri Open/Close.
-- `server/index.mjs`, `server/bot.mjs`: vaqt haqiqiy vaqtga o‘tkaziladi; Telegramga 3 marta qayta urinish.
-- `vps/mt5_worker.py`: yopilgan bitim tarixi oralig‘i ±1 kun (PC agentga ham o‘rnatish kerak).
-- Testlar o‘tdi; jonli bitimda tekshirilmagan. «Funded Pips Uzb» boshqa Telegram hisobidan ulangan — xabar bormaydi.

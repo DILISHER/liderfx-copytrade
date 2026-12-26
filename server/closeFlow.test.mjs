@@ -92,8 +92,10 @@ test('yopilgan bitim: tugmalar olinadi, davomiylik to‘g‘ri, eski tugmalar to
     await sleep(1500)
     assert.ok(calls().some((c) => c.method === 'editMessageReplyMarkup' && c.sent === 999))
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM trade_trackers WHERE open_message_id IS NOT NULL AND closed_notified_at IS NOT NULL').get().n, 0)
-    // Vaqt oddiy matn: bosiladigan tg-time teg ishlatilmaydi.
-    assert.equal(calls().filter((c) => JSON.stringify(c.body).includes('tg-time')).length, 0)
+    // Vaqt yozilgan har bir xabar HTML rejimida ketadi (o'quvchi o'z vaqtini ko'radi).
+    const timed = calls().filter((c) => JSON.stringify(c.body).includes('tg-time'))
+    assert.ok(timed.length >= 4)
+    for (const c of timed) assert.match(JSON.stringify(c.body), /parse_mode\\?"?:\\?"?HTML/, c.method)
     // Bazadagi vaqt broker soatida emas.
     const row = db.prepare('SELECT close_time FROM trade_trackers WHERE ticket = 1').get()
     assert.ok(Math.abs(row.close_time - Date.now() / 1000) < 60)

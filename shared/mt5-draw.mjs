@@ -66,13 +66,6 @@ function description(symbol) {
 }
 
 const pad2 = (n) => String(n).padStart(2, '0')
-// Shamlar vaqti broker soatida keladi. Broker soatining UTC dan farqi (soniya) oxirgi shamdan
-// topiladi; bozor yopiq bo'lsa (oxirgi sham eski) aniqlab bo'lmaydi - null.
-export function brokerShiftSec(lastTs, nowMs = Date.now()) {
-  const delta = Number(lastTs) - nowMs / 1000 + 150
-  const offset = Math.round(delta / 1800) * 1800
-  return Math.abs(delta - offset) <= 600 && Math.abs(offset) <= 14 * 3600 ? offset : null
-}
 const timeLabel = (ts) => { const d = new Date(ts * 1000); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}` }
 
 // Shamlar orasidagi eng kichik qadam — taymfreym (M1, M5 ...).
@@ -181,7 +174,7 @@ export function drawMt5Chart(ctx, o) {
       const i = rows.length - 1 - Math.round((LAST_X - x) / slot)
       const ts = i >= 0 && i < rows.length ? rows[i].ts : bar.ts + Math.round((x - LAST_X) / slot) * tf
       rect(x - 1, plotH, 2, 8, color.frame)
-      text(timeLabel(ts + (Number(o.tsShift) || 0)), x + 2, plotH + 40, 34, color.text)
+      text(timeLabel(ts), x + 2, plotH + 40, 34, color.text)
     }
   }
   ctx.textAlign = 'left'
@@ -254,7 +247,7 @@ export function drawMt5Chart(ctx, o) {
     let t = Math.round(Y(v)) - 20
     // Bid qutisi yoki boshqa teg ustiga tushsa, suriladi.
     for (let i = 0; i < 4; i++) {
-      const hit = [[bidTop, 76], ...taken].find(([a, h]) => t < a + h && t + 40 > a)
+      const hit = [[bidTop, 40], ...taken].find(([a, h]) => t < a + h && t + 40 > a)
       if (!hit) break
       t = t + 20 >= hit[0] + hit[1] / 2 ? hit[0] + hit[1] : hit[0] - 40
     }
@@ -262,10 +255,8 @@ export function drawMt5Chart(ctx, o) {
     tag(t, 40, stroke)
     text(fmt(v), 912, t + 32, 34, white(stroke))
   }
-  // Bid tegi + shu sham yopilishigacha qolgan vaqt (MT5 kabi).
+  // Bid tegi.
   const upTag = theme.up
-  tag(bidTop, 76, upTag)
-  const left = tf - (Math.floor((o.now ?? Date.now()) / 1000) % tf)
+  tag(bidTop, 40, upTag)
   text(fmt(bid), 912, bidTop + 31, 34, white(upTag))
-  text(left >= 3600 ? `${Math.floor(left / 3600)}:${pad2(Math.floor(left / 60) % 60)}:${pad2(left % 60)}` : `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}`, 912, bidTop + 69, 34, white(upTag))
 }
