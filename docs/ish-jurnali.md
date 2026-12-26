@@ -10,7 +10,7 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Botda vaqt oddiy matn (users.tz, ilovadan); grafik o'qi ham foydalanuvchi soatida. Birinchi SL/TP "o'zgartirildi" emas.
 - Kriptoda kirish chegarasi 0,2% (XM BTC ochilmayotgan edi). XM SL Exness'dan oldin tegishi broker narxi — o'zgartirilmadi.
 - Fayllar: vps/copy.mjs, agent.mjs, server/{bot,index,mt5-chart}.mjs, shared/mt5-draw, src/*. Testlar va e2e (soxta MT5) o'tdi.
-- Tekshirilmagan: haqiqiy MT5/Telegram. Keyingi: server, sayt va agent (agent.mjs + copy.mjs) yangilanadi, keyin foydalanuvchi sinaydi.
+- Tekshirilmagan: haqiqiy MT5/Telegram. 00:00: 392fe5a deploy jonli, agent yangilandi va qayta yondi, 5 hisob tayyor, ochiq bitimlar joyida. Keyingi: foydalanuvchi sinaydi.
 
 ## 2026-12-26 — nusxalash qoidalari: kirish narxi, qo'lda SL/TP, izohlar (DEPLOY QILINDI)
 - SL/TP treyder qo'ygan narxda qoladi; faqat treyder o'zgartirganda modify (foydalanuvchiniki qaytarilmaydi, soniyalik modify aylanasi yo'q).
