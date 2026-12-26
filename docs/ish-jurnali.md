@@ -5,6 +5,11 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-27 (00:25) — push'dan keyingi sinov tekshirildi (kod o'zgarmadi)
+- Ishladi: o'z SL li nusxa (1414) treyder yopganda ochiq qoldi, qolganlari yopildi.
+- Xato 1: server qayta yoqilgach soxta "O'zgartirildi" (trade_trackers.sl/tp REAL aniqligi). Xato 2: agent yoqilganda ✋ ikki marta, zid matn bilan.
+- Agent 00:10 (Toshkent) da to'xtagan (logda ^C). Keyingi: ruxsat bilan agentni yoqish va 2 xatoni tuzatish.
+
 ## 2026-12-26 (23:55) — o'z SL/TP, vaqt, XM (23:58 «push qil»)
 - O'z SL/TP si treydernikidan farqli/olib tashlangan nusxa treyder yopganda ochiq qoladi (bot + Portfel ogohlantiradi).
 - Botda vaqt oddiy matn (users.tz, ilovadan); grafik o'qi ham foydalanuvchi soatida. Birinchi SL/TP "o'zgartirildi" emas.
