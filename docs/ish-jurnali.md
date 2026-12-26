@@ -5,6 +5,13 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — Sekinlik va kechikkan SL xabari tashxisi (kod o'zgarmadi)
+- Sinov 16:26–16:35 UTC. Sabab 1: SL/TP boshqa brokerga (XM, ForexClub) aynan shu narxda ko'chiriladi → noto'g'ri tomonga tushadi → worker suradi → agent har ~1 s qayta yuboradi (183 marta). ForexClub nusxalari treyderdan oldin TP bilan yopilgan.
+- Sabab 2: server (Render free 0.15 CPU) 91% gacha yuklandi; agent sinxron sikli 17 s → 70 s. Internet xatosi logda yo'q.
+- Sabab 3: MT5 tarix so'rovi ~40 s kechikdi (sababi aniqlanmagan); tarix topilmasa closeTime UTC, openTime broker vaqti → "0 soniya".
+- Sabab 4: server/index.mjs yopilganlar trackerini xabardan OLDIN o'chiradi (ochilgan vaqt va reply yo'qoladi).
+- Keyingi qadam: foydalanuvchi ruxsati bilan tuzatish (copy.mjs, mt5_worker.py, server/index.mjs).
+
 ## 2026-12-26 — 1-bosqich tayyor (lokal, push QILINMAGAN)
 - Treyder sahifasi: TP/SL/qo‘lda yopilgan bitimlar va foydadagi nusxalovchilar (30 kun, demo sanalmaydi). Reyting: oxirgi tugagan oy, kamida 5 bitim, namunaviy treyderlar olindi. Nom: CopyLider.
 - Fayllar: server/{traderStats,copierResults,index}.mjs, vps/history.py, src (Leaderboard, TraderPage va nom), agent zip qayta yig‘ildi.
