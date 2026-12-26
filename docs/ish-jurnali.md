@@ -5,6 +5,12 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-27 — «push qil» (yangi chat uchun holat)
+- Push + main + deploy: M1/M5/M15, grafik va bot vaqti o'quvchi mintaqasida, narx ustunlari DOUBLE, PC agent yangilanadi.
+- KUTILMOQDA: menyu tugmasi eski Netlify'ni ochadi - `APP_PUBLIC_URL` ga o'tkazish so'raldi, javob yo'q.
+- Haqiqiy bitimda sinalmagan: M1 grafik, vaqt, XM kriptoda 0,2%. Mintaqa ilova yangi saytdan ochilganda saqlanadi.
+- Foydalanuvchi: faqat so'ralganini qilish, tushunmasa so'rash.
+
 ## 2026-12-27 — Grafik o'qi o'quvchi vaqtida (lokal, push qilinmagan)
 - Foydalanuvchi ruxsati bilan: bot va ilovada o'q vaqti har kimning mintaqasida (`brokerShiftSec`, M1/M5/M15). 81/81, build OK.
 - Aniqlandi (tuzatilmagan, so'raladi): bot menyu tugmasi hujjat bo'yicha eski Netlify saytini (21-dek build) ochadi - "eski interfeys" sababi shu bo'lishi mumkin.
@@ -89,8 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Taklif (tasdiq kutilmoqda): alohida saytda Payme/Click, mini appda to‘lov tugmasiz; obuna 400k/600k/1,2 mln so‘m, ulush 30/70; treyder tarifi 150k/300k/600k.
 - Xavf: Telegram bot/mini app raqamli xizmatni faqat Stars bilan sotishni talab qiladi.
 - Kutilmoqda: to‘lov usuli, ulush va narx, YaTT/firma/o‘zini o‘zi band qilgan maqomi.
-
-## 2026-12-26 — narxlar qayta ko‘rildi (kod o‘zgarmadi, push QILINMAGAN)
-- Foydalanuvchi: oldingi narxlar va 20% ulush juda arzon. Yangi taklif: ulush 30/70; obuna 1500/2500/5000 Stars; treyder tarifi 1000/2000/4000.
-- Nom: foydalanuvchi CopyMoney, Copy Lider, Lider Copy ni so‘radi; tavsiya «LiderCopy».
-- Kutilmoqda: ulush va narx, nom, treyderlarning hozirgi VIP narxi.

@@ -212,7 +212,9 @@ function sendPositions(id, state) {
 
 async function reportPositions(id, state) {
   // Shamlar faqat o'zgarganda yuboriladi (server oldingisini saqlab turadi) - internet tejaladi.
-  const sent = state.sentCandles || {}
+  // Har 5 daqiqada hammasi qayta yuboriladi: server qayta yoqilsa M1/M15 xotirasi bo'sh qoladi.
+  const resend = Date.now() - (state.candlesFullAt || 0) > 300000
+  const sent = resend ? {} : state.sentCandles || {}
   const changed = Object.entries(state.candles || {})
     .map(([key, rows]) => [key, rows, JSON.stringify(rows)])
     .filter(([key, , sig]) => sent[key] !== sig)
@@ -235,6 +237,7 @@ async function reportPositions(id, state) {
         tradeMode: state.tradeMode ?? null,
       },
     })
+    if (resend) state.candlesFullAt = Date.now()
     state.sentCandles = { ...sent, ...Object.fromEntries(changed.map(([key, , sig]) => [key, sig])) }
     return true
   } catch (error) {
