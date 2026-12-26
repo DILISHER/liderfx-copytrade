@@ -145,6 +145,16 @@ export function brokerOffsetMs(brokerMs, nowMs = Date.now()) {
   return Math.abs(delta - offset) <= 120000 && Math.abs(offset) <= 14 * 3600000 ? offset : 0
 }
 
+// Ochilgan payt: avval o'zimiz ko'rgan vaqt (agent, keyin server). Ko'rmagan bo'lsak, MT5 tarixidagi
+// ikki vaqt orasidagi farq — ikkalasi bitta soatda, shuning uchun vaqt mintaqasi ta'sir qilmaydi.
+// 0 = noma'lum (xabarda davomiylik yozilmaydi, "0 soniya" chiqmaydi).
+export function tradeOpenedAt(info, trackedOpenedAt, closedAt) {
+  for (const seen of [Number(info.openedAt), Number(trackedOpenedAt)]) if (seen > 0 && seen <= closedAt) return seen
+  const span = (Number(info.closeTime) - Number(info.openTime)) * 1000
+  if (info.fromHistory && Number(info.openTime) > 0 && span >= 0) return closedAt - span
+  return 0
+}
+
 export function fmtDuration(ms) {
   const totalSec = Math.max(0, Math.round((Number(ms) || 0) / 1000))
   const h = Math.floor(totalSec / 3600)
@@ -228,9 +238,9 @@ export function buildCloseCaption({ symbol, side, volume, entry, closePrice, pro
     '',
     `<b>${causeLine}</b>`,
     '',
-    `📌 Open: ${fmtClock(openedAtMs)}`,
+    ...(openedAtMs > 0 ? [`📌 Open: ${fmtClock(openedAtMs)}`] : []),
     `🕐 Close: ${fmtClock(closedAtMs)}`,
-    `🕛 ${fmtDuration(closedAtMs - openedAtMs)}`,
+    ...(openedAtMs > 0 ? [`🕛 ${fmtDuration(closedAtMs - openedAtMs)}`] : []),
     '',
     '🔴 BITIM YOPILDI',
   ].join('\n')

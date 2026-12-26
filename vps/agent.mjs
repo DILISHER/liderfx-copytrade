@@ -117,6 +117,7 @@ async function api(pathname, options = {}) {
       'X-Agent-Token': TOKEN,
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
+    signal: options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined,
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
@@ -136,10 +137,32 @@ async function reportStatus(id, status, message, extra = {}) {
   }
 }
 
+// Bitta hisobdan bir vaqtda bitta so‘rov: server sekin bo‘lsa eski holat yangisidan keyin yetib bormasin.
+function sendPositions(id, state) {
+  if (state.reporting) {
+    state.reportAgain = true
+    return
+  }
+  state.reporting = true
+  const sentClosed = (state.pendingClosed || []).slice()
+  void reportPositions(id, state).then((sentOk) => {
+    if (sentOk && sentClosed.length) {
+      state.pendingClosed = (state.pendingClosed || []).filter((item) => !sentClosed.includes(item))
+    }
+  }).finally(() => {
+    state.reporting = false
+    if (state.reportAgain) {
+      state.reportAgain = false
+      sendPositions(id, state)
+    }
+  })
+}
+
 async function reportPositions(id, state) {
   try {
     await api(`/api/agent/accounts/${encodeURIComponent(id)}/positions`, {
       method: 'POST',
+      timeoutMs: 30000,
       body: {
         positions: state.positions,
         candles: state.candles || {},
@@ -1325,7 +1348,9 @@ function startWorker(account, terminalPath, portable) {
         if (message.candles && typeof message.candles === 'object') state.candles = message.candles
         if (Array.isArray(message.closed) && message.closed.length) {
           for (const item of message.closed) {
-            if (!state.pendingClosed.some((x) => x.ticket === item.ticket)) state.pendingClosed.push(item)
+            // Kechikkan tarix shu bitimning aniqlangan yozuvini olib keladi — eskisining o‘rniga qo‘yiladi.
+            state.pendingClosed = state.pendingClosed.filter((x) => x.ticket !== item.ticket)
+            state.pendingClosed.push(item)
           }
         }
         if (Number.isFinite(Number(message.balance))) state.balance = Number(message.balance)
@@ -1348,15 +1373,12 @@ function startWorker(account, terminalPath, portable) {
         // Serverga pozitsiyalar: o'zgarishda darhol (nusxa oqimi tez bo'lsin), o'zgarmasa 15 soniyada bir.
         const json = JSON.stringify(state.positions)
         const now = Date.now()
-        if (json !== state.lastPositionsJson || now - state.lastPositionsAt > 15000) {
+        // Yopilgan bitim kelsa 15 soniyani kutmaymiz — xabar darhol ketsin.
+        const newClosed = Array.isArray(message.closed) && message.closed.length > 0
+        if (newClosed || json !== state.lastPositionsJson || now - state.lastPositionsAt > 15000) {
           state.lastPositionsJson = json
           state.lastPositionsAt = now
-          const sentClosed = (state.pendingClosed || []).slice()
-          void reportPositions(account.id, state).then((sentOk) => {
-            if (sentOk && sentClosed.length) {
-              state.pendingClosed = (state.pendingClosed || []).filter((item) => !sentClosed.some((x) => x.ticket === item.ticket))
-            }
-          })
+          sendPositions(account.id, state)
         }
       } else if (message.type === 'history') {
         void api(`/api/agent/accounts/${account.id}/history`, { method: 'POST', body: { deals: message.deals } })

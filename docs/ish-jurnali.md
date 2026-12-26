@@ -5,6 +5,14 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-26 — yopilish xabari, "0 soniya" va qolib ketgan tugmalar tuzatildi (push QILINMAGAN)
+- Vaqt endi kompyuter soatidan (yangi vps/close_tracker.py); MT5 tarixi 4 s dan kechiksa xabar kutmaydi. Agent yopilganni darhol, bittadan yuboradi.
+- Server: ochilish yozuvi xabardan oldin o'chmaydi; SAVE/XAVFSIZ darhol olinadi, eskilari server ochilganda tozalanadi; SL/TP tahrirlari navbatda orqada.
+- Fayllar: mt5_worker.py, agent.mjs, server/index.mjs, bot.mjs, bundle zip.
+- Tekshirildi: backend 74/74, vps 24/24, close_tracker, soxta MT5 bilan worker, build. Haqiqiy MT5'da sinalmagan.
+- Qilinmadi (ruxsat so'ralmagan): SL/TP ni boshqa brokerga masofa bo'yicha ko'chirish (XM/ForexClub xato).
+- «push qil»: server deploy + kompyuter agentini yangilash (close_tracker.py yangi fayl).
+
 ## 2026-12-26 — Sekinlik va kechikkan SL xabari tashxisi (kod o'zgarmadi)
 - Sinov 16:26–16:35 UTC. Sabab 1: SL/TP boshqa brokerga (XM, ForexClub) aynan shu narxda ko'chiriladi → noto'g'ri tomonga tushadi → worker suradi → agent har ~1 s qayta yuboradi (183 marta). ForexClub nusxalari treyderdan oldin TP bilan yopilgan.
 - Sabab 2: server (Render free 0.15 CPU) 91% gacha yuklandi; agent sinxron sikli 17 s → 70 s. Internet xatosi logda yo'q.
@@ -84,17 +92,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Tekshirildi: PC sinovi (ForexClub, ulandi, trade_allowed=true, 12.5 MB), testlar o‘tdi.
 - Tekshirilmadi: agent ichida to‘liq yo‘l (PC ga o‘rnatilmagan), grafiksiz nusxada haqiqiy bitim.
 - Keyingi: «push qil» → push, main, deploy, PC agentni yangilash (agent.mjs, find_broker.py); D:\LiderFX dagi lfx-* sinov fayllari va test-broker ni ruxsat bilan o‘chirish.
-
-## 2026-12-25 — har qanday broker o‘zi ulanadi, nusxalar o‘zi yangilanmaydi (push QILINMAGAN)
-- Yangi broker ulanmasligi: MT5 server manzilini bilmagan. `vps/find_broker.py` alohida terminalda «Открыть счет» ga broker nomini yozib qidiradi; `agent.mjs` yangi hisobda o‘zi chaqiradi.
-- Yangilanish so‘rovi: nusxalardan MetaEditor/Tester o‘chirilgani uchun MT5 ularni qayta yuklardi. Endi o‘chirilmaydi, asosiy MT5 dan sinxronlanadi, nusxalarda liveupdate bloklanadi.
-- PC’da sinaldi: ForexClub (ro‘yxat qo‘lda qo‘yib, hisob tasdiqlandi), RoboForex qidiruvi (yashirin oyna). Testlar o‘tdi.
-- Sinalmagan: agent ichidagi avtomatik yo‘l, liveupdate bloki. PC’da sinov fayllari qoldi (`D:\LiderFX\lfx-*`, `test-broker`).
-- Keyingi: «push qil»dan so‘ng PC agent (agent.mjs, find_broker.py) yangilanadi.
-
-## 2026-12-25 — XM simvol nomi va nusxa tezligi (push qilindi)
-- XM sababi: treyder (Exness) `BTCUSDm`, XM’da `BTCUSD` — nom mos kelmagan. Forexda ham shunday edi; `XAUEURm` esa oltin (XAUUSD) deb ochilishi mumkin edi.
-- `vps/liderfx_symbols.py`: juftliklarda broker qo‘shimchasi (m, c, micro...) olib tashlanadi; testlar `vps/test_symbols.py`.
-- Tezlik (MT5 jurnali): agent ~0.1 s da yuboradi, broker bajarishi 0.4–1.7 s (ping ~220 ms). `vps/agent.mjs`: treyderda o‘zgarish bo‘lsa darhol nusxalanadi.
-- Tekshirildi: symbol testlari 6, vps 24, backend 68, agent va akkaunt smoke. Haqiqiy XM bitimida sinalmagan.
-- PC agent yangilandi (22:31), 4 hisob ulangan. XM’da haqiqiy bitim hali sinalmagan.

@@ -171,6 +171,7 @@ if action in ("account", "check"):
 # Indekslar brokerlarda turli nom bilan keladi: US30 / DJ30 / WS30.cash,
 # NAS100 / USTEC / US100, GER40 / DE40 / DAX40 kabi. Quyidagi guruhlar
 # bir xil instrumentning sinonimlarini bog'laydi.
+from close_tracker import CloseTracker
 from history import build_history
 from liderfx_symbols import INDEX_ALIASES, canonical_symbol, normalize_symbol, strip_market_suffix
 
@@ -482,9 +483,30 @@ def stream_loop():
     candles_cache = {}
     contract_cache = {}
     recent_candle_symbols = {}
-    pending_closed = []
-    known_positions = {}
     history_at = [0.0]
+
+    def close_deal(ticket, open_time):
+        from datetime import datetime, timezone
+        deals = mt5.history_deals_get(
+            position=ticket,
+            # Vaqtlar broker soatida (UTC dan ±14 soat): oraliq keng olinadi.
+            date_from=datetime.fromtimestamp(max(0, open_time - 86400), tz=timezone.utc),
+            date_to=datetime.fromtimestamp(time.time() + 86400, tz=timezone.utc),
+        )
+        best = None
+        for deal in deals or []:
+            if int(deal.entry) in (1, 3) and (best is None or int(deal.time) >= int(best.time)):
+                best = deal
+        if best is None:
+            return None
+        return {
+            "price": float(best.price),
+            "profit": float(best.profit) + float(best.swap) + float(best.commission),
+            "time": int(best.time),
+            "reason": str(best.reason or "").lower(),
+        }
+
+    closes = CloseTracker(close_deal)
 
     def send_history():
         try:
@@ -498,8 +520,8 @@ def stream_loop():
             print(f"tarix o'qilmadi: {history_error}", file=sys.stderr, flush=True)
 
     def stream_iteration():
-        nonlocal pending_closed
-        positions = mt5.positions_get() or []
+        raw_positions = mt5.positions_get()
+        positions = raw_positions or []
         snapshot = [{
             "ticket": p.ticket,
             "symbol": p.symbol,
@@ -522,6 +544,9 @@ def stream_loop():
                 except Exception:
                     contract_cache[item["symbol"]] = 0.0
             item["contract"] = contract_cache[item["symbol"]]
+        # MT5 javob bermasa (None) bitimlar "yopildi" deb hisoblanmaydi.
+        if raw_positions is not None:
+            closes.observe(snapshot)
         info = mt5.account_info()
         # Vijet grafigi uchun M5 shamlar (6-ustun — spred, narxda) (har simvol uchun 15 soniyada bir yangilanadi — oqim sekinlashmasin).
         candles_out = {}
@@ -553,7 +578,7 @@ def stream_loop():
             "type": "positions",
             "positions": snapshot,
             "candles": candles_out,
-            "closed": pending_closed,
+            "closed": closes.take(),
             "balance": float(info.balance) if info else None,
             "equity": float(info.equity) if info else None,
             "margin": float(info.margin) if info else None,
@@ -562,82 +587,10 @@ def stream_loop():
             # MT5: 0 demo, 1 contest, 2 real.
             "trade_mode": int(info.trade_mode) if info else None,
         })
-        pending_closed = []
         # Treyder statistikasi: ishga tushganda va har soatda butun tarix yuboriladi.
         if env("WORKER_ROLE") == "trader" and time.time() - history_at[0] > 3600:
             history_at[0] = time.time()
             threading.Thread(target=send_history, daemon=True).start()
-        # Yopilgan bitimlar tarixi alohida threadda: oqim va nusxa buyruqlari tiqilib qolmaydi.
-        gone_tickets_snapshot = [t for t in list(known_positions) if t not in {item["ticket"] for item in snapshot}]
-        def _history_scan():
-            nonlocal pending_closed
-            closed_out = []
-            for gone_ticket in gone_tickets_snapshot:
-                old_info = known_positions.pop(gone_ticket)
-                close_price = old_info["last_price"]
-                close_profit = old_info["last_profit"]
-                close_time = int(time.time())
-                close_reason = ""
-                try:
-                    from datetime import datetime, timezone
-
-                    try:
-                        deals = mt5.history_deals_get(
-                            position=gone_ticket,
-                            # Vaqtlar broker soatida (UTC dan ±14 soat): oraliq keng olinadi.
-                            date_from=datetime.fromtimestamp(max(0, old_info["time"] - 86400), tz=timezone.utc),
-                            date_to=datetime.fromtimestamp(stamp + 86400, tz=timezone.utc),
-                        )
-                    except Exception:
-                        deals = None
-                    best = None
-                    if deals:
-                        for deal in deals:
-                            if int(deal.entry) in (1, 3) and (best is None or int(deal.time) >= int(best.time)):
-                                best = deal
-                    if best is not None:
-                        close_price = float(best.price)
-                        close_profit = float(best.profit) + float(best.swap) + float(best.commission)
-                        close_time = int(best.time)
-                    close_reason = ""
-                    if best is not None:
-                        try:
-                            close_reason = str(best.reason or "").lower()
-                        except Exception:
-                            close_reason = ""
-                except Exception:
-                    pass
-                closed_out.append({
-                    "ticket": gone_ticket,
-                    "symbol": old_info["symbol"],
-                    "type": old_info["type"],
-                    "volume": old_info["volume"],
-                    "openPrice": old_info["price_open"],
-                    "closePrice": close_price,
-                    "profit": close_profit,
-                    "closeTime": close_time,
-                    "sl": old_info["sl"],
-                    "contract": old_info.get("contract", 0.0),
-                    "tp": old_info["tp"],
-                    "openTime": old_info["time"],
-                    "reason": close_reason,
-                })
-            if closed_out:
-                pending_closed = closed_out + pending_closed
-        # (pending_closed thread ichida to'ldiriladi)
-        try:
-            threading.Thread(target=_history_scan, daemon=True).start()
-        except Exception:
-            pending_closed = []
-        for item in snapshot:
-            known_positions[item["ticket"]] = {
-                "symbol": item["symbol"], "type": item["type"], "volume": item["volume"],
-                "price_open": item["price_open"], "time": item["time"],
-                "sl": item["sl"], "tp": item["tp"],
-                "last_price": item["price_current"], "last_profit": item["profit"],
-                "contract": item.get("contract", 0.0),
-            }
-
         deadline = time.time() + (stream_ms / 1000.0)
         while True:
             remaining = deadline - time.time()

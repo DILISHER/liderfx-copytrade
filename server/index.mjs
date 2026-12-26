@@ -8,7 +8,7 @@ import { traderAbout, validateRegistration } from './registration.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { isValid, parse } from '@telegram-apps/init-data-node'
 import { deriveAccountKey, encryptText, decryptText, maskLogin, validateAccountInput, validateCopySettings, validateFollowList, validateFollowWeights, stepLot } from './mt5-accounts.mjs'
-import { brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
+import { tradeOpenedAt, brokerOffsetMs, buildChartUrl, buildCloseCaption, buildOpenCaption, buildSaveCaption, buildSlChangeCaption, fmtClock, fmtPrice, tradeKeyboard, parseCommandCallback, commandTypeForAction, isCopyPosition } from './bot.mjs'
 import { renderMt5Chart } from './mt5-chart.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
 import { CHAT_SCHEMA, addMessage, countMessages, deleteMessage, listMessages, resolveThread } from './tradeChat.mjs'
@@ -939,6 +939,7 @@ function cleanPositions(input) {
       magic: numOr0(item.magic),
       comment: String(item.comment ?? '').slice(0, 64),
       time: Math.round(numOr0(item.time)),
+      seenAt: Math.round(numOr0(item.seenAt)),
       contract: numOr0(item.contract),
     })
   }
@@ -1004,6 +1005,9 @@ function cleanClosed(input) {
       sl: num(item.sl),
       tp: num(item.tp),
       openTime: Math.round(num(item.openTime)),
+      openedAt: Math.round(num(item.openedAt)),
+      closedAt: Math.round(num(item.closedAt)),
+      fromHistory: item.fromHistory === true,
       reason: String(item.reason ?? '').slice(0, 32),
     })
   }
@@ -1520,12 +1524,18 @@ async function hydrateTrackers(account) {
   } catch {}
 }
 
+// Ochilgan vaqt: agent ko'rgan payt; bo'lmasa (agent qayta yoqilgan yoki eski) broker vaqtidan.
+function openedAtOf(pos) {
+  if (Number(pos.seenAt) > 0) return Number(pos.seenAt)
+  const brokerOpenedAt = Number(pos.time) * 1000
+  return brokerOpenedAt > 0 ? brokerOpenedAt + brokerOffsetMs(brokerOpenedAt) : Date.now()
+}
+
 function trackOpen(account, pos) {
   if (!account) return
   const key = trackerKey(account.id, pos.ticket)
   if (tradeTrackers.has(key)) return
-  const brokerOpenedAt = Number(pos.time) * 1000
-  const openedAt = brokerOpenedAt > 0 ? brokerOpenedAt + brokerOffsetMs(brokerOpenedAt) : Date.now()
+  const openedAt = openedAtOf(pos)
   tradeTrackers.set(key, {
     accountId: account.id, ticket: Number(pos.ticket), userId: account.user_id, role: account.role,
     symbol: pos.symbol, type: Number(pos.type), volume: pos.volume,
@@ -1568,14 +1578,75 @@ function trackUpdate(accountId, pos) {
 }
 
 // Bot skrinshotlari navbat bilan ketadi: bir vaqtda ikkita yuklash floodga uchrab birini yo'qotmasligi uchun.
-let botSendChain = Promise.resolve()
-function enqueueBotSend(fn) {
-  const run = botSendChain.then(fn, fn)
-  botSendChain = run.then(() => {}, () => {})
-  return run
+const botQueue = { high: [], low: [] }
+let botQueueBusy = false
+// 'high' — ochilish/yopilish xabarlari, 'low' — tahrirlar: tahrirlar ko'payib yopilish xabarini kechiktirmasin.
+function enqueueBotSend(fn, priority = 'high') {
+  return new Promise((resolve, reject) => {
+    botQueue[priority].push({ fn, resolve, reject })
+    void drainBotQueue()
+  })
 }
 
-async function sendPhotoQueued(chatId, buffer, caption, keyboard, replyTo, parseMode) {
+async function drainBotQueue() {
+  if (botQueueBusy) return
+  botQueueBusy = true
+  while (botQueue.high.length || botQueue.low.length) {
+    const job = botQueue.high.shift() ?? botQueue.low.shift()
+    try { job.resolve(await job.fn()) } catch (error) { job.reject(error) }
+  }
+  botQueueBusy = false
+}
+
+// Yopilgan bitimlar: kechikkan tahrir yoki yuborish SAVE/XAVFSIZ tugmalarini qaytarib qo'ymasin.
+const closedTrades = new Set()
+function markTradeClosed(key) {
+  closedTrades.add(key)
+  if (closedTrades.size > 5000) closedTrades.delete(closedTrades.values().next().value)
+}
+
+async function setOpenMessageId(accountId, ticket, messageId) {
+  try {
+    if (pgPool) await pgPool.query('UPDATE trade_trackers SET open_message_id = $3 WHERE account_id = $1 AND ticket = $2', [accountId, ticket, messageId])
+    else db.prepare('UPDATE trade_trackers SET open_message_id = ? WHERE account_id = ? AND ticket = ?').run(messageId, accountId, ticket)
+  } catch (error) { console.error('[bot] xabar raqami yozilmadi:', error.message) }
+}
+
+// Xabardagi tugmalarni olib tashlaydi. Telegram cheklasa (429) kutib qayta urinadi;
+// baribir o'tmasa xabar raqami bazada qoladi va keyingi safar (yoki server ochilganda) o'chiriladi.
+async function removeTradeButtons(chatId, messageId, accountId = null, ticket = null) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      await tgSend('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } })
+      break
+    } catch (error) {
+      // Tugma allaqachon yo'q yoki xabar o'chirilgan — ish bitgan.
+      if (/not modified|not found|can't be edited|blocked by the user|deactivated/i.test(error.message)) break
+      if (attempt === 3) {
+        console.error('[bot] tugmalar olib tashlanmadi:', error.message)
+        return false
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(30000, (Number(error.retryAfter) || 2) * 1000)))
+    }
+  }
+  if (accountId) await setOpenMessageId(accountId, ticket, null)
+  return true
+}
+
+// Server ochilganda: yopilgan bitimlarda qolib ketgan tugmalarni tozalaydi (oxirgi 7 kun).
+async function sweepClosedButtons() {
+  try {
+    const since = Date.now() - 7 * 86400000
+    const rows = pgPool
+      ? (await pgPool.query('SELECT account_id, ticket, user_id, open_message_id FROM trade_trackers WHERE open_message_id IS NOT NULL AND closed_notified_at > $1', [since])).rows
+      : db.prepare('SELECT account_id, ticket, user_id, open_message_id FROM trade_trackers WHERE open_message_id IS NOT NULL AND closed_notified_at > ?').all(since)
+    for (const row of rows) {
+      if (row.user_id) await removeTradeButtons(row.user_id, Number(row.open_message_id), row.account_id, Number(row.ticket))
+    }
+  } catch (error) { console.error('[bot] eski tugmalar tozalanmadi:', error.message) }
+}
+
+async function sendPhotoQueued(chatId, buffer, caption, keyboard, replyTo, parseMode, priority = 'high') {
   return enqueueBotSend(async () => {
     try {
       return await tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo, parseMode)
@@ -1584,7 +1655,7 @@ async function sendPhotoQueued(chatId, buffer, caption, keyboard, replyTo, parse
       await new Promise((resolve) => setTimeout(resolve, waitMs))
       return await tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo, parseMode)
     }
-  })
+  }, priority)
 }
 
 async function tgSendPhotoFile(chatId, buffer, caption, keyboard, replyTo = null, parseMode = null) {
@@ -1627,11 +1698,11 @@ async function channelSend(chatId, msg, replyTo) {
 }
 
 async function channelEdit(chatId, messageId, msg) {
-  if (msg.buf) return enqueueBotSend(() => tgEditPhotoFile(chatId, messageId, msg.buf, msg.caption, null))
+  if (msg.buf) return enqueueBotSend(() => tgEditPhotoFile(chatId, messageId, msg.buf, msg.caption, null), 'low')
   return enqueueBotSend(() => tgSend('editMessageMedia', {
     chat_id: chatId, message_id: messageId,
     media: { type: 'photo', media: buildChartUrl(msg.trade, msg.candles), caption: msg.caption.slice(0, 1024) },
-  }))
+  }), 'low')
 }
 
 function openMessage(account, pos, candles, theme) {
@@ -1641,8 +1712,7 @@ function openMessage(account, pos, candles, theme) {
     current: pos.price_current, sl: pos.sl, tp: pos.tp, profit: pos.profit, state: 'open', theme,
     openTime: pos.time, contract: contractFor(pos, pos.symbol), currency: account.currency,
   }
-  const brokerOpenedAt = Number(pos.time) * 1000
-  const openedAtMs = brokerOpenedAt > 0 ? brokerOpenedAt + brokerOffsetMs(brokerOpenedAt) : Date.now()
+  const openedAtMs = openedAtOf(pos)
   const contract = contractFor(pos, pos.symbol)
   const caption = buildOpenCaption({
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
@@ -1684,36 +1754,30 @@ async function notifyClosedTrade(account, info, candlesMap) {
   if (closeInFlight.has(key)) return
   closeInFlight.add(key)
   try {
+  // Ochilish yozuvi va tugmalar: xotiradan shu yerda olinadi, tugmalar darhol o'chiriladi.
+  markTradeClosed(key)
+  const tr = tradeTrackers.get(key)
+  tradeTrackers.delete(key)
+  if (tr?.openMessageId) void removeTradeButtons(account.user_id, tr.openMessageId, account.id, info.ticket)
+  // Yopilish vaqti — o'zimiz ko'rgan payt (broker soati ishlatilmaydi).
+  const closedAt = Number(info.closedAt) > 0 ? Number(info.closedAt) : Date.now()
   // Tarix har doim saqlanadi — dedupe xabarni bloklasa ham yozuv qoladi.
-  await recordCloseInfo(account.id, info.ticket, info.closePrice, info.closeTime, info.reason, info.profit)
+  await recordCloseInfo(account.id, info.ticket, info.closePrice, Math.round(closedAt / 1000), info.reason, info.profit)
   if (Date.now() - (notifiedCloses.get(key) || 0) < 3600000) return
   notifiedCloses.set(key, Date.now())
   const dbNotifiedAt = await getClosedNotifiedAt(account.id, info.ticket)
   if (dbNotifiedAt && Date.now() - dbNotifiedAt < 3600000) return
   await markClosedNotified(account.id, info.ticket, Date.now())
   for (const [k, v] of notifiedCloses) if (Date.now() - v > 3600000) notifiedCloses.delete(k)
-  const tr = tradeTrackers.get(key)
-  tradeTrackers.delete(key)
   const muted = await botMuted(account.user_id)
   const toChannel = account.role === 'trader' && !tr?.isCopy && !isCopyPosition(info)
   if (muted && !toChannel) return
-  // DB qatori dedupe belgisi sifatida qoladi (closed_notified_at), faqat xotiradan o'chadi.
   const replyTo = tr?.openMessageId ?? null
-  if (replyTo && !muted) {
-    // Bitim yopildi: ochilish xabaridagi SAVE/XAVFSIZ tugmalari darhol olib tashlanadi.
-    await tgSend('editMessageReplyMarkup', { chat_id: account.user_id, message_id: replyTo, reply_markup: { inline_keyboard: [] } }).catch(() => {})
-  }
   const side = Number(info.type ?? tr?.type ?? 0) === 1 ? 'SELL' : 'BUY'
   const entry = Number(info.openPrice) || tr?.entry || 0
   const closePrice = Number(info.closePrice) || tr?.lastPrice || 0
   const profit = Number(info.profit) || 0
-  // Yopilish vaqti broker soatida kelsa, haqiqiy vaqtga o'tkaziladi; ochilish ham shu farq bilan.
-  const brokerClosedAt = Number(info.closeTime) * 1000
-  const offset = brokerOffsetMs(brokerClosedAt)
-  const closedAt = brokerClosedAt > 0 ? brokerClosedAt + offset : Date.now()
-  const openedAt = Number(tr?.openedAt) > 0 && Number(tr.openedAt) <= closedAt
-    ? Number(tr.openedAt)
-    : (Number(info.openTime) > 0 ? Number(info.openTime) * 1000 + offset : closedAt)
+  const openedAt = tradeOpenedAt(info, tr?.openedAt, closedAt)
   const sl = Number(info.sl) || tr?.sl || 0
   const tp = Number(info.tp) || tr?.tp || 0
   const tradeSymbol = info.symbol || tr?.symbol || ''
@@ -1808,6 +1872,8 @@ async function tgEditPhotoFile(chatId, messageId, buffer, caption, keyboard) {
 // Pastda "O'zgartirildi" qatori vaqt bilan chiqadi. Anchor bo'lmasa (baseline) alohida xabar ketadi.
 async function notifyModify(account, pos, candlesMap, kind) {
   if (!account) return
+  const key = trackerKey(account.id, pos.ticket)
+  if (closedTrades.has(key)) return
   const muted = await botMuted(account.user_id)
   const toChannel = account.role === 'trader' && !isCopyPosition(pos)
   if (muted && !toChannel) return
@@ -1825,7 +1891,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const effTp = Number(pos.tp) > 0 ? Number(pos.tp) : (tr?.tp || 0)
   const caption = buildOpenCaption({
     symbol: pos.symbol, side, volume: pos.volume, entry: pos.price_open,
-    sl: effSl, tp: effTp, openedAtMs: tr?.openedAt ?? (Number(pos.time) > 0 ? Number(pos.time) * 1000 : changedAtMs),
+    sl: effSl, tp: effTp, openedAtMs: tr?.openedAt ?? openedAtOf(pos),
     isCopy: isCopyPosition(pos),
     tpExpProfit: expectedAt(entry, effTp, side, pos.volume, contract),
     slExpLoss: -expectedAt(entry, effSl, side, pos.volume, contract),
@@ -1847,16 +1913,20 @@ async function notifyModify(account, pos, candlesMap, kind) {
   const keyboard = tradeKeyboard(account.id, account.role)
   if (editId) {
     const attemptEdit = async () => {
+      // Navbatda turganda bitim yopilgan bo'lsa, tahrir qilinmaydi.
+      const edit = (fn) => enqueueBotSend(() => (closedTrades.has(key) ? null : fn()), 'low')
       if (buf) {
-        await enqueueBotSend(() => tgEditPhotoFile(account.user_id, editId, buf, caption, keyboard))
+        await edit(() => tgEditPhotoFile(account.user_id, editId, buf, caption, keyboard))
       } else {
         const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
-        await enqueueBotSend(() => tgSend('editMessageMedia', {
+        await edit(() => tgSend('editMessageMedia', {
           chat_id: account.user_id, message_id: editId,
           media: { type: 'photo', media: photo, caption: caption.slice(0, 1024) },
           reply_markup: keyboard,
         }))
       }
+      // Tahrir ketayotganda yopilgan bo'lsa, qaytgan tugmalar yana olib tashlanadi.
+      if (closedTrades.has(key)) await removeTradeButtons(account.user_id, editId)
     }
     try {
       await attemptEdit()
@@ -1872,24 +1942,35 @@ async function notifyModify(account, pos, candlesMap, kind) {
       }
     }
   }
+  if (closedTrades.has(key)) return
   const slCaption = buildSlChangeCaption({
     symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs,
     origin: originEmojiFor(account, pos, tr),
   })
+  // Yangi xabar tugmalarni oladi: eskisidan olib tashlanadi; bitim shu orada yopilsa — yangisidan ham.
+  const moveButtons = async (messageId) => {
+    if (!messageId) return
+    if (editId) await removeTradeButtons(account.user_id, editId)
+    if (tr) { tr.openMessageId = messageId; await persistTracker(tr) }
+    if (closedTrades.has(key)) {
+      await setOpenMessageId(account.id, pos.ticket, messageId)
+      await removeTradeButtons(account.user_id, messageId, account.id, pos.ticket)
+    }
+  }
   if (buf) {
     try {
-      const sent = await sendPhotoQueued(account.user_id, buf, slCaption, keyboard, null)
-      if (tr && sent?.message_id) { tr.openMessageId = sent.message_id; void persistTracker(tr) }
+      const sent = await sendPhotoQueued(account.user_id, buf, slCaption, keyboard, null, null, 'low')
+      await moveButtons(sent?.message_id)
       return
     } catch (error) { console.error('[bot] SL skrinshoti yuborilmadi:', error.message) }
   }
   try {
     const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
     const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: slCaption.slice(0, 1024), reply_markup: keyboard })
-    if (tr && sent?.message_id) { tr.openMessageId = sent.message_id; void persistTracker(tr) }
+    await moveButtons(sent?.message_id)
   } catch {
     const sentText = await tgSend('sendMessage', { chat_id: account.user_id, text: slCaption, reply_markup: keyboard, disable_web_page_preview: true }).catch(() => null)
-    if (tr && sentText?.message_id) { tr.openMessageId = sentText.message_id; void persistTracker(tr) }
+    await moveButtons(sentText?.message_id)
   }
 }
 
@@ -1921,6 +2002,11 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
         const tr = tradeTrackers.get(trackerKey(accountId, pos.ticket))
         if (tr) tr.openMessageId = sentId
         if (tr) void persistTracker(tr)
+        // Ochilish xabari ketguncha bitim yopilib ulgurgan bo'lsa, tugmalar darhol olinadi.
+        if (closedTrades.has(okey)) {
+          await setOpenMessageId(accountId, pos.ticket, sentId)
+          await removeTradeButtons(account.user_id, sentId, accountId, pos.ticket)
+        }
       } else {
         // Yuborib bo'lmadi: keyingi postlarda ham spam qilmaymiz — 1 soatga belgilab qo'yamiz.
         openAttempted.set(okey, Date.now())
@@ -1950,6 +2036,17 @@ async function handleBotCallback(query) {
   if (!parsed) return answerCallback(query.id, 'Noma’lum buyruq')
   const account = userId ? await findAccountForUser(parsed.accountId, userId) : null
   if (!account) return answerCallback(query.id, 'Hisob topilmadi', true)
+  // Yopilgan bitimning xabaridagi tugma boshqa ochiq bitimlarni yopib yubormasin.
+  const messageId = query.message?.message_id
+  if (messageId) {
+    const closed = pgPool
+      ? (await pgPool.query('SELECT ticket FROM trade_trackers WHERE account_id = $1 AND open_message_id = $2 AND closed_notified_at IS NOT NULL', [account.id, messageId])).rows[0]
+      : db.prepare('SELECT ticket FROM trade_trackers WHERE account_id = ? AND open_message_id = ? AND closed_notified_at IS NOT NULL').get(account.id, messageId)
+    if (closed) {
+      void removeTradeButtons(userId, messageId, account.id, Number(closed.ticket))
+      return answerCallback(query.id, '⚠️ Bu bitim allaqachon yopilgan', true)
+    }
+  }
   const type = commandTypeForAction(parsed.action)
   if (type === 'breakeven' && account.role !== 'trader') {
     return answerCallback(query.id, 'XAVFSIZ faqat treyder uchun', true)
@@ -1958,6 +2055,7 @@ async function handleBotCallback(query) {
   const prow = posMap.get(account.id)
   const openCount = prow ? parsePositionsJson(prow.positions).length : 0
   if (!openCount) {
+    if (messageId) void removeTradeButtons(userId, messageId)
     return answerCallback(query.id, '⚠️ Bitim allaqachon yopilgan', true)
   }
   await createCommand(account.id, userId, type)
@@ -2017,6 +2115,7 @@ if (BOT_TOKEN && process.env.BOT_POLLING !== 'false') {
   tgSend('deleteWebhook', { drop_pending_updates: false }).catch(() => {})
   console.log('Telegram bot polling ishga tushdi')
   void botPollLoop()
+  setTimeout(() => void sweepClosedButtons(), 10000).unref()
 }
 
 const SUPPORTED_EXCHANGES = new Set(['binance', 'bybit', 'okx', 'forex'])
@@ -2379,9 +2478,6 @@ const server = http.createServer(async (req, res) => {
       await hydrateTrackers(accountBasic)
       const closedList = cleanClosed(body.closed)
       const closedTickets = new Set(closedList.map((item) => item.ticket))
-      // Trackerlar laganda qolib ketmasligi va takroriy yopilish xabari ketmasligi uchun
-      // closed ro'yxatidagi ticketlarni xotira trackerlaridan ham tozalaymiz.
-      for (const closedInfo of closedList) tradeTrackers.delete(trackerKey(agentPositionsMatch[1], closedInfo.ticket))
       // Birinchi yozuv baseline: kuzatuv boshlanadi, xabar ketmaydi. Keyin ochilish/yopilish skrinshotlari.
       if (previousTickets) {
         const fresh = positions.filter((item) => !previousTickets.has(item.ticket))
@@ -2419,17 +2515,18 @@ const server = http.createServer(async (req, res) => {
           if (nowTickets.has(goneTicket) || closedTickets.has(goneTicket)) continue
           const goneKey = trackerKey(agentPositionsMatch[1], goneTicket)
           if (!tradeTrackers.has(goneKey)) continue
-          // Worker avval pozitsiyani, keyin tarixdan yopilish ma'lumotini yuboradi:
-          // 2.5s kutamiz — closedList kelib trackerni o'chirsa, synth kerak emas (bitta xabar chiqadi).
+          // Worker avval pozitsiyani, keyin yopilish ma'lumotini yuboradi (tarixni 4 soniyagacha kutadi):
+          // 6s kutamiz — u kelib trackerni olsa, synth kerak emas (bitta xabar chiqadi).
+          const goneAt = Date.now()
           setTimeout(() => {
             const tr2 = tradeTrackers.get(goneKey)
             if (!tr2) return
             void notifyClosedTrade(accountBasic, {
               ticket: goneTicket, symbol: tr2.symbol, type: tr2.type, volume: tr2.volume,
               openPrice: tr2.entry, closePrice: tr2.lastPrice, profit: tr2.lastProfit,
-              closeTime: Math.floor(Date.now() / 1000), sl: tr2.sl, tp: tr2.tp,
+              closedAt: goneAt, sl: tr2.sl, tp: tr2.tp,
             }, candlesMerged)
-          }, 2500)
+          }, 6000)
         }
         if (fresh.length) void notifyNewPositions(agentPositionsMatch[1], fresh, candlesMerged)
       } else {
