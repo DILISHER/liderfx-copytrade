@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { sign } from '@telegram-apps/init-data-node'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -88,6 +89,19 @@ test('nusxa: qo‘lda SL/TP, kechikib ochilish, ochilmaslik va broker farqi izoh
     await sleep(1500)
     assert.ok(texts().some((t) => t.includes('sizniki OCHIQ qoldi')), 'ochiq qoldi xabari')
     db.close()
+
+    // M1 va M15 shamlar xotirada, M5 bazada saqlanadi; ilova tanlagan taymfreymni oladi.
+    // Har kimga o'z vaqti: ilova ochilganda mintaqa saqlanadi.
+    const bars = (step) => [0, 1, 2].map((n) => [1800000000 + n * step, 3000, 3001, 2999, 3000])
+    await call('cp', 'positions', { positions: [pos(30)], candles: { XAUUSD: bars(300), 'XAUUSD|M1': bars(60), 'XAUUSD|M15': bars(900) } })
+    await call('cp', 'positions', { positions: [pos(30)] })
+    const initData = sign({ user: { id: 43, first_name: 'A' } }, '1:test', new Date())
+    const auth = await (await fetch(`http://127.0.0.1:${port}/api/auth/telegram`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData, deviceId: 'device-test-1', tz: 'Asia/Kolkata' }) })).json()
+    for (const [query, step] of [['', 300], ['?tf=M1', 60], ['?tf=M5', 300], ['?tf=M15', 900]]) {
+      const res = await (await fetch(`http://127.0.0.1:${port}/api/mt5/accounts/cp/positions/30/chart${query}`, { headers: { Authorization: `Bearer ${auth.session}` } })).json()
+      assert.equal(res.candles?.[1]?.[0] - res.candles?.[0]?.[0], step, `${query} ${JSON.stringify(res).slice(0, 200)}`)
+    }
+    assert.equal(new DatabaseSync(dbPath).prepare('SELECT tz FROM users WHERE id = 43').get()?.tz, 'Asia/Kolkata')
   } finally {
     server.kill()
   }

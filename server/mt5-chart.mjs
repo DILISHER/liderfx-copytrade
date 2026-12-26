@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { cleanCandleRows } from './bot.mjs'
 import { parseChartTheme } from './chart-theme.mjs'
-import { chromeColors, DEFAULT_THEME, drawMt5Chart, moneyAt } from '../shared/mt5-draw.mjs'
+import { chromeColors, DEFAULT_THEME, drawMt5Chart, moneyAt, timeframeOf } from '../shared/mt5-draw.mjs'
 
 // Har qalinlik alohida nom bilan: tizimdagi boshqa Roboto bilan aralashib ketmasin.
 for (const [file, family] of [['Roboto-Regular.ttf', 'LfxRegular'], ['Roboto-Bold.ttf', 'LfxBold']]) {
@@ -45,7 +45,7 @@ function halves(ctx, cx, path) {
   }
 }
 
-function drawToolbar(ctx, color) {
+function drawToolbar(ctx, color, tfName) {
   const y = 64
   for (const dy of [-14, 0, 14]) line(ctx, [[33, y + dy], [77, y + dy]], color.icon)
   // Kursor
@@ -56,7 +56,7 @@ function drawToolbar(ctx, color) {
   ctx.beginPath(); ctx.moveTo(556, y + 23); ctx.bezierCurveTo(560, y - 40, 580, y - 20, 578, y); ctx.bezierCurveTo(576, y + 22, 594, y + 30, 601, y - 24)
   ctx.strokeStyle = color.icon; ctx.lineWidth = 5; ctx.stroke()
   ctx.font = fontOf(44, 700); ctx.textAlign = 'center'; ctx.fillStyle = color.icon
-  ctx.fillText('M5', 722, y + 16)
+  ctx.fillText(tfName, 722, y + 16)
   halves(ctx, 865, () => { ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(865, y, 22, 0, Math.PI * 2); ctx.stroke() })
   line(ctx, [[865, y - 11], [865, y + 2], [873, y + 8]], color.icon, 5)
   halves(ctx, 1008, () => { ctx.beginPath(); ctx.roundRect(980, y - 20, 56, 40, 6); ctx.fill() })
@@ -137,7 +137,7 @@ export function renderMt5Chart(trade, candles) {
     openTime: trade.openTime, slMoney: money(trade.sl), tpMoney: money(trade.tp), currency: trade.currency,
   })
   ctx.restore()
-  drawToolbar(ctx, color)
+  drawToolbar(ctx, color, `M${Math.round(timeframeOf(rows) / 60)}`)
   drawNav(ctx, color)
   return canvas.toBuffer('image/png')
 }

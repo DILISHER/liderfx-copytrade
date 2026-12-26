@@ -5,6 +5,15 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 
 ---
 
+## 2026-12-27 — M1/M5/M15 va restart xatosi (lokal, push qilinmagan)
+- Sham sanog'i qaytarildi. Botdagi grafik M1; ilovada M1/M5/M15 tugmalari (boshlang'ichi M5).
+- Agent shamlarni faqat yangilanganda yuboradi; M1/M15 server xotirasida, M5 bazada.
+- Soxta "O'zgartirildi": Postgres `real` ustunlari DOUBLE PRECISION ga (server yoqilganda), taqqoslash `Math.fround`.
+- Takroriy ✋ xabar faqat eski agentdan yangisiga o'tishda bir marta bo'lgan (holat `copy-stops.json` da saqlanadi) - tuzatish kerak emas.
+- Vaqt: har kim o'z mintaqasida (ilova ochilganda saqlanadi). Grafik o'qi - broker soati.
+- Tekshirildi: backend 81/81, vps 29/29, soxta MT5 agent 22/22, build. Haqiqiy MT5/Telegram'da emas.
+- Push'da: PC agentga `agent.mjs` va `mt5_worker.py` yangilanib, qayta yoqiladi.
+
 ## 2026-12-27 — Bot vaqti va grafik (lokal, push qilinmagan)
 - Foydalanuvchi so'rovi: grafikdagi vaqt o'qi surilishi qaytarildi (broker vaqti); narx ostidagi sham sanog'i olib tashlandi.
 - Botda "(Toshkent)" yozuvi yo'q. Vaqt har doim oddiy matn (foydalanuvchi bosiladigan ko'k vaqtni xohlamaydi): mintaqa ma'lum bo'lsa o'zida, aks holda Toshkent.
@@ -86,9 +95,3 @@ Maxfiy ma'lumot (token, parol, MT5 login) bu yerga yozilmaydi.
 - Qaror: tariflar treyder va nusxalovchiga alohida; robot keyinroq. Treyder sahifasi: profil, statistika, darslik, VIP kanal, kanal boshqaruvi, daromad.
 - Hujjatga Stars narxlari va so‘mdagi ulush qo‘shildi; obuna to‘lovini bot qabul qiladi (kanal pullik havolasi ulush bermaydi).
 - Kutilmoqda: Stars, 20/80 va narxlar, nom (CopyMoney tavsiya etilmadi, «LiderFX»).
-
-## 2026-12-26 — pul topish rejasi (kod o‘zgarmadi, push QILINMAGAN)
-- Hujjat: «LiderFX: pul topish va rivojlantirish rejasi» https://claude.ai/artifact/B6VK8VaErTG1C8PwSpvFA7
-- Taklif: statistika/reyting → tayyorgarlik → Stars to‘lovi va tariflar → darsliklar → trend filtri.
-- Muhim: Telegram ichida raqamli sotuv faqat Stars; «CopyFX» RoboForex nomi; litsenziya bo‘yicha yurist kerak.
-- Keyingi: foydalanuvchi rejani ko‘rib savollarga javob beradi, keyin 1-bosqich.

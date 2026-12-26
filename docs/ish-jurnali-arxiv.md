@@ -1,5 +1,11 @@
 # Ish jurnali arxivi
 
+## 2026-12-26 — pul topish rejasi (kod o‘zgarmadi, push QILINMAGAN)
+- Hujjat: «LiderFX: pul topish va rivojlantirish rejasi» https://claude.ai/artifact/B6VK8VaErTG1C8PwSpvFA7
+- Taklif: statistika/reyting → tayyorgarlik → Stars to‘lovi va tariflar → darsliklar → trend filtri.
+- Muhim: Telegram ichida raqamli sotuv faqat Stars; «CopyFX» RoboForex nomi; litsenziya bo‘yicha yurist kerak.
+- Keyingi: foydalanuvchi rejani ko‘rib savollarga javob beradi, keyin 1-bosqich.
+
 ## 2026-12-26 — vaqt/xabar tuzatishi deploy qilindi, PC tozalandi
 - 0c54baa `main`+branch, Render live; PC da `mt5_worker.py` yangilandi, 5 hisob qayta ulandi.
 - D:\LiderFX dagi eski/sinov fayllari va C: dagi eski MT5 nusxalari (~1,1 GB) Korzinkaga ko‘chirildi (bo‘shatilmadi).

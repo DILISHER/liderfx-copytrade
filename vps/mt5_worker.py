@@ -562,32 +562,31 @@ def stream_loop():
         if raw_positions is not None:
             closes.observe(snapshot)
         info = mt5.account_info()
-        # Vijet grafigi uchun M5 shamlar (6-ustun — spred, narxda) (har simvol uchun 15 soniyada bir yangilanadi — oqim sekinlashmasin).
+        # Grafik shamlari: M1 (bot), M5 va M15 (ilova). 6-ustun — spred, narxda. Har biri 15 soniyada bir
+        # yangilanadi va faqat yangilanganda yuboriladi. Kalit: M5 — "SIMVOL", qolganlari "SIMVOL|M1".
         candles_out = {}
         stamp = time.time()
         for p in positions:
             recent_candle_symbols[p.symbol] = stamp
-        refreshed_this_round = 0
-        for symbol in [sym for sym, seen_at in list(recent_candle_symbols.items()) if stamp - seen_at <= 600]:
-            cached = candles_cache.get(symbol)
-            # Har iteratsiyada ko'pi bilan bitta simvol yangilanadi: copy_rates bloklasa ham oqim to'xtamaydi.
-            if (not cached or stamp - cached[0] >= 15) and refreshed_this_round >= 1:
-                if cached and cached[1]:
-                    candles_out[symbol] = cached[1]
+        wanted = [(sym, tf) for sym, seen_at in list(recent_candle_symbols.items()) if stamp - seen_at <= 600
+                  for tf in ("M1", "M5", "M15")]
+        for symbol, tf in wanted:
+            key = symbol if tf == "M5" else f"{symbol}|{tf}"
+            cached = candles_cache.get(key)
+            if cached and stamp - cached[0] < 15:
                 continue
-            if not cached or stamp - cached[0] >= 15:
-                refreshed_this_round += 1
-                try:
-                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M5, 0, 100)
-                    info_s = mt5.symbol_info(symbol)
-                    point = float(info_s.point) if info_s else 0.0
-                    rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), round(float(r[6]) * point, 6)] for r in rates] if rates is not None else []
-                except Exception:
-                    rows = cached[1] if cached else []
-                candles_cache[symbol] = (stamp, rows)
-                cached = candles_cache[symbol]
-            if cached and cached[1]:
-                candles_out[symbol] = cached[1]
+            try:
+                rates = mt5.copy_rates_from_pos(symbol, getattr(mt5, f"TIMEFRAME_{tf}"), 0, 100)
+                info_s = mt5.symbol_info(symbol)
+                point = float(info_s.point) if info_s else 0.0
+                rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), round(float(r[6]) * point, 6)] for r in rates] if rates is not None else []
+            except Exception:
+                rows = cached[1] if cached else []
+            candles_cache[key] = (stamp, rows)
+            if rows:
+                candles_out[key] = rows
+            # Har iteratsiyada ko'pi bilan bittasi yangilanadi: copy_rates bloklasa ham oqim to'xtamaydi.
+            break
         emit({
             "type": "positions",
             "positions": snapshot,

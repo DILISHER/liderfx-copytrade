@@ -481,6 +481,13 @@ if (pgPool) {
       `SELECT data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'trade_trackers' AND column_name = $1`, [column])
     if (rows[0]?.data_type === 'integer') await pgPool.query(`ALTER TABLE trade_trackers ALTER COLUMN ${column} TYPE BIGINT`)
   }
+  // REAL (float4) narxni yaxlitlab yuboradi (49471.48 -> 49471.5) va qayta ishga tushgach soxta
+  // "O'zgartirildi" chiqardi.
+  for (const column of ['volume', 'entry', 'sl', 'tp', 'initial_sl', 'contract', 'last_price', 'last_profit', 'close_price', 'open_balance']) {
+    const { rows } = await pgPool.query(
+      `SELECT data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'trade_trackers' AND column_name = $1`, [column])
+    if (rows[0]?.data_type === 'real') await pgPool.query(`ALTER TABLE trade_trackers ALTER COLUMN ${column} TYPE DOUBLE PRECISION USING ${column}::text::double precision`)
+  }
 }
 
 await ensureAccountColumns()
@@ -980,7 +987,7 @@ function cleanPositions(input) {
 function cleanCandles(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
   const out = {}
-  for (const [rawSymbol, rowsRaw] of Object.entries(input).slice(0, 20)) {
+  for (const [rawSymbol, rowsRaw] of Object.entries(input).slice(0, 60)) {
     const symbol = String(rawSymbol).slice(0, 32)
     if (!Array.isArray(rowsRaw)) continue
     const rows = []
@@ -994,6 +1001,18 @@ function cleanCandles(input) {
     if (rows.length) out[symbol] = rows
   }
   return out
+}
+
+// M1 va M15 shamlar faqat xotirada turadi (bazaga M5 yoziladi): agent ularni har 15 soniyada yangilaydi.
+const extraCandles = new Map() // accountId -> { "SIMVOL|M1": rows, "SIMVOL|M15": rows }
+
+function candlesFor(accountId, candlesMap, symbol, tf) {
+  return tf === 'M5' ? candlesMap?.[symbol] : extraCandles.get(accountId)?.[`${symbol}|${tf}`]
+}
+
+// Botdagi grafik M1; M1 hali kelmagan bo'lsa M5.
+function botCandles(accountId, candlesMap, symbol) {
+  return candlesFor(accountId, candlesMap, symbol, 'M1') ?? candlesMap?.[symbol]
 }
 
 function fallbackContract(symbol) {
@@ -1607,8 +1626,9 @@ function trackUpdate(accountId, pos) {
   let slChanged = false
   let tpChanged = false
   // 0 qiymat = vaqtincha ko'rinmagan: eski SL/TP xabarda saqlanib qoladi (o'chib ketmaydi).
-  if (newSl > 0 && newSl !== tr.sl) { tr.sl = newSl; slChanged = true }
-  if (newTp > 0 && newTp !== tr.tp) { tr.tp = newTp; tpChanged = true }
+  // fround: bazadan float4 aniqligida qaytgan eski qiymat "o'zgargan" deb hisoblanmaydi.
+  if (newSl > 0 && Math.fround(newSl) !== Math.fround(tr.sl)) { tr.sl = newSl; slChanged = true }
+  if (newTp > 0 && Math.fround(newTp) !== Math.fround(tr.tp)) { tr.tp = newTp; tpChanged = true }
   const nowProtected = tr.entry > 0 && tr.sl > 0 && (Number(pos.type) === 0 ? tr.sl >= tr.entry : tr.sl <= tr.entry)
   if (!Array.isArray(tr.modHistory)) tr.modHistory = []
   // Qo'lda o'zgartirilgan maydon tarixda alohida ('own') yoziladi.
@@ -1931,14 +1951,14 @@ async function notifyClosedTrade(account, info, candlesMap) {
     entry, current: closePrice, sl, tp, profit, state: 'closed', theme: await chartThemeFor(account.id),
     openTime: Number(info.openTime) || Math.floor((tr?.openedAt || 0) / 1000), contract, currency: account.currency,
   }
-  const buf = mt5ChartBuffer(trade, candlesMap?.[trade.symbol])
-  if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: candlesMap?.[trade.symbol], buf, parseMode: 'HTML' })
+  const buf = mt5ChartBuffer(trade, botCandles(account.id, candlesMap, trade.symbol))
+  if (toChannel) void channels.publish(account.user_id, 'close', { accountId: account.id, ticket: info.ticket }, { caption, trade, candles: botCandles(account.id, candlesMap, trade.symbol), buf, parseMode: 'HTML' })
   if (muted) return
   if (buf) {
     try { await sendPhotoQueued(account.user_id, buf, caption, null, replyTo, 'HTML'); return } catch (error) { console.error('[bot] yopilish skrinshoti yuborilmadi:', error.message) }
   }
   try {
-    const photo = buildChartUrl(trade, candlesMap?.[trade.symbol])
+    const photo = buildChartUrl(trade, botCandles(account.id, candlesMap, trade.symbol))
     await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: clipCaption(caption), parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) })
   } catch {
     await tgSend('sendMessage', { chat_id: account.user_id, text: caption, parse_mode: 'HTML', disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) }).catch(() => {})
@@ -2004,9 +2024,9 @@ async function notifyModify(account, pos, candlesMap, kind) {
     current: pos.price_current, sl: effSl, tp: effTp, profit: pos.profit, state: 'open', theme: await chartThemeFor(account.id),
     openTime: pos.time, contract, currency: account.currency,
   }
-  const buf = mt5ChartBuffer(trade, candlesMap?.[pos.symbol])
+  const buf = mt5ChartBuffer(trade, botCandles(account.id, candlesMap, pos.symbol))
   if (toChannel) {
-    const msg = { caption, trade, candles: candlesMap?.[pos.symbol], buf }
+    const msg = { caption, trade, candles: botCandles(account.id, candlesMap, pos.symbol), buf }
     const note = buildSlChangeCaption({ symbol: pos.symbol, side, sl: pos.sl, tp: pos.tp, kind, changedAtMs, origin: originEmojiFor(account, pos, tr), tz })
     void channels.publish(account.user_id, 'edit', { accountId: account.id, ticket: pos.ticket }, msg, { ...msg, caption: note })
   }
@@ -2019,7 +2039,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
       if (buf) {
         await edit(() => tgEditPhotoFile(account.user_id, editId, buf, caption, keyboard))
       } else {
-        const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+        const photo = buildChartUrl(trade, botCandles(account.id, candlesMap, pos.symbol))
         await edit(() => tgSend('editMessageMedia', {
           chat_id: account.user_id, message_id: editId,
           media: { type: 'photo', media: photo, caption: clipCaption(caption) },
@@ -2066,7 +2086,7 @@ async function notifyModify(account, pos, candlesMap, kind) {
     } catch (error) { console.error('[bot] SL skrinshoti yuborilmadi:', error.message) }
   }
   try {
-    const photo = buildChartUrl(trade, candlesMap?.[pos.symbol])
+    const photo = buildChartUrl(trade, botCandles(account.id, candlesMap, pos.symbol))
     const sent = await tgSend('sendPhoto', { chat_id: account.user_id, photo, caption: clipCaption(slCaption), reply_markup: keyboard })
     await moveButtons(sent?.message_id)
   } catch {
@@ -2092,11 +2112,11 @@ async function notifyNewPositions(accountId, positions, candlesMap = {}) {
       openAttempted.set(okey, Date.now())
       // Treyderning o'z bitimi uning kanallariga ham ketadi (nusxa bitimlar emas).
       if (account.role === 'trader' && !isCopyPosition(pos)) {
-        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, candlesMap?.[pos.symbol], theme, await userTz(account.user_id)))
+        void channels.publish(account.user_id, 'open', { accountId, ticket: pos.ticket }, openMessage(account, pos, botCandles(account.id, candlesMap, pos.symbol), theme, await userTz(account.user_id)))
       }
       try {
       const tr0 = tradeTrackers.get(trackerKey(accountId, pos.ticket))
-      const sendPromise = sendTradeWidget(account, pos, candlesMap?.[pos.symbol], theme).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
+      const sendPromise = sendTradeWidget(account, pos, botCandles(account.id, candlesMap, pos.symbol), theme).catch((error) => { console.error('[bot] vijdet yuborilmadi:', error.message); return null })
       if (tr0) tr0.openSendPromise = sendPromise
       const sentId = await sendPromise
       if (sentId) {
@@ -2559,6 +2579,8 @@ const server = http.createServer(async (req, res) => {
       const positions = cleanPositions(body.positions)
       if (!positions) return send(res, 400, { ok: false, error: 'positions massiv bo‘lishi kerak' })
       const candles = cleanCandles(body.candles)
+      const extra = {}
+      for (const key of Object.keys(candles)) if (key.includes('|')) { extra[key] = candles[key]; delete candles[key] }
       const closedList = cleanClosed(body.closed)
       // Agent kompyuterining soati noto'g'ri bo'lsa (2 daqiqadan ko'p farq), vaqtlar server soatiga keltiriladi.
       // Ochilish ham, yopilish ham bir xil suriladi — davomiylik o'zgarmaydi.
@@ -2572,6 +2594,7 @@ const server = http.createServer(async (req, res) => {
       }
       const numOrNull = (value) => { const n = Number(value); return value != null && Number.isFinite(n) ? n : null }
       if (!(await agentCanAccessAccount(auth, agentPositionsMatch[1]))) return send(res, 403, { ok: false, error: 'Bu hisob sizniki emas' })
+      if (Object.keys(extra).length) extraCandles.set(agentPositionsMatch[1], { ...extraCandles.get(agentPositionsMatch[1]), ...extra })
       const previous = await getPositionsMap([agentPositionsMatch[1]])
       const previousRow = previous.get(agentPositionsMatch[1])
       const previousTickets = previousRow ? new Set(parsePositionsJson(previousRow.positions).map((item) => item.ticket)) : null
@@ -2915,7 +2938,7 @@ const server = http.createServer(async (req, res) => {
       try { candlesMap = row.candles ? JSON.parse(row.candles) : {} } catch {}
       return send(res, 200, {
         ok: true, accountId: account.id, role: account.role,
-        position: pos, candles: candlesMap?.[pos.symbol] ?? [], updatedAt: row.updated_at,
+        position: pos, candles: candlesFor(account.id, candlesMap, pos.symbol, ['M1', 'M15'].includes(url.searchParams.get('tf')) ? url.searchParams.get('tf') : 'M5') ?? [], updatedAt: row.updated_at,
         theme: await chartThemeFor(account.id), currency: account.currency ?? null,
       })
     }

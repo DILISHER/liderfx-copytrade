@@ -211,6 +211,11 @@ function sendPositions(id, state) {
 }
 
 async function reportPositions(id, state) {
+  // Shamlar faqat o'zgarganda yuboriladi (server oldingisini saqlab turadi) - internet tejaladi.
+  const sent = state.sentCandles || {}
+  const changed = Object.entries(state.candles || {})
+    .map(([key, rows]) => [key, rows, JSON.stringify(rows)])
+    .filter(([key, , sig]) => sent[key] !== sig)
   try {
     await api(`/api/agent/accounts/${encodeURIComponent(id)}/positions`, {
       method: 'POST',
@@ -219,7 +224,7 @@ async function reportPositions(id, state) {
         // Server kompyuter soati to'g'riligini shundan tekshiradi.
         sentAt: Date.now(),
         positions: reportedPositions(state),
-        candles: state.candles || {},
+        candles: Object.fromEntries(changed.map(([key, rows]) => [key, rows])),
         closed: state.pendingClosed || [],
         balance: Number.isFinite(state.balance) ? state.balance : null,
         equity: Number.isFinite(state.equity) ? state.equity : null,
@@ -230,6 +235,7 @@ async function reportPositions(id, state) {
         tradeMode: state.tradeMode ?? null,
       },
     })
+    state.sentCandles = { ...sent, ...Object.fromEntries(changed.map(([key, , sig]) => [key, sig])) }
     return true
   } catch (error) {
     if (!state.positionsFailLogAt || Date.now() - state.positionsFailLogAt > 60000) {
@@ -1399,7 +1405,7 @@ function startWorker(account, terminalPath, portable) {
         state.positions = Array.isArray(message.positions) ? message.positions : []
         state.streamed = true
         state.lastStreamAt = Date.now()
-        if (message.candles && typeof message.candles === 'object') state.candles = message.candles
+        if (message.candles && typeof message.candles === 'object') state.candles = { ...state.candles, ...message.candles }
         if (Array.isArray(message.closed) && message.closed.length) {
           for (const item of message.closed) {
             // Kechikkan tarix shu bitimning aniqlangan yozuvini olib keladi — eskisining o‘rniga qo‘yiladi.

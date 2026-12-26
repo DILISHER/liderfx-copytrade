@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { drawMt5Chart, moneyAt, DEFAULT_THEME, type Mt5Row } from '../../shared/mt5-draw.mjs'
-import { getPositionChart, type Mt5ChartData } from '../backend'
+import { getPositionChart, type ChartTf, type Mt5ChartData } from '../backend'
 
 // Ilova ichidagi jonli grafik — MT5 mobil ko‘rinishida, hisobdagi terminalning real shamlari.
 // Chizmasi Telegram skrinshoti bilan bitta (shared/mt5-draw.mjs); ranglar treyder tanlagan ko‘rinishda.
@@ -15,6 +15,7 @@ export function LiveChart({ accountId, ticket }: Props) {
   const [data, setData] = useState<Mt5ChartData | null>(null)
   const [error, setError] = useState('')
   const [closed, setClosed] = useState(false)
+  const [tf, setTf] = useState<ChartTf>('M5')
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const dataRef = useRef<Mt5ChartData | null>(null)
@@ -27,7 +28,7 @@ export function LiveChart({ accountId, ticket }: Props) {
     let timer: ReturnType<typeof setInterval> | null = null
     const load = async () => {
       try {
-        const fresh = await getPositionChart(accountId, ticket)
+        const fresh = await getPositionChart(accountId, ticket, tf)
         if (cancelled) return
         dataRef.current = fresh
         setData(fresh)
@@ -49,7 +50,7 @@ export function LiveChart({ accountId, ticket }: Props) {
     void load()
     timer = setInterval(() => { void load() }, 3000)
     return () => { cancelled = true; if (timer) clearInterval(timer) }
-  }, [accountId, ticket])
+  }, [accountId, ticket, tf])
 
   // Chizish: har kadrda, narx silliq siljiydi.
   useEffect(() => {
@@ -71,6 +72,11 @@ export function LiveChart({ accountId, ticket }: Props) {
 
   return (
     <div className="mtc">
+      <div className="seg mtc-tf" role="tablist" aria-label="Taymfreym">
+        {(['M1', 'M5', 'M15'] as const).map((x) => (
+          <button key={x} type="button" role="tab" aria-selected={tf === x} className={tf === x ? 'active' : ''} onClick={() => setTf(x)}>{x}</button>
+        ))}
+      </div>
       <div className="mtc-wrap" ref={wrapRef}>
         <canvas ref={canvasRef} />
         {!data && !error && <div className="live-chart-msg">Grafik yuklanmoqda…</div>}

@@ -247,7 +247,7 @@ export function drawMt5Chart(ctx, o) {
     let t = Math.round(Y(v)) - 20
     // Bid qutisi yoki boshqa teg ustiga tushsa, suriladi.
     for (let i = 0; i < 4; i++) {
-      const hit = [[bidTop, 40], ...taken].find(([a, h]) => t < a + h && t + 40 > a)
+      const hit = [[bidTop, 76], ...taken].find(([a, h]) => t < a + h && t + 40 > a)
       if (!hit) break
       t = t + 20 >= hit[0] + hit[1] / 2 ? hit[0] + hit[1] : hit[0] - 40
     }
@@ -255,8 +255,10 @@ export function drawMt5Chart(ctx, o) {
     tag(t, 40, stroke)
     text(fmt(v), 912, t + 32, 34, white(stroke))
   }
-  // Bid tegi.
+  // Bid tegi + shu sham yopilishigacha qolgan vaqt (MT5 kabi).
   const upTag = theme.up
-  tag(bidTop, 40, upTag)
+  tag(bidTop, 76, upTag)
+  const left = tf - (Math.floor((o.now ?? Date.now()) / 1000) % tf)
   text(fmt(bid), 912, bidTop + 31, 34, white(upTag))
+  text(left >= 3600 ? `${Math.floor(left / 3600)}:${pad2(Math.floor(left / 60) % 60)}:${pad2(left % 60)}` : `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}`, 912, bidTop + 69, 34, white(upTag))
 }

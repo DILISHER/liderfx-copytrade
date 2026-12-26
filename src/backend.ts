@@ -349,8 +349,9 @@ export async function setMt5AccountPaused(id: string, paused: boolean): Promise<
   if (!response.ok || !data.ok) throw new Error(data.error ?? 'Pauza o‘zgartirilmadi')
 }
 
-export async function getPositionChart(accountId: string, ticket: number): Promise<Mt5ChartData> {
-  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(accountId)}/positions/${ticket}/chart`, { headers: authHeaders() })
+export type ChartTf = 'M1' | 'M5' | 'M15'
+export async function getPositionChart(accountId: string, ticket: number, tf: ChartTf = 'M5'): Promise<Mt5ChartData> {
+  const response = await fetch(`${API_BASE}/api/mt5/accounts/${encodeURIComponent(accountId)}/positions/${ticket}/chart?tf=${tf}`, { headers: authHeaders() })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.ok) {
     const error = new Error(data.error ?? 'Grafik olinmadi') as Error & { closed?: boolean }
